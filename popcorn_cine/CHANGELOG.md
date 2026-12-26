@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.2.1
+
+- Écran d’ouverture avec le logo, départ sur la page Découvrir.
+- Découvrir : nouvelle barre du haut, carrousel et page Explorer.
+
 ## 0.2.0
 
 - Synchronisation avec une version en ligne de Popcorn Ciné.
