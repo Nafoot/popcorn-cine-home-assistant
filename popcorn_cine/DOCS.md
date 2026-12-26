@@ -20,6 +20,10 @@ L’assistant a besoin d’un service d’IA compatible avec OpenAI, dont le mod
 
 Dans Profil, Réglages, « Connecter une IA », crée ton adresse. Elle fonctionne sur le réseau de la maison. claude.ai et ChatGPT ont besoin d’une adresse https accessible depuis Internet, que tu dois publier toi-même.
 
+## Synchroniser avec une version en ligne
+
+Si tu utilises aussi Popcorn Ciné en ligne, crée une adresse dans cette version (Profil, Réglages, Synchroniser), puis colle-la au même endroit ici. Les deux gardent alors le même suivi. Les images de profil et le prénom ne sont pas synchronisés.
+
 ## Réseau et sécurité
 
 - L’appli n’est accessible que par Home Assistant, avec ses comptes.

@@ -20,10 +20,11 @@ function mock(u) {
   if (p.startsWith('/person')) return [200, { name: 'Actrice 1', biography: 'Bio.', combined_credits: { cast: [{ ...tv(1), media_type: 'tv' }, { ...mv(1), media_type: 'movie' }] } }];
   return [200, pageOf(/movie/.test(p) ? mv : tv)];
 }
-let step = 0;
+let step = 0; const real = globalThis.fetch;
 globalThis.fetch = async (x, o) => {
   const u = new URL(x);
   if (u.host === 'api.themoviedb.org') { const [s, v] = mock(u); return Response.json(v, { status: s }); }
+  if (u.host === 'enligne.test') return real('http://127.0.0.1:8790' + u.pathname, o);
   if (u.host === 'supervisor') return Response.json({ result: 'ok', data: { network: { '8377/tcp': 9377 } } });
   if (u.host === 'ia.test') { const b = JSON.parse(o.body); if (b.model !== 'essai' || !b.tools.length) return Response.json({}, { status: 400 }); return Response.json({ choices: [{ message: step++ % 2 ? { content: '<think>bla</think>Regarde Vertige.' } : { content: '', tool_calls: [{ id: 'a', type: 'function', function: { name: 'a_voir', arguments: '{}' } }] } }] }); }
   throw new Error('réseau ' + u);

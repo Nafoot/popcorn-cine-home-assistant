@@ -83,7 +83,7 @@ user = B; const [p2, f2] = await visit(c1); await p2.waitForTimeout(500); await 
 
 // téléphone
 const c2 = await ctx(390, 844), [m, g] = await visit(c2); await m.waitForTimeout(500);
-for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'connexion', 'lecteurs']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
+for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'connexion', 'lecteurs', 'synchro']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
 
 // redémarrage : tout est encore là
 await stop(); await start(); assert.equal((await state()).watches.length, 4); assert.equal((await state()).hasKey, true);

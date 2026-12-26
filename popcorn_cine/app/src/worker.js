@@ -89,6 +89,7 @@ async function api(request, env, url, user) {
   }
   if (request.method === 'GET' && path === '/api/sync') return json({ ...await syncApi(null, env, user, catalogue(env)), port: await env.publicPort() });
   if (request.method === 'GET' && path === '/api/access') return json({ ...await access(DB, user), port: await env.publicPort() });
+  if (request.method === 'GET' && path === '/api/pair') return json(await env.pair.status(user));
   if (request.method === 'GET' && path === '/api/image') {
     if (!['same-origin', null].includes(request.headers.get('sec-fetch-site'))) return json({ error: 'Origine refusée' }, 403);
     try { return await relay(url.searchParams.get('u') || '', url.hostname, SECURITY, env.fetchPublic); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; }
@@ -108,6 +109,7 @@ async function api(request, env, url, user) {
     const body = await request.json().catch(() => null);
     if (path === '/api/sync') { const v = await syncApi(body || {}, env, user, catalogue(env)); return json(v.error ? v : { ...v, port: await env.publicPort() }, v.error ? 400 : 200); }
     if (path === '/api/access') return json({ ...await access(DB, user, body || {}), port: await env.publicPort() });
+    if (path === '/api/pair') { try { return json(await env.pair.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/key') {
       const key = String(body?.key || '').trim();

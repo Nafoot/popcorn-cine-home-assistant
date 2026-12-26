@@ -11,6 +11,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(readFileSync(fileURLToPath(url), 'utf8'))}` } : next(url, context) });
 const { page, open } = await import('./src/worker.js');
+const { pairing } = await import('./pairing.mjs');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 
 const DATA = process.env.POPCORN_DATA || '/data';
@@ -21,6 +22,11 @@ const [APP_PORT, OPEN_PORT] = [Number(process.env.POPCORN_APP_PORT || 8099), Num
 const db = new DatabaseSync(DATA + '/popcorn.db');
 db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000');
 db.exec(readFileSync(here('./schema.sql'), 'utf8'));
+if (!db.prepare('PRAGMA user_version').get().user_version) { // suivi commencé avant l'arrivée de la synchro : tout est noté une fois
+  db.exec('BEGIN');
+  for (const [t, table, key] of [['t', 'tracks', 'id'], ['w', 'watches', 'uid'], ['r', 'ratings', 'key'], ['l', 'lists', 'id'], ['k', 'skips', 'id']]) db.exec(`INSERT OR IGNORE INTO changes (user,t,k,n,at) SELECT user,'${t}',${key},(SELECT coalesce(max(n),0) FROM changes)+row_number() OVER (),0 FROM ${table}`);
+  db.exec('PRAGMA user_version=1; COMMIT');
+}
 const ready = new Map(), prepared = (sql) => { let s = ready.get(sql); if (!s) { if (ready.size > 300) ready.clear(); ready.set(sql, s = db.prepare(sql)); } return s; };
 const statement = (sql, v = []) => {
   const now = () => ({ results: prepared(sql).all(...v) });
@@ -72,7 +78,7 @@ const AI = base && model ? {
   },
 } : null;
 
-const env = { DB, AI, fetchPublic, publicPort };
+const pair = pairing(DB), env = { DB, AI, fetchPublic, publicPort, pair };
 
 const FONTS = Object.fromEntries(['latin', 'latin-ext'].map((n) => [`/manrope-${n}.woff2`, readFileSync(here(`./fonts/manrope-${n}-wght-normal.woff2`))]));
 const listen = (handler, number, limit, allowed) => http.createServer(async (q, r) => {
@@ -85,6 +91,7 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
     const url = new URL('http://popcorn.invalid' + (q.url.startsWith('/') ? q.url : '/'));
     const headers = new Headers(); for (const k of ['content-type', 'content-length', 'sec-fetch-site', ...(allowed ? ['x-remote-user-id'] : [])]) if (q.headers[k]) headers.set(k, q.headers[k]);
     const w = await handler(new Request(url, { method: q.method, headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), env);
+    if (q.method === 'POST' && !q.url.startsWith('/api/pair')) pair.soon();
     r.writeHead(w.status, Object.fromEntries(w.headers));
     if (!w.body || q.method === 'HEAD') return r.end();
     Readable.fromWeb(w.body).on('error', () => r.destroy()).pipe(r);
@@ -92,5 +99,6 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
 }).listen(number, () => console.log(`Popcorn Ciné écoute sur le port ${number}`));
 
 const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 4e6)];
+pair.start();
 if (!AI) console.log('Assistant non configuré : tout le reste fonctionne.');
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const x of servers) { x.close(); x.closeAllConnections(); } db.close(); process.exit(0); });

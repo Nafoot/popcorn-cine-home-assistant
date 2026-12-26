@@ -10,4 +10,4 @@ La [documentation](popcorn_cine/DOCS.md) explique la suite.
 
 ## Développer
 
-`popcorn_cine/app/server.mjs` sert l’appli, `popcorn_cine/app/src/` contient l’appli elle-même. Il n’y a ni compilation ni dépendance. Tests : `node tests/run.mjs` (Node.js 24 et Playwright).
+`popcorn_cine/app/server.mjs` sert l’appli, `popcorn_cine/app/src/` contient l’appli elle-même. Il n’y a ni compilation ni dépendance. Tests : `node tests/run.mjs` et `node tests/synchro.mjs` (Node.js 24 et Playwright).
