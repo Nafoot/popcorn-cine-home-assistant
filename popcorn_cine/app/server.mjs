@@ -1,0 +1,96 @@
+// Popcorn Ciné pour Home Assistant : sert l'appli par l'ingress et garde tout dans /data.
+import http from 'node:http';
+import https from 'node:https';
+import dns from 'node:dns';
+import { BlockList, isIPv6 } from 'node:net';
+import { readFileSync, existsSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import { fileURLToPath } from 'node:url';
+import { Readable } from 'node:stream';
+import { DatabaseSync } from 'node:sqlite';
+
+registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(readFileSync(fileURLToPath(url), 'utf8'))}` } : next(url, context) });
+const { page, open } = await import('./src/worker.js');
+const here = (f) => fileURLToPath(new URL(f, import.meta.url));
+
+const DATA = process.env.POPCORN_DATA || '/data';
+const INGRESS = process.env.POPCORN_INGRESS_IP || '172.30.32.2'; // seule adresse autorisée à ouvrir l'appli
+const [APP_PORT, OPEN_PORT] = [Number(process.env.POPCORN_APP_PORT || 8099), Number(process.env.POPCORN_OPEN_PORT || 8377)];
+
+// base de données, avec la même interface que Cloudflare D1
+const db = new DatabaseSync(DATA + '/popcorn.db');
+db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000');
+db.exec(readFileSync(here('./schema.sql'), 'utf8'));
+const ready = new Map(), prepared = (sql) => { let s = ready.get(sql); if (!s) { if (ready.size > 300) ready.clear(); ready.set(sql, s = db.prepare(sql)); } return s; };
+const statement = (sql, v = []) => {
+  const now = () => ({ results: prepared(sql).all(...v) });
+  return { bind: (...x) => statement(sql, x), now, run: async () => now(), all: async () => now(), first: async (c) => { const r = prepared(sql).get(...v); return r ? c ? r[c] : r : null; } };
+};
+const DB = {
+  prepare: (sql) => statement(sql),
+  batch: async (list) => { db.exec('BEGIN IMMEDIATE'); try { const out = list.map((s) => s.now()); db.exec('COMMIT'); return out; } catch (e) { db.exec('ROLLBACK'); throw e; } },
+};
+
+// Images choisies par lien : jamais une adresse du réseau de la maison, même cachée derrière un nom de domaine.
+const inner = new BlockList();
+for (const [a, n] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16], ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.0.2.0', 24], ['192.88.99.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['198.51.100.0', 24], ['203.0.113.0', 24], ['224.0.0.0', 3]]) inner.addSubnet(a, n, 'ipv4');
+for (const [a, n] of [['2001::', 23], ['2001:db8::', 32], ['2002::', 16]]) inner.addSubnet(a, n, 'ipv6');
+const world = new BlockList(); world.addSubnet('2000::', 3, 'ipv6');
+export const isPublic = (ip) => isIPv6(ip) ? world.check(ip, 'ipv6') && !inner.check(ip, 'ipv6') : !inner.check(ip, 'ipv4');
+const lookup = (host, options, done) => dns.lookup(host, { ...options, all: true }, (e, list) => {
+  if (e) return done(e);
+  if (!list.length || !list.every((x) => isPublic(x.address))) return done(new Error('adresse interne refusée'));
+  return options.all ? done(null, list) : done(null, list[0].address, list[0].family);
+});
+const fetchPublic = (href, { headers, signal }) => new Promise((ok, no) => {
+  https.get(href, { headers, signal, lookup }, (r) => { const h = new Headers(); for (const k of ['content-type', 'content-length', 'location']) if (r.headers[k]) h.set(k, r.headers[k]); const bare = [204, 205, 304].includes(r.statusCode); if (bare) r.resume(); ok(new Response(bare ? null : Readable.toWeb(r), { status: Math.max(200, r.statusCode), headers: h })); }).on('error', no);
+});
+
+// Port choisi pour le réseau local, connu du Supervisor seulement ; null s'il est coupé.
+let port, portAt = 0;
+async function publicPort() {
+  if (!process.env.SUPERVISOR_TOKEN) return OPEN_PORT;
+  if (Date.now() - portAt > 6e4) {
+    try {
+      const r = await fetch('http://supervisor/addons/self/info', { headers: { authorization: 'Bearer ' + process.env.SUPERVISOR_TOKEN }, signal: AbortSignal.timeout(5000) });
+      if (!r.ok) throw new Error('Supervisor ' + r.status);
+      port = (await r.json()).data?.network?.['8377/tcp'] ?? null; portAt = Date.now();
+    } catch (e) { console.error(e.message); if (port === undefined) return OPEN_PORT; }
+  }
+  return port;
+}
+
+// Service d'IA facultatif, au format d'OpenAI
+const options = existsSync(DATA + '/options.json') ? JSON.parse(readFileSync(DATA + '/options.json', 'utf8')) : {};
+const base = String(options.ia_adresse || '').trim().replace(/\/+$/, ''), model = String(options.ia_modele || '').trim();
+const AI = base && model ? {
+  run: async (body) => {
+    const openai = new URL(base).hostname === 'api.openai.com';
+    const r = await fetch(base + '/chat/completions', { method: 'POST', signal: AbortSignal.timeout(180000), headers: { 'content-type': 'application/json', ...(options.ia_cle && { authorization: 'Bearer ' + options.ia_cle }) }, body: JSON.stringify({ model, ...body, ...(openai ? { max_completion_tokens: 4000 } : { max_tokens: 4000, temperature: 0.3 }) }) });
+    if (!r.ok) throw new Error(`service d'IA ${r.status} ${(await r.text()).slice(0, 300)}`);
+    return r.json();
+  },
+} : null;
+
+const env = { DB, AI, fetchPublic, publicPort };
+
+const FONTS = Object.fromEntries(['latin', 'latin-ext'].map((n) => [`/manrope-${n}.woff2`, readFileSync(here(`./fonts/manrope-${n}-wght-normal.woff2`))]));
+const listen = (handler, number, limit, allowed) => http.createServer(async (q, r) => {
+  const stop = (status) => { r.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }); r.end(); };
+  try {
+    if (allowed && q.socket.remoteAddress?.replace(/^::ffff:/, '') !== allowed) return stop(403);
+    if (allowed && FONTS[q.url]) { r.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'private, max-age=604800' }); return r.end(FONTS[q.url]); }
+    const parts = []; let size = 0;
+    for await (const c of q) { size += c.length; if (size > limit) return stop(413); parts.push(c); }
+    const url = new URL('http://popcorn.invalid' + (q.url.startsWith('/') ? q.url : '/'));
+    const headers = new Headers(); for (const k of ['content-type', 'content-length', 'sec-fetch-site', ...(allowed ? ['x-remote-user-id'] : [])]) if (q.headers[k]) headers.set(k, q.headers[k]);
+    const w = await handler(new Request(url, { method: q.method, headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), env);
+    r.writeHead(w.status, Object.fromEntries(w.headers));
+    if (!w.body || q.method === 'HEAD') return r.end();
+    Readable.fromWeb(w.body).on('error', () => r.destroy()).pipe(r);
+  } catch (e) { console.error('serveur', e.message); if (r.headersSent) r.destroy(); else stop(500); }
+}).listen(number, () => console.log(`Popcorn Ciné écoute sur le port ${number}`));
+
+const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 4e6)];
+if (!AI) console.log('Assistant non configuré : tout le reste fonctionne.');
+for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const x of servers) { x.close(); x.closeAllConnections(); } db.close(); process.exit(0); });

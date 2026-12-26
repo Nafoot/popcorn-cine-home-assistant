@@ -1,0 +1,12 @@
+configuration:
+  ia_adresse:
+    name: Adresse du service d’IA (facultatif)
+    description: Pour l’assistant. Service compatible avec OpenAI, par exemple http://192.168.1.20:11434/v1 pour Ollama ou https://api.openai.com/v1.
+  ia_modele:
+    name: Modèle d’IA
+    description: Nom exact du modèle. Il doit savoir utiliser des outils.
+  ia_cle:
+    name: Clé du service d’IA
+    description: Inutile avec Ollama.
+network:
+  8377/tcp: Lecteurs vidéo et IA extérieures (chaque adresse contient un code secret)
