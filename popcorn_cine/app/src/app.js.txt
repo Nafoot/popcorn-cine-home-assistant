@@ -52,6 +52,12 @@ async function api(path, body) {
   if (!r.ok) throw Object.assign(new Error(v.error || 'Erreur du serveur'), { status: r.status });
   return v;
 }
+// panne : réseau coupé, erreur du serveur
+const WHY = { offline: () => 'Pas de connexion.', server: () => 'Le serveur a eu un problème.' };
+function trouble(e) {
+  if (net !== 'login') net = e.status >= 500 ? 'server' : 'offline';
+  render();
+}
 let sending = false;
 async function flush() {
   if (sending) return;
@@ -62,7 +68,7 @@ async function flush() {
       try { const v = await api('api/ops', lot); S.rev = v.prev === S.rev ? v.rev : ''; } catch (e) { if (e.status !== 400) throw e; snack('Une modification a été refusée par le serveur.'); }
       Q.splice(0, lot.length); save(); net = '';
     }
-  } catch (e) { if (net !== 'login') net = 'offline'; render(); }
+  } catch (e) { trouble(e); }
   finally { sending = false; }
 }
 let pulled = 0;
@@ -80,7 +86,7 @@ async function pull() {
     for (const l of v.lists) n.lists[l.id] = { name: l.name, items: JSON.parse(l.items) };
     for (const id of v.skips || []) n.skips[id] = 1;
     S = n; net = ''; loaded = true; pulled = Date.now(); index(); save(); render(); refresh();
-  } catch (e) { if (net !== 'login') net = 'offline'; render(); }
+  } catch (e) { trouble(e); }
 }
 
 // Chaque action est appliquée ici tout de suite, puis envoyée au serveur.
@@ -494,7 +500,7 @@ function render() { if (!queued) { queued = true; setTimeout(() => { queued = fa
 function draw() {
   if (swiping) { late = true; return; }
   const main = $('#main'); let [p, a] = route();
-  if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Ta session a expiré. <button class="btn y" data-a="login">Se reconnecter</button>' : net ? 'Pas de connexion. <button class="btn link" data-a="sync">Réessayer</button>' : 'Chargement…'}</p>`; return; }
+  if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Ta session a expiré. <button class="btn y" data-a="login">Se reconnecter</button>' : net ? WHY[net]() + ' <button class="btn link" data-a="sync">Réessayer</button>' : 'Chargement…'}</p>`; return; }
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = alerts().length;
   $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.map(([r, i, l]) => `<a href="#/${r}"${r === p ? ' aria-current="page"' : ''}>${ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} alertes"></b>` : ''}</a>`).join('');
@@ -502,7 +508,7 @@ function draw() {
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
   if (same) main.querySelectorAll('[data-rail]').forEach((r) => { rails[r.dataset.rail] = r.scrollLeft; });
-  const warn = net === 'login' ? '<div class="box small" style="margin-bottom:8px"><span>Session expirée. Tes modifications sont gardées sur cet appareil.</span><button class="btn y" data-a="login">Se reconnecter</button></div>' : net === 'offline' ? '<p class="muted small" style="text-align:center;padding:4px">Hors ligne : tes modifications partiront à la prochaine connexion.</p>' : '';
+  const warn = net === 'login' ? '<div class="box small" style="margin-bottom:8px"><span>Session expirée. Tes modifications sont gardées sur cet appareil.</span><button class="btn y" data-a="login">Se reconnecter</button></div>' : net ? `<p class="muted small" style="text-align:center;padding:4px">${net === 'offline' ? 'Hors ligne : tes modifications partiront à la prochaine connexion.' : WHY[net]() + ' Tes modifications sont gardées ici et partiront ensuite.'}</p>` : '';
   if (p === 'decouvrir') {
     if (!same || !$('#dyn')) main.innerHTML = `<div><label class="search" style="margin-top:12px">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher une série, un film, une personne" value="${esc(U.q)}"></label><div id="dyn" style="display:contents"></div></div>`;
     $('#dyn').innerHTML = warn + pages.decouvrir();
