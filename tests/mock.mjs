@@ -17,6 +17,7 @@ function mock(u) {
   if (m = p.match(/^\/movie\/(\d+)$/)) return [200, { ...mv(+m[1]), ...extra, recommendations: pageOf(mv), runtime: 112, belongs_to_collection: { id: 5 }, release_dates: { results: [] } }];
   if (p.startsWith('/collection')) return [200, { name: 'La saga', parts: [mv(1), mv(2)] }];
   if (p === '/search/person') return [200, { page: 1, total_pages: 1, results: [{ id: 1, name: 'Actrice 1', known_for: [] }] }];
+  if (p === '/person/popular' || p.startsWith('/trending/person')) return [200, pageOf((i) => ({ id: 70 + i, name: 'Vedette ' + i, profile_path: `/v${i}.jpg`, known_for_department: 'Acting', known_for: [tv(i)] }))];
   if (p.startsWith('/person')) return [200, { name: 'Actrice 1', biography: 'Bio.', combined_credits: { cast: [{ ...tv(1), media_type: 'tv' }, { ...mv(1), media_type: 'movie' }] } }];
   return [200, pageOf(/movie/.test(p) ? mv : tv)];
 }

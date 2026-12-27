@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.2
+
+- Cast now has a card to swipe too: right to follow an actor or director, left to skip.
+- Casting a aussi sa carte à glisser : à droite pour suivre un acteur ou un réalisateur, à gauche pour passer.
+
 ## 0.10.1
 
 - “Your picks” is now a large upright card, with arrows to skip (left) or add (right). Long show, movie and episode titles are shown in full.

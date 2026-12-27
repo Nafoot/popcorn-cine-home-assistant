@@ -29,7 +29,7 @@ const SECURITY = {
   'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https://image.tmdb.org https://i.ytimg.com https://api.openverse.org https://static.tvmaze.com https://upload.wikimedia.org; connect-src 'self' https://api.openverse.org https://api.tvmaze.com https://commons.wikimedia.org https://image.tmdb.org; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   'x-content-type-options': 'nosniff', 'referrer-policy': 'strict-origin-when-cross-origin', 'cache-control': 'no-cache',
 };
-const TMDB_PATHS = /^(search\/(tv|movie|person)|find\/(tt)?\d+|trending\/(tv|movie|person)\/week|(tv|movie|person|collection)\/\d+|tv\/\d+\/season\/\d+|tv\/(top_rated|on_the_air|popular)|movie\/(top_rated|now_playing|upcoming|popular)|discover\/(tv|movie)|genre\/(tv|movie)\/list|watch\/providers\/(tv|movie))$/;
+const TMDB_PATHS = /^(search\/(tv|movie|person)|find\/(tt)?\d+|trending\/(tv|movie|person)\/week|(tv|movie|person|collection)\/\d+|tv\/\d+\/season\/\d+|tv\/(top_rated|on_the_air|popular)|movie\/(top_rated|now_playing|upcoming|popular)|person\/popular|discover\/(tv|movie)|genre\/(tv|movie)\/list|watch\/providers\/(tv|movie))$/;
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...SECURITY, 'content-type': 'application/json', 'cache-control': 'no-store' } });
 // Home Assistant (ingress) a déjà identifié la personne ; server.mjs n'accepte ces en-têtes que de lui.

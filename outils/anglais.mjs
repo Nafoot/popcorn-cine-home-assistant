@@ -31,6 +31,7 @@ const RAW = {
     ["n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n > 0 ? `dans ${n} jours` : `il y a ${-n} jours`", "n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`", 1],
     ["% 1440 / 60)} h`", "% 1440 / 60)}h`", 1], ["(m / 1440)} j ${", "(m / 1440)}d ${", 1], ["${n} sur ${goal}", "${n} out of ${goal}", 1],
     ["n < 1 ? 'à l’instant' : n < 60 ? `il y a ${n} min` : n < 1440 ? `il y a ${Math.floor(n / 60)} h` : 'le ' + frDate", "n < 1 ? 'just now' : n < 60 ? `${n} min ago` : n < 1440 ? `${Math.floor(n / 60)}h ago` : 'on ' + frDate", 1],
+    ["past > 1 ? `les ${past} personnes passées` : 'la personne passée'", "past > 1 ? `the ${past} skipped people` : 'the skipped person'", 1], ["'Dans ' + sub", "'In ' + sub", 1],
     ["prev.length > 1 ? `les ${prev.length} précédents` : 'le précédent'", "prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'", 1],
     ["` et ${miss.length - 12} autres`", "` and ${miss.length - 12} more`", 1],
     ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 3], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],

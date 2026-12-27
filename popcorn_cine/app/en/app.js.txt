@@ -387,7 +387,9 @@ function castingView() {
   const loved = [...often.values()].sort((a, b) => b.in.length - a.in.length || a.rank - b.rank).slice(0, 24).map((o) => [...o.p, o.in.join(', ')]);
   const tr = use('trending/person/week'), wait = miss.length > 0;
   const mates = Object.entries(S.stars).sort((a, b) => a[1].added < b[1].added ? 1 : -1).map(([id, p]) => [+id.slice(1), p.name, p.pic, FOLK[id]?.l.some((x) => Math.abs(until(x[3])) <= 30) ? 'Something new' : '']);
+  facesFirst([...[...seenIn.values()].slice(0, 24).flatMap((x, i) => loved[i] ? [loved[i], x] : [x]), ...loved.slice(seenIn.size)]);
   return sections('p', [
+    ['selection', 'Faces to follow', () => deckView('p', [])],
     ['suivis', 'People you follow', () => mates.length ? row('bell', 'People you follow', 'p-suivis', mates) : `<p class="muted small" style="text-align:center">Tap the bell on an actor or director to hear about their next movies and shows.</p>`],
     ['tendances', 'Trending this week', () => tr.v ? row('flamme', 'Trending this week', 'p-tendances', tr.v.results.filter((p) => p.profile_path).map((p) => [p.id, p.name, p.profile_path, p.known_for?.map((x) => x.title || x.name)[0] || ''])) : waiting(tr)],
     ['regarde', 'In what you watched recently', () => row('hausse', 'In what you watched recently', 'p-regarde', [...seenIn.values()].slice(0, 24), wait && recent.length)],
@@ -425,8 +427,19 @@ function toss(c, p, dx, way) { // 1 : froisse et jette ; -1 : la boule revient e
   if (way < 0) { swiping = true; a.onfinish = () => { a.cancel(); b.cancel(); endSwipe(); }; }
 }
 let swiping = false, late = false; // pendant un geste, l'écran n'est pas redessiné
+// Casting : mêmes gestes, pour suivre une personne. Celles passées restent sur l'appareil : la synchro avec Home Assistant n'accepte que des titres passés.
+const PASS = pref.get('passes', {}), deckKind = () => U.disc === 'f' || U.disc === 'p' ? U.disc : 's';
+const taken = (id) => id[0] === 'p' ? S.stars[id] || PASS[id] : S.tracks[id] || S.skips[id];
+const JOBS = { Acting: 'On screen', Directing: 'Director', Writing: 'Writing' };
+const pass = (ids, on) => { for (const id of ids) if (on) PASS[id] = 1; else delete PASS[id]; pref.set('passes', PASS); render(); };
+// visages des titres aimés ou vus récemment, placés juste après la carte affichée
+function facesFirst(l) {
+  const d = deckOf('p'), add = l.filter(([id, , pic]) => pic && !d.have.has('p' + id) && d.have.add('p' + id)).map(([id, title, poster, sub]) => ({ id: 'p' + id, title, poster, why: 'In ' + sub, genres: [], text: '' }));
+  if (add.length) d.list.splice(d.list.indexOf(deckLeft(d)[0]) + 1, 0, ...add);
+}
 function deckOf(k) {
   if (DECK[k]) return DECK[k];
+  if (k === 'p') return DECK.p = { src: Array.from({ length: 10 }, (_, i) => [[`trending/person/week?page=${i + 1}`, 'Trending this week'], [`person/popular?page=${i + 1}`, 'Popular right now']]).flat(), list: [], have: new Set(), back: new Set(), done: [], busy: false, err: null };
   const taste = (id) => (S.tracks[id].fav ? 3 : 0) + (S.ratings[id] >= 8 ? 2 : 0) + (lastWatch(id) ? 1 : 0) + Math.random() * 3;
   const seeds = tracked(k).filter((id) => S.tracks[id].st === 'on' && meta(id) && !(S.ratings[id] < 6)).map((id) => [taste(id), id]).sort((a, b) => b[0] - a[0]).slice(0, 12).map(([, id]) => [`${kindPath(id)}?append_to_response=recommendations`, 'Because you follow ' + meta(id).title]);
   const tv = k === 's' ? 'tv' : 'movie', wide = [[`trending/${tv}/week`, 'Trending this week']];
@@ -434,39 +447,40 @@ function deckOf(k) {
   const src = []; while (seeds.length || wide.length) src.push(...seeds.splice(0, 3), ...wide.splice(0, 1));
   return DECK[k] = { src, list: [], have: new Set(), back: new Set(), done: [], busy: false, err: null };
 }
-const deckLeft = (d) => d.list.filter((x) => d.back.has(x.id) || !S.tracks[x.id] && !S.skips[x.id]);
+const deckLeft = (d) => d.list.filter((x) => d.back.has(x.id) || !taken(x.id));
 async function fillDeck(k, d) {
   if (d.busy || d.err) return;
   d.busy = true;
   while (d.src.length && deckLeft(d).length < 8) {
     const lot = d.src.splice(0, 4), got = await Promise.all(lot.map(([path]) => tmdb(path).then((v) => (v.recommendations || v).results || [], (e) => e.status === 404 ? [] : e)));
     const lost = lot.filter((_, i) => !Array.isArray(got[i])); d.src.unshift(...lost);
-    for (let n = 0; n < 20; n++) got.forEach((l, i) => { const x = Array.isArray(l) && l[n], id = x && k + x.id; if (!x || !x.poster_path || x.adult || d.have.has(id)) return; d.have.add(id); d.list.push({ ...item(x, k), note: x.vote_count >= 20 ? x.vote_average : 0, genres: x.genre_ids || [], why: lot[i][1] }); });
+    for (let n = 0; n < 20; n++) got.forEach((l, i) => { const x = Array.isArray(l) && l[n], id = x && k + x.id; if (!x || !(x.poster_path || x.profile_path) || x.adult || d.have.has(id)) return; d.have.add(id); d.list.push(k === 'p' ? { id, title: x.name, poster: x.profile_path, genres: [], role: JOBS[x.known_for_department], text: (x.known_for || []).map((y) => y.title || y.name).filter(Boolean).join(', '), why: lot[i][1] } : { ...item(x, k), note: x.vote_count >= 20 ? x.vote_average : 0, genres: x.genre_ids || [], why: lot[i][1] }); });
     if (lost.length) { d.err = got.find((l) => !Array.isArray(l)); break; }
   }
   d.busy = false; render();
 }
 function deckView(k, genres) {
-  const d = deckOf(k), left = deckLeft(d), last = d.done[d.done.length - 1], past = Object.keys(S.skips).filter((id) => id[0] === k).length;
+  const d = deckOf(k), left = deckLeft(d), last = d.done[d.done.length - 1], folk = k === 'p', past = Object.keys(folk ? PASS : S.skips).filter((id) => id[0] === k).length;
   if (left.length < 8 && d.src.length) fillDeck(k, d);
-  const x = left[0], info = x && [x.year, x.note && x.note.toFixed(1) + '/10'].filter(Boolean).join(' · '), kinds = x && x.genres.map((g) => genres.find((y) => y.id === g)?.name).filter(Boolean).slice(0, 2).join(', ');
+  const x = left[0], info = x && [x.year, x.note && x.note.toFixed(1) + '/10'].filter(Boolean).join(' · '), kinds = x && folk ? x.role || '' : x && x.genres.map((g) => genres.find((y) => y.id === g)?.name).filter(Boolean).slice(0, 2).join(', ');
   for (const y of left.slice(1, 4)) if (!AHEAD.has(y.poster)) { AHEAD.add(y.poster); new Image().src = img(y.poster, 342); }
-  return `<section class="deck"><h2>Your picks</h2>
-    ${x ? `<div class="pioche"><button class="fleche" data-a="swipe" data-v=""><i>${ico('left')}</i>Skip</button><div class="swipe billet carte" id="swipe"><a class="go" draggable="false" href="${link(x.id)}"><img src="${esc(img(x.poster, 342))}" alt="" draggable="false"><span class="info"><small>${esc(x.why)}</small><b>${esc(x.title)}</b><small class="ligne">${etat(x.id)}${esc(info)}</small><small>${esc(kinds)}</small><span class="res">${esc(x.text)}</span></span></a><button class="souche" data-a="swipe" data-v="1" aria-label="Add ${esc(x.title)}"><span class="case plus">${ico('plus')}${ico('case')}</span>Add</button>${CREASES}</div><button class="fleche oui" data-a="swipe" data-v="1"><i>${ico('right')}</i>Add</button>${left.slice(1, 3).map((y) => `<span class="apres"${bg(y.poster, 342)}></span>`).join('')}</div>` : d.err ? `<p class="empty">${esc(d.err.message)}. <button class="btn link" data-a="deckmore">Try again</button></p>` : `<p class="empty">${d.busy || d.src.length ? 'Preparing your picks…' : 'You’ve been through everything.'}</p>`}
-    <div class="acts"><button data-a="deckundo"${last ? '' : ' disabled'}>Undo last</button><span class="muted small said">${last ? `${esc(last.title)}: ${last.add ? 'added' : 'skipped'}` : ''}</span></div>
-    ${past ? `<button class="btn link" data-a="deckall">Review ${past > 1 ? `the ${past} skipped titles` : 'the skipped title'}</button>` : ''}</section>`;
+  return `<section class="deck"><h2>${folk ? 'Faces to follow' : 'Your picks'}</h2>
+    ${x ? `<div class="pioche"><button class="fleche" data-a="swipe" data-v=""><i>${ico('left')}</i>Skip</button><div class="swipe billet carte" id="swipe"><a class="go" draggable="false" href="${folk ? '#/personne/' + x.id.slice(1) : link(x.id)}"><img src="${esc(img(x.poster, 342))}" alt="" draggable="false"><span class="info"><small>${esc(x.why)}</small><b>${esc(x.title)}</b><small class="ligne">${etat(x.id)}${esc(info)}</small><small>${esc(kinds)}</small><span class="res">${esc(x.text)}</span></span></a><button class="souche" data-a="swipe" data-v="1" aria-label="${folk ? 'Follow' : 'Add'} ${esc(x.title)}"><span class="case plus">${ico('plus')}${ico('case')}</span>${folk ? 'Follow' : 'Add'}</button>${CREASES}</div><button class="fleche oui" data-a="swipe" data-v="1"><i>${ico('right')}</i>${folk ? 'Follow' : 'Add'}</button>${left.slice(1, 3).map((y) => `<span class="apres"${bg(y.poster, 342)}></span>`).join('')}</div>` : d.err ? `<p class="empty">${esc(d.err.message)}. <button class="btn link" data-a="deckmore">Try again</button></p>` : `<p class="empty">${d.busy || d.src.length ? 'Preparing your picks…' : 'You’ve been through everything.'}</p>`}
+    <div class="acts"><button data-a="deckundo"${last ? '' : ' disabled'}>Undo last</button><span class="muted small said">${last ? `${esc(last.title)}: ${last.add ? folk ? 'following' : 'added' : folk ? 'skipped' : 'skipped'}` : ''}</span></div>
+    ${past ? `<button class="btn link" data-a="deckall">Review ${folk ? past > 1 ? `the ${past} skipped people` : 'the skipped person' : past > 1 ? `the ${past} skipped titles` : 'the skipped title'}</button>` : ''}</section>`;
 }
 function decide(k, add) {
   const d = deckOf(k), x = deckLeft(d)[0];
   if (!x) return;
   d.back.delete(x.id); d.done.push({ id: x.id, title: x.title, add });
+  if (k === 'p') { if (!add) return pass([x.id], 1); delete PASS[x.id]; pref.set('passes', PASS); folkLost.delete(x.id); commit([['star', x.id, x.title, x.poster, new Date().toISOString()]]); return loadFolk(); }
   if (!add) return commit([['skip', [x.id], 1]]);
   commit(ensure(x.id)); // ajouté tout de suite ; la fiche complète suit
   if (!S.tracks[x.id].meta) needMeta(x.id).then((m) => { if (S.tracks[x.id] && !S.tracks[x.id].meta) commit([['meta', x.id, m, Date.now()]]); }, () => {});
 }
 const endSwipe = () => { swiping = false; if (late) { late = false; render(); } };
 function fly(add, p = 0, dx = 0) {
-  const el = $('#swipe'), k = U.disc === 'f' ? 'f' : 's';
+  const el = $('#swipe'), k = deckKind();
   if (!el || el.dataset.out || swiping && !dx) return;
   const end = () => { swiping = false; late = false; decide(k, add); render(); };
   if (still()) return end();
@@ -837,8 +851,8 @@ const A = {
   orghide: (d) => { const { out, off } = orderOf(); saveOrder(out, off.includes(d.k) ? off.filter((k) => k !== d.k) : [...off, d.k]); organise({ a: 'orghide', k: d.k }); render(); },
   slide: (d) => { const r = d.k ? $(`[data-rail="${d.k}"]`) : $('.carrousel'); r.scrollBy({ left: +d.v * r.clientWidth * .8, behavior: 'smooth' }); },
   swipe: (d) => fly(!!d.v), deckmore: () => { for (const d of Object.values(DECK)) d.err = null; render(); },
-  deckundo: () => { const d = deckOf(U.disc === 'f' ? 'f' : 's'), x = d.done.pop(); if (!x || swiping) return; d.back.add(x.id); unfold = !x.add; commit([x.add ? trackOp(x.id, { st: 'off' }) : ['skip', [x.id], 0]]); },
-  deckall: () => { const k = U.disc === 'f' ? 'f' : 's', ids = Object.keys(S.skips).filter((id) => id[0] === k), d = deckOf(k); d.done = d.done.filter((x) => x.add); commit([['skip', ids, 0]], pl(ids.length, 'title put back in your picks', 'titles put back in your picks'), [['skip', ids, 1]]); },
+  deckundo: () => { const k = deckKind(), d = deckOf(k); if (swiping) return; const x = d.done.pop(); if (!x) return; d.back.add(x.id); unfold = !x.add; if (k === 'p') return x.add ? commit([['unstar', x.id]]) : pass([x.id]); commit([x.add ? trackOp(x.id, { st: 'off' }) : ['skip', [x.id], 0]]); },
+  deckall: () => { const k = deckKind(); if (k === 'p') { DECK.p.done = DECK.p.done.filter((x) => x.add); return pass(Object.keys(PASS)); } const ids = Object.keys(S.skips).filter((id) => id[0] === k), d = deckOf(k); d.done = d.done.filter((x) => x.add); commit([['skip', ids, 0]], pl(ids.length, 'title put back in your picks', 'titles put back in your picks'), [['skip', ids, 1]]); },
   retry: () => { crewLost.clear(); for (const [k, r] of R) if (r.e) R.delete(k); render(); }, sync: () => { net = ''; render(); pull(); }, login: () => location.reload(), close, snack: (d) => { const f = snackActs[+d.v]; $('#snack').innerHTML = ''; f?.(); },
   tick: (d, el) => withMeta(d.id, () => {
     const id = d.id, s = +d.s, e = +d.e, w = seen(id, s, e), m = meta(id), name = id[0] === 'f' ? m.title : `${m.title} ${code(s, e)}`;
