@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- New: import your TV Time history from the ZIP file you downloaded before it shut down, or from the files of the TV Time Out extension (Profile, Settings, Import from TV Time). Shows, episodes, movies, watch dates, favorites and lists are kept.
+- Importe ton suivi TV Time avec le fichier ZIP téléchargé avant sa fermeture, ou avec les fichiers de l’extension TV Time Out (Profil, Réglages, Importer depuis TV Time) : séries, épisodes, films, dates, favoris et listes.
+
 ## 0.8.0
 
 - New: a “Watched” button in the phone notification checks off the episode or movie without opening the app, with “Undo” right after. It can be turned off in Settings, Notifications.

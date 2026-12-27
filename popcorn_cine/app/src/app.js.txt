@@ -242,7 +242,7 @@ function listPage(film) {
     <div class="bar end">${film ? '' : `<span class="small"><b>Série de jours : ${streak()}</b></span>`}<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Choisir au hasard">${ico('dice')}</button><button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Afficher en grille">${ico('grid')}</button></div>
     ${groups.map(([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>${U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`}`).join('')}
     ${wait ? `<p class="muted small">${pl(wait, 'titre')} en cours de chargement…</p>` : ''}
-    ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'Tu es à jour, bravo.' : 'Rien ici pour le moment.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Ajouter des titres</a>`}</div>`;
+    ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'Tu es à jour, bravo.' : 'Rien ici pour le moment.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Ajouter des titres</a>${Object.keys(S.tracks).length ? '' : '<p class="empty small">Tu viens de TV Time ou de Suite TV ? <a href="#/reglages">Importe ton suivi</a>.</p>'}`}</div>`;
 }
 const byDelay = (l, d) => [['Demain', l.filter((x) => d(x) === 1)], ['Cette semaine', l.filter((x) => d(x) > 1 && d(x) < 8)], ['Plus tard', l.filter((x) => d(x) >= 8 && d(x) < 1e6)], ['Date à venir', l.filter((x) => d(x) >= 1e6)]];
 pages.series = () => listPage(false);
@@ -635,7 +635,8 @@ pages.reglages = () => `<div class="setup"><h1>Réglages</h1><div class="box"><l
   <div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
   <div class="box"><b>Mon cercle</b><p class="muted small">Choisis ce que tes proches voient de ton suivi.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/cercle">Ouvrir mon cercle</a></div>
   ${S.guest ? '' : `<div class="box"><b>Connecter une IA</b><p class="muted small">Claude ou ChatGPT peuvent lire ton suivi et cocher tes épisodes.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/connexion">Voir comment faire</a></div>`}
-  <div class="box"><b>Importer depuis Suite TV</b><p class="muted small">Dans Suite TV : Réglages, Données, Exporter mes données. Choisis ensuite le fichier ZIP ici. Ton profil et ton compte ne sont pas lus.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choisir le fichier ZIP<input id="suite" type="file" accept=".zip,application/zip" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${impView()}</div></div>
+  <div class="box"><b>Importer depuis Suite TV</b><p class="muted small">Dans Suite TV : Réglages, Données, Exporter mes données. Choisis ensuite le fichier ZIP ici. Ton profil et ton compte ne sont pas lus.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choisir le fichier ZIP<input id="suite" type="file" accept=".zip,application/zip" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${IMP?.tt ? '' : impView()}</div></div>
+  <div class="box"><b>Importer depuis TV Time</b><p class="muted small">TV Time a fermé en juillet 2026. Si tu avais téléchargé tes données avant, choisis ici le fichier ZIP tel quel, ou les fichiers de l’extension TV Time Out. Seul ton suivi est lu, sur cet appareil : ni ton compte, ni ton mot de passe.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choisir les fichiers TV Time<input id="tvtime" type="file" multiple accept=".zip,.csv,.json,application/zip,text/csv,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imptt" role="status">${IMP?.tt ? impView() : ''}</div></div>
   ${S.guest ? '' : `<div class="box">${keyForm}</div>`}${credit}</div>`;
 // lecteurs vidéo
 let SY = null, syErr = '', syAsk = false;
@@ -817,15 +818,15 @@ async function restore(file) {
 
 // import Suite TV
 let IMP = null;
-const impView = () => IMP ? `<p class="small"><b>${esc(IMP.text)}</b></p>${IMP.on ? `<span class="meter" style="margin:8px 0"><i style="width:${Math.round(IMP.pct * 100)}%"></i></span><p class="muted small">Garde l’appli ouverte à l’écran jusqu’à la fin.</p>` : ''}${IMP.left?.length ? `<details class="small"><summary>Non retrouvés</summary>${IMP.left.map((x) => `<p class="muted">${esc(x)}</p>`).join('')}</details>` : ''}` : '';
-const say = (o) => { IMP = { ...IMP, ...o }; const p = $('#imp'); if (p) p.innerHTML = impView(); };
+const impView = () => IMP ? `<p class="small"><b>${esc(IMP.text)}</b></p>${IMP.on ? `<span class="meter" style="margin:8px 0"><i style="width:${Math.round(IMP.pct * 100)}%"></i></span><p class="muted small">Garde l’appli ouverte à l’écran jusqu’à la fin.</p>` : ''}${IMP.left?.length ? `<details class="small"><summary>Non retrouvés</summary>${IMP.left.map((x) => `<p class="muted">${esc(x)}</p>`).join('')}</details>` : ''}${IMP.check?.length ? `<details class="small"><summary>À vérifier</summary><p class="muted">Retrouvés par leur titre, sans certitude.</p>${IMP.check.map((x) => `<p class="muted">${esc(x)}</p>`).join('')}</details>` : ''}` : '';
+const say = (o) => { IMP = { ...IMP, ...o }; for (const [q, own] of [['#imp', !IMP.tt], ['#imptt', IMP.tt]]) { const p = $(q); if (p) p.innerHTML = own ? impView() : ''; } };
 async function unzip(file, names) {
   const b = new Uint8Array(await file.arrayBuffer()), v = new DataView(b.buffer), out = {};
   let i = b.length - 22; while (i >= 0 && v.getUint32(i, true) !== 0x06054b50) i--;
   if (i < 0) throw new Error('Ce fichier n’est pas un ZIP lisible.');
   for (let n = v.getUint16(i + 10, true), p = v.getUint32(i + 16, true); n > 0; n--) {
     const how = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true), name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl)).split('/').pop();
-    if (names.includes(name)) { const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = new Blob([b.subarray(from, from + size)]); out[name] = how ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : await raw.text(); }
+    if (names.test(name)) { if (v.getUint16(p + 8, true) & 1) throw new Error('Ce ZIP est protégé par un mot de passe. Décompresse-le, puis choisis les fichiers CSV qu’il contient.'); const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = new Blob([b.subarray(from, from + size)]); out[name] = how ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : await raw.text(); }
     p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
   }
   return out;
@@ -837,6 +838,21 @@ async function polite(fn) { // six demandes à la fois, avec nouvel essai si le 
   finally { const next = queue.shift(); if (next) next(); else slots++; }
 }
 const each = (list, n, fn) => { let i = 0; return Promise.all(Array.from({ length: n }, async () => { while (i < list.length) { const x = list[i++]; await fn(x); } })); };
+const bare = (t) => String(t || '').normalize('NFD').replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+// Un titre sans numéro utilisable : recherche par nom et année. « sure » est faux quand le nom trouvé diffère ou que plusieurs titres conviennent.
+async function byTitle(kind, title, year) {
+  const own = title?.match(/^(.+?)\s*\((\d{4})\)$/), name = own ? own[1] : title, y = +(year || own?.[2] || 0);
+  if (!name) return null;
+  const ask = async (more) => ((await polite(() => tmdb(`search/${kind}?query=${encodeURIComponent(name)}${more}`)))?.results || []).filter((x) => !y || Math.abs(+(x.release_date || x.first_air_date || '0').slice(0, 4) - y) < 2);
+  const same = (x) => [x.title, x.name, x.original_title, x.original_name].some((t) => t && bare(t) === bare(name)), gap = (x) => Math.abs(+(x.release_date || x.first_air_date || '0').slice(0, 4) - y);
+  let near = null;
+  for (const more of [...(y ? [`&${kind === 'tv' ? 'first_air_date_year' : 'year'}=${y}`] : []), '', '&language=en-US']) {
+    const l = await ask(more), exact = l.filter(same).sort((a, b) => y ? gap(a) - gap(b) : 0);
+    if (exact.length) return { id: exact[0].id, sure: exact.length === 1 || !!y && gap(exact[0]) < gap(exact[1]) };
+    near ||= y ? l[0] : null;
+  }
+  return near && { id: near.id, sure: false };
+}
 const findTvdb = (n) => polite(() => tmdb(`find/${n}?external_source=tvdb_id`));
 // Suite TV suit le découpage de TheTVDB, l'appli celui de TMDB : on recale chaque saison grâce aux identifiants d'épisode.
 async function align(id, m, watched) {
@@ -853,23 +869,121 @@ async function align(id, m, watched) {
   });
   return { rows: [...out.values()], miss };
 }
-async function importSuite(file) {
+const importSuite = (file) => bring(false, async () => {
+  const z = await unzip(file, /^(shows|movies|lists)\.ndjson$/), read = (n) => (z[n] || '').split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x));
+  if (!z['shows.ndjson'] && !z['movies.ndjson']) throw new Error('Ce ZIP n’est pas un export de Suite TV.');
+  return { shows: read('shows.ndjson'), films: read('movies.ndjson'), lists: read('lists.ndjson') };
+});
+
+// import TV Time : l'archive officielle (CSV) ou les fichiers JSON de l'extension « TV Time Out ». Seuls les fichiers de suivi sont ouverts.
+const TT_CSV = /^(followed_tv_show|user_tv_show_data|tracking-prod-records(-v2)?|seen_episode(_latest)?|watched_on_episode|rewatched_episode|lists-prod-lists)\.csv$/i;
+const TT_FILES = new RegExp(TT_CSV.source + '|^[^.].*\\.json$', 'i');
+function csv(text) {
+  const rows = [], n = text.length; let row = [], i = text.charCodeAt(0) === 0xfeff ? 1 : 0;
+  while (i < n) {
+    let v = '';
+    if (text[i] === '"') for (;;) { const q = text.indexOf('"', i + 1); if (q < 0) { v += text.slice(i + 1); i = n; break; } v += text.slice(i + 1, q); i = q + 1; if (text[i] !== '"') break; v += '"'; }
+    let j = i; while (j < n && text[j] !== ',' && text[j] !== '\n') j++;
+    row.push(v + text.slice(i, j).replace(/\r$/, '')); i = j + 1;
+    if (text[j] !== ',') { rows.push(row); row = []; }
+  }
+  if (row.length) rows.push([...row, '']);
+  const head = (rows.shift() || []).map((x) => x.trim());
+  return rows.filter((x) => x.length > 1).map((x) => Object.fromEntries(head.map((h, k) => [h, (x[k] || '').trim()])));
+}
+// « 2021-08-01 05:01:29 », ISO, ou un nombre en secondes, millisecondes, microsecondes ou nanosecondes ; null si la date n'a pas de sens.
+function stamp(v) {
+  const t = String(v ?? '').trim(), n = Number(t);
+  const ms = !t ? NaN : Number.isFinite(n) ? n / (n > 1e17 ? 1e6 : n > 1e14 ? 1e3 : n > 1e11 ? 1 : 1e-3) : Date.parse(/^\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d/.test(t) ? t.slice(0, 19).replace(' ', 'T') + 'Z' : t.slice(0, 10) + 'T12:00:00Z');
+  return ms > 6e11 && ms <= Date.now() + 864e5 ? Math.min(ms, Date.now()) : null;
+}
+const count = (v) => { const n = Math.round(Number(v)); return n > 0 ? n : 0; };
+const yearOf = (v) => { const y = +String(v ?? '').slice(0, 4); return y > 1870 ? y : 0; };
+function ttCsv(z) {
+  const t = (n) => csv(z[n + '.csv'] || ''), yes = (v) => /^(true|1)$/i.test(v || ''), shows = new Map(), names = new Map(), films = new Map(), v2 = t('tracking-prod-records-v2'), v1 = t('tracking-prod-records');
+  const show = (id, name) => {
+    const k = id || names.get(bare(name)) || 'n' + bare(name); if (k === 'n') return null;
+    if (!shows.has(k)) shows.set(k, { tvdbId: id, title: name || '', eps: new Map() });
+    const s = shows.get(k); s.title ||= name || ''; if (id && name) names.set(bare(name), id); return s;
+  };
+  const early = (o, k, d) => { if (d && (!o[k] || d < o[k])) o[k] = d; };
+  for (const x of t('followed_tv_show')) { const s = show(count(x.tv_show_id), x.tv_show_name); if (s) { s.on = true; s.isStopped = yes(x.archived); early(s, 'addedAt', stamp(x.created_at)); } }
+  for (const x of t('user_tv_show_data')) if (yes(x.is_followed) || yes(x.is_favorited) || shows.has(count(x.tv_show_id))) { const s = show(count(x.tv_show_id), x.tv_show_name); if (s) { if (x.is_followed) s.on ??= yes(x.is_followed); s.isFavorite ||= yes(x.is_favorited); } }
+  for (const x of v2) if (x.key?.startsWith('user-series-')) { const s = show(count(x.s_id), x.series_name); if (s) { if (x.is_followed) s.on = yes(x.is_followed); if (x.is_archived) s.isStopped = yes(x.is_archived); early(s, 'addedAt', stamp(x.followed_at) || stamp(x.created_at)); } }
+  let found = 0, again = 0;
+  const add = (s, season, number, id, date, more) => {
+    if (!s || !id && !number) return;
+    const k = id || season + '.' + number; if (!s.eps.has(k)) s.eps.set(k, { season, number, tvdbEpisodeId: id, watchedAt: null, more: new Set() });
+    const w = s.eps.get(k); found++;
+    if (more) { again++; if (date) w.more.add(date); } else early(w, 'watchedAt', date);
+  };
+  const where = (x) => [count(x.season_number) || count(x.s_no), count(x.episode_number) || count(x.ep_no), count(x.episode_id) || count(x.ep_id)];
+  for (const x of v2) { const m = x.key?.match(/^(re)?watch-episode-/); if (m) add(show(count(x.s_id), x.series_name), ...where(x), stamp(x.created_at) || stamp(x.updated_at), !!m[1]); }
+  if (!found) for (const x of v1) if (x.entity_type === 'episode' && /^(re)?watch$/.test(x.type)) add(show(count(x.series_id) || count(x.s_id), x.series_name), ...where(x), stamp(x.watch_date) || stamp(x.created_at), x.type === 'rewatch');
+  if (!found) for (const n of ['seen_episode_latest', 'seen_episode', 'watched_on_episode']) for (const x of t(n)) add(show(count(x.tv_show_id), x.tv_show_name), count(x.episode_season_number), count(x.episode_number), count(x.episode_id), stamp(x.created_at) || stamp(x.updated_at));
+  if (!again) for (const x of t('rewatched_episode')) add(show(count(x.tv_show_id), x.tv_show_name), count(x.episode_season_number), count(x.episode_number), count(x.episode_id), stamp(x.updated_at) || stamp(x.created_at), true);
+  for (const x of v1) if (x.entity_type === 'movie' && /^((re)?watch|towatch|follow)$/.test(x.type) && x.movie_name) {
+    const year = yearOf(x.release_date), k = x.uuid || bare(x.movie_name) + year; if (!films.has(k)) films.set(k, { key: k, title: x.movie_name, year, more: new Set() });
+    const f = films.get(k), d = stamp(x.watch_date) || stamp(x.created_at); f.year ||= year;
+    if (x.type === 'watch') { f.seen = true; early(f, 'watchedAt', d); } else if (x.type === 'rewatch') { f.seen = true; if (d) f.more.add(d); } else early(f, 'addedAt', d);
+  }
+  const dates = (w) => { const l = [...new Set([w.watchedAt, ...w.more])].filter(Boolean).sort((a, b) => a - b); return { ...w, watchedAt: l[0] || null, rewatchDates: l.slice(1) }; }, lists = [];
+  for (const x of t('lists-prod-lists')) {
+    if (['count', 'collection'].includes(x.s_key)) continue;
+    const items = [...(x.objects || '').matchAll(/map\[([^[\]]*)\]/g)].map(([, o]) => ({ film: /\btype:movie\b/.test(o), id: count(o.match(/\bid:([\d.e+]+)/)?.[1]), uuid: o.match(/\buuid:([\w-]+)/)?.[1] }));
+    if (/^favorite-/.test(x.s_key)) for (const o of items) { const s = o.film ? films.get(o.uuid) : shows.get(o.id); if (s) s.isFavorite = true; }
+    else if (items.length) lists.push({ key: x.s_key, name: x.name === '<nil>' ? '' : x.name, items });
+  }
+  return { shows: [...shows.values()].map((s) => ({ ...s, isHidden: s.on === false, watched: [...s.eps.values()].map(dates) })).filter((s) => s.watched.length || s.on), films: [...films.values()].map(dates), lists };
+}
+function ttJson(text) {
+  const out = { shows: [], films: [], lists: [] }; let v; try { v = JSON.parse(text); } catch { return out; }
+  for (const x of (Array.isArray(v) ? [v] : Object.values(v || {}).filter(Array.isArray)).flat()) {
+    if (!x || typeof x !== 'object' || Array.isArray(x)) continue;
+    const tvdbId = count(x.id?.tvdb ?? x.tvdb_id), base = { tvdbId, title: x.title || x.name || '', isFavorite: !!x.is_favorite, addedAt: stamp(x.created_at) };
+    if (Array.isArray(x.seasons)) {
+      const watched = x.seasons.flatMap((s) => (s.episodes || []).filter((e) => e.is_watched).map((e) => ({ season: count(s.number), number: count(e.number), tvdbEpisodeId: count(e.id?.tvdb ?? e.tvdb_id), watchedAt: stamp(e.watched_at), rewatchDates: [] })));
+      if (watched.length || x.status !== 'unknown' || x.is_favorite) out.shows.push({ ...base, watched, isStopped: /^(archived|stopped)$/.test(x.status) });
+    } else if (Array.isArray(x.items)) { if (!/^favorite-/.test(x.id)) out.lists.push({ key: String(x.id || ''), name: x.name, items: x.items.map((o) => ({ film: o.type === 'movie', id: count(o.tvdb_id), uuid: o.uuid, title: o.name })) }); }
+    else if ('is_watched' in x && base.title) out.films.push({ ...base, key: x.uuid || 'n' + bare(base.title) + (x.year || ''), imdb: /^tt\d+$/.test(x.id?.imdb ?? x.imdb_id) ? x.id?.imdb ?? x.imdb_id : '', year: yearOf(x.year), seen: !!x.is_watched, watchedAt: x.is_watched ? stamp(x.watched_at) : null, rewatchDates: [] });
+  }
+  return out;
+}
+const importTvTime = (files) => bring(true, async () => {
+  const z = {}, json = [], put = (name, text) => { const n = name.replace(/ ?\(\d+\)(?=\.\w+$)/, '').toLowerCase(); if (TT_CSV.test(n)) z[n] = text; else json.push(text); };
+  for (const f of files) if (/\.(csv|json)$/i.test(f.name)) { const n = f.name.replace(/ ?\(\d+\)(?=\.\w+$)/, ''); if (TT_FILES.test(n)) put(n, await f.text()); } else for (const [n, text] of Object.entries(await unzip(f, TT_FILES))) put(n, text);
+  const all = [ttCsv(z), ...json.map(ttJson)], got = { shows: all.flatMap((x) => x.shows), films: all.flatMap((x) => x.films), lists: all.flatMap((x) => x.lists) };
+  if (!got.shows.length && !got.films.length && !got.lists.length) throw new Error('Aucun suivi TV Time trouvé dans ce fichier.');
+  return got;
+});
+
+async function bring(tt, open) {
   if (IMP?.on) return;
-  let lock; IMP = { on: true, pct: 0, text: 'Lecture du fichier…', left: [] }; say({});
+  let lock; IMP = { tt, on: true, pct: 0, text: 'Lecture du fichier…', left: [] }; say({});
   try {
-    const z = await unzip(file, ['shows.ndjson', 'movies.ndjson', 'lists.ndjson']), read = (n) => (z[n] || '').split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x));
-    if (!z['shows.ndjson'] && !z['movies.ndjson']) throw new Error('Ce ZIP n’est pas un export de Suite TV.');
-    const shows = read('shows.ndjson'), films = read('movies.ndjson'), lists = read('lists.ndjson'), total = shows.length * 3 + films.length, left = [], ids = {}, now = Date.now();
+    const { shows, films, lists } = await open(), total = shows.length * 3 + films.length, left = [], check = [], ids = {}, now = Date.now();
     let done = 0, eps = 0, vus = 0, okS = 0, okF = 0;
-    const step = (n) => { done += n; say({ pct: done / total, text: `${okS} séries sur ${shows.length}, ${okF} films sur ${films.length}`, left }); }, iso = (t) => new Date(t).toISOString();
+    const step = (n) => { done += n; say({ pct: done / total, text: `${okS} séries sur ${shows.length}, ${okF} films sur ${films.length}`, left, check }); }, iso = (t) => new Date(t).toISOString();
     lock = await navigator.wakeLock?.request('screen').catch(() => null);
     const track = (id, x, first) => { const t = S.tracks[id]; return ['track', id, t && t.st !== 'off' ? t.st : x.isHidden ? 'off' : x.isStopped ? 'paused' : 'on', !!(t?.fav || x.isFavorite), t?.added || iso(first)]; };
-    const rows = (id, s, e, dates) => (seen(id, s, e) || []).some((w) => !w[0].startsWith('st-')) ? [] : dates.filter(Boolean).map((t, i) => [`st-${id}-${s}-${e}-${i}`, id, s, e, iso(t)]);
+    // Un visionnage déjà noté n'est jamais doublé. Une date plus ancienne remplace seulement celle d'un import de Suite TV.
+    const rows = (id, s, e, dates, other) => {
+      const had = seen(id, s, e) || [], l = dates.filter(Boolean);
+      if (!tt) return had.some((w) => !w[0].startsWith('st-')) ? [] : l.map((t, i) => [`st-${id}-${s}-${e}-${i}`, id, s, e, iso(t)]).filter((r) => !(had.find((w) => w[0] === r[0])?.[4] < r[4]));
+      if (!had.length) return (l.length ? l : [other]).map((t, i) => [`tt-${id}-${s}-${e}-${i}`, id, s, e, iso(t)]);
+      const w = had.reduce((a, b) => b[4] < a[4] ? b : a);
+      return l.length && w[0].startsWith('st-') && iso(l[0]) < w[4] ? [[...w.slice(0, 4), iso(l[0])]] : [];
+    };
+    const guess = async (kind, x) => { const r = tt && await byTitle(kind, x.title, x.year); if (r && !r.sure) x.unsure = true; return r?.id; };
+    const findShow = async (x) => x.realTmdbId > 0 ? x.realTmdbId : x.tvdbId && (await findTvdb(x.tvdbId))?.tv_results?.[0]?.id || guess('tv', x);
+    const findFilm = async (x) => x.realTmdbId > 0 ? x.realTmdbId : (x.imdb ? (await polite(() => tmdb(`find/${x.imdb}?external_source=imdb_id`)))?.movie_results?.[0]?.id : x.tvdbId && (await findTvdb(x.tvdbId))?.movie_results?.[0]?.id) || guess('movie', x);
+    const doubt = (x, m) => { if (x.unsure) check.push(`${x.title}${x.year ? ` (${x.year})` : ''} : ${m.title}${m.year ? ` (${m.year})` : ''}`); };
     await each(shows, 3, async (x) => {
-      const hit = x.realTmdbId > 0 ? x.realTmdbId : (await findTvdb(x.tvdbId))?.tv_results?.[0]?.id, id = 's' + hit, m = hit && await polite(() => fetchMeta(id)), name = m?.title || x.title || 'Série TheTVDB ' + x.tvdbId;
+      const hit = await findShow(x), id = 's' + hit, m = hit && await polite(() => fetchMeta(id)), name = m?.title || x.title || 'Série TheTVDB ' + x.tvdbId;
       if (!m) { left.push(name + (x.watched.length ? ` (${pl(x.watched.length, 'épisode')})` : '')); return step(3); }
-      ids[x.tvdbId] = id; M[id] = m;
-      const { rows: got, miss } = await align(id, m, x.watched), ops = [track(id, x, x.watched.length ? Math.min(...x.watched.map((w) => w.watchedAt)) : now), ['meta', id, m, Date.now()]], list = got.flatMap((g) => rows(id, g.s, g.e, g.dates));
+      if (x.tvdbId) ids[x.tvdbId] = id; M[id] = m; doubt(x, m);
+      const known = x.watched.map((w) => w.watchedAt).filter(Boolean), first = Math.min(...known, tt && x.addedAt || (known.length ? Infinity : now));
+      const { rows: got, miss } = await align(id, m, x.watched), ops = [track(id, x, first), ['meta', id, m, Date.now()]], list = got.flatMap((g) => rows(id, g.s, g.e, g.dates, first));
       if (list.length) ops.push(['watch', list]);
       for (const g of got) if (g.rating && !S.ratings[`${id}/${g.s}/${g.e}`]) ops.push(['rate', `${id}/${g.s}/${g.e}`, Math.round(g.rating)]);
       for (const r of x.titleRatings || []) { const k = r.season ? id + '/' + r.season : id; if (r.rating && !S.ratings[k]) ops.push(['rate', k, Math.round(r.rating)]); }
@@ -879,19 +993,29 @@ async function importSuite(file) {
     });
     let lot = [];
     await each(films, 6, async (x) => {
-      const hit = x.realTmdbId > 0 ? x.realTmdbId : (await findTvdb(x.tvdbId))?.movie_results?.[0]?.id, id = 'f' + hit, m = hit && await polite(() => fetchMeta(id));
-      if (!m) { left.push(`${x.title} (film)`); return step(1); }
-      ids['f' + x.tvdbId] = id; M[id] = m; okF++;
-      lot.push(track(id, x, x.watchedAt || now), ['meta', id, m, Date.now()]);
-      if (x.watchedAt) { vus++; const r = rows(id, 0, 0, [x.watchedAt, ...(x.rewatchDates || [])]); if (r.length) lot.push(['watch', r]); }
+      const hit = await findFilm(x), id = 'f' + hit, m = hit && await polite(() => fetchMeta(id));
+      if (!m) { left.push(`${x.title}${x.year ? ` (${x.year})` : ''} (film)`); return step(1); }
+      for (const k of [x.tvdbId, x.key]) if (k) ids['f' + k] = id;
+      M[id] = m; okF++; doubt(x, m);
+      const first = tt && x.addedAt || x.watchedAt || now;
+      lot.push(track(id, x, first), ['meta', id, m, Date.now()]);
+      if (x.watchedAt || tt && x.seen) { vus++; const r = rows(id, 0, 0, [x.watchedAt, ...(x.rewatchDates || [])], first); if (r.length) lot.push(['watch', r]); }
       if (x.rating && !S.ratings[id]) lot.push(['rate', id, Math.round(x.rating)]);
       if (lot.length > 80) { commit(lot); lot = []; }
       step(1);
     });
-    lists.forEach((l, i) => { const items = [...(l.series || []).map((x) => ids[x.tvdbId]), ...(l.movies || []).map((x) => ids['f' + x.tvdbId])].filter(Boolean).map(mine); if (items.length) lot.push(['list', 'st-list-' + i, l.name || 'Liste', items]); });
+    if (tt) for (const [i, l] of lists.entries()) {
+      const items = [];
+      for (const o of l.items) { // un titre de la liste peut ne pas être suivi : on le cherche alors dans le catalogue
+        const k = o.film ? ids['f' + o.uuid] || ids['f' + o.id] : ids[o.id], hit = k ? 0 : o.film ? await findFilm({ tvdbId: o.id, title: o.title }) : await findShow({ tvdbId: o.id, title: o.title }), id = k || hit && (o.film ? 'f' : 's') + hit;
+        if (id && (meta(id) || (M[id] = await polite(() => fetchMeta(id)))) && !items.some((y) => y.id === id)) items.push(mine(id));
+      }
+      if (items.length < l.items.length) left.push(`${l.name || 'Liste'} : ${pl(l.items.length - items.length, 'titre')}`);
+      if (items.length) lot.push(['list', ('tt-' + (l.key.replace(/[^\w-]/g, '') || 'list-' + i)).slice(0, 40), (l.name || 'Liste').slice(0, 190), items]);
+    } else lists.forEach((l, i) => { const items = [...(l.series || []).map((x) => ids[x.tvdbId]), ...(l.movies || []).map((x) => ids['f' + x.tvdbId])].filter(Boolean).map(mine); if (items.length) lot.push(['list', 'st-list-' + i, l.name || 'Liste', items]); });
     if (lot.length) commit(lot);
     for (await flush(); Q.length && !net; await flush()) await new Promise((ok) => setTimeout(ok, 200));
-    say({ on: false, left, text: `Import terminé : ${okS} séries, ${eps} épisodes vus, ${okF} films dont ${vus} vus.${Q.length ? ' L’envoi se terminera à la prochaine connexion.' : ''}` });
+    say({ on: false, left, check, text: `Import terminé : ${okS} séries, ${eps} épisodes vus, ${okF} films dont ${vus} vus.${Q.length ? ' L’envoi se terminera à la prochaine connexion.' : ''}` });
   } catch (e) { say({ on: false, text: `Import interrompu : ${e.message.replace(/\.$/, '')}. Ce qui est déjà importé est gardé. Choisis le même fichier pour reprendre.` }); }
   finally { lock?.release?.(); IMP.on = false; render(); }
 }
@@ -905,6 +1029,7 @@ document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
   if (t.id === 'suite' && t.files[0]) { importSuite(t.files[0]); t.value = ''; }
+  if (t.id === 'tvtime' && t.files[0]) { importTvTime([...t.files]); t.value = ''; }
   if (t.dataset.w && t.value && t.value <= today()) { const w = S.watches.find((x) => x[0] === t.dataset.w); if (w) commit([['watch', [[...w.slice(0, 4), noon(t.value)]]]], 'Date modifiée', [['watch', [w]]]); }
 });
 document.addEventListener('keydown', (ev) => {

@@ -29,7 +29,7 @@ const RAW = {
     ["n < 1 ? 'à l’instant' : n < 60 ? `il y a ${n} min` : n < 1440 ? `il y a ${Math.floor(n / 60)} h` : 'le ' + frDate", "n < 1 ? 'just now' : n < 60 ? `${n} min ago` : n < 1440 ? `${Math.floor(n / 60)}h ago` : 'on ' + frDate", 1],
     ["prev.length > 1 ? `les ${prev.length} précédents` : 'le précédent'", "prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'", 1],
     ["` et ${miss.length - 12} autres`", "` and ${miss.length - 12} more`", 1],
-    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 2], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
+    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 3], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
   ],
   'people-app.js.txt': [
     ["n >= 0 ? 'aujourd’hui' : n === -1 ? 'hier' : 'le ' + frDate(d)", "n >= 0 ? 'today' : n === -1 ? 'yesterday' : 'on ' + frDate(d)", 1],

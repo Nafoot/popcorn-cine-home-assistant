@@ -87,6 +87,11 @@ await go('reglages'); await f.click('a[href="#/telephone"]'); await f.click('[da
 // un autre compte dans le même navigateur ne voit rien du premier
 user = B; const [p2, f2] = await visit(c1); await p2.waitForTimeout(500); await f2.evaluate(() => { location.hash = '#/series'; }); await p2.waitForTimeout(400); assert.match(await f2.textContent('#main'), /Rien ici/); await p2.close(); user = A;
 
+// import TV Time : des fichiers CSV inventés, dans un compte vide
+user = 'd'.repeat(32); { const c4 = await ctx(390, 844), [q, e] = await visit(c4); await e.evaluate(() => { location.hash = '#/series'; }); await e.click('text=Importe ton suivi');
+  await e.setInputFiles('#tvtime', [{ name: 'tracking-prod-records-v2.csv', mimeType: 'text/csv', buffer: Buffer.from('key,s_id,series_name,s_no,ep_no,ep_id,created_at,is_followed\nuser-series-1,0,Sel et Fer,,,,2021-01-01 08:00:00,true\nwatch-episode-1,0,Sel et Fer,1,2,0,2021-02-03 20:15:00,\n') }]);
+  await e.waitForSelector('#imptt >> text=/Import terminé : 1 séries, 1 épisodes/'); const v = await state(user); assert.deepEqual(v.watches.map((w) => w.slice(1)), [['s3', 1, 2, '2021-02-03T20:15:00.000Z']]); await shot(q, 'tvtime'); await c4.close(); } user = A;
+
 // les comptes de la maison peuvent se suivre, sans invitation par e-mail
 { const headers = { 'content-type': 'application/json' }, ops = (u, name) => app('/api/ops', { method: 'POST', headers, body: JSON.stringify([['name', name]]) }, u), people = async (u, body) => (await app('/api/people', body && { method: 'POST', headers, body: JSON.stringify(body) }, u)).json();
   await ops(A, 'Ana'); await ops(B, 'Bo'); await people(A); await people(B, { do: 'show', show: 'v' }); const seen = await people(A), bo = seen.people.find((x) => x.name === 'Bo'); assert.ok(bo); assert.equal(seen.guests, undefined); assert.equal((await people(A, { do: 'follow', id: bo.id, on: true })).people[0].follow, true); assert.ok((await people(A, { do: 'invite', email: 'a@b.fr' })).error);
