@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.10.1
+
+- “Your picks” is now a large upright card, with arrows to skip (left) or add (right). Long show, movie and episode titles are shown in full.
+- « Ta sélection » devient une grande carte verticale, avec des flèches pour passer (à gauche) ou ajouter (à droite). Les longs titres de séries, films et épisodes s’affichent en entier.
+
 ## 0.10.0
 
 - New look: every show, movie and episode is a ticket that tears when you check it off. Seasons are shown as rows of seats, and finishing a season or a movie brings a shower that changes with the time of year.
