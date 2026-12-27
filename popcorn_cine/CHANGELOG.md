@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.2
+
+- Icônes du menu en couleurs et plus grandes.
+- Le bouton Suivre de la page d’une personne est de nouveau lisible.
+
 ## 0.5.1
 
 - Le menu Alertes s’appelle Notifications.
