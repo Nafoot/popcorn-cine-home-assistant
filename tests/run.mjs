@@ -56,7 +56,7 @@ assert.equal(await f.evaluate(() => [...document.querySelectorAll('link[rel=styl
 assert.ok(await f.isVisible('#splash img')); assert.ok(await f.evaluate(() => document.querySelector('#splash img').decode().then(() => true))); await shot(p, 'ouverture'); await p.waitForTimeout(1700); assert.equal(await f.isVisible('#splash'), false);
 await f.fill('#key', 'a'.repeat(32)); await f.click('[data-a=key]'); await f.waitForSelector('.hero'); await p.waitForTimeout(500); await shot(p, 'decouvrir');
 assert.ok(await f.evaluate(() => document.fonts.check('16px Manrope') && [...document.fonts].some((x) => x.status === 'loaded')));
-await go('serie/5'); await f.click('[data-a=follow]'); await f.waitForSelector('text=✓ Suivie');
+await go('serie/5'); await f.click('[data-a=follow]'); await f.waitForSelector('.suivi:text("Suivie")');
 await f.click('[data-a=ftab][data-v=eps]'); await f.click('.check[data-s="1"][data-e="3"]'); await f.click('text=Cocher aussi les 2 précédents'); await f.click('text=À leur date de diffusion'); await p.waitForTimeout(400); await shot(p, 'serie');
 const state = async (u) => (await app('/api/state', {}, u)).json();
 assert.equal((await state()).watches.length, 3); assert.equal((await state(B)).watches.length, 0); assert.equal((await state(B)).hasKey, true);

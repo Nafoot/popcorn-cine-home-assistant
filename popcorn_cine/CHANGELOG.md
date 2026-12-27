@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.6
+
+- Vu, dans ma liste et suivie passent en violet avec la trompette de fête.
+
+## 0.5.5
+
+- Une trompette de fête marque les personnes suivies.
+
 ## 0.5.4
 
 - Le bouton d’une personne suivie est violet.
