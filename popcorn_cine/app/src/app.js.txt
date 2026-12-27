@@ -34,7 +34,7 @@ const idb = (mode, fn) => new Promise((ok, no) => {
   o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { ok(r.result); o.result.close(); }; t.onerror = () => no(t.error); };
 }).catch(() => undefined);
 
-const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, name: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
+const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, name: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
 let S = blank(), Q = [], loaded = false, net = '', W = new Map(), saveTimer;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => idb('readwrite', (s) => { s.put(S, 'state'); return s.put(Q, 'queue'); }), 150); };
 function index() {
@@ -91,6 +91,7 @@ async function pull() {
     for (const r of v.ratings) n.ratings[r.key] = r.score;
     for (const l of v.lists) n.lists[l.id] = { name: l.name, items: JSON.parse(l.items) };
     for (const id of v.skips || []) n.skips[id] = 1;
+    for (const p of v.stars || []) n.stars[p.id] = { name: p.name, pic: p.pic, added: p.added };
     S = n; net = ''; loaded = true; pulled = Date.now(); index(); save(); publish(); render(); refresh();
   } catch (e) { trouble(e); }
 }
@@ -106,6 +107,8 @@ function apply(op) {
   else if (n === 'list') S.lists[a] = { name: b, items: c };
   else if (n === 'unlist') delete S.lists[a];
   else if (n === 'skip') for (const id of a) { if (b) S.skips[id] = 1; else delete S.skips[id]; }
+  else if (n === 'star') S.stars[a] = { name: b, pic: c, added: d };
+  else if (n === 'unstar') delete S.stars[a];
   else if (n === 'name') S.name = a;
 }
 function commit(ops, text, undo, more) {
@@ -145,7 +148,7 @@ async function needMeta(id) { return meta(id) || (pendingMeta[id] ||= fetchMeta(
 function useMeta(id) { const m = meta(id); if (!m && !pendingMeta[id] && !M['!' + id]) needMeta(id).catch(() => { M['!' + id] = 1; setTimeout(() => delete M['!' + id], 4000); }).finally(render); return m; }
 let refreshing = false;
 async function refresh() {
-  if (refreshing || !S.hasKey || IMP?.on) return;
+  loadFolk(); if (refreshing || !S.hasKey || IMP?.on) return;
   refreshing = true;
   const old = (t) => { const over = t.meta && ['Ended', 'Canceled'].includes(t.meta.status) || t.meta?.date && until(t.meta.date) < -60; return Date.now() - (t.at || 0) > (over ? 14 : 0.8) * 864e5; };
   const todo = Object.keys(S.tracks).filter((id) => S.tracks[id].st !== 'off' && old(S.tracks[id])).sort((a, b) => (S.tracks[a].at || 0) - (S.tracks[b].at || 0));
@@ -331,7 +334,27 @@ async function loadCrew(miss, all) {
   crewBusy = false; for (const id in CREW) if (!all.includes(id)) delete CREW[id];
   pref.set('cast', CREW); render();
 }
-const crewRow = (key, l) => `<div class="rail" data-rail="${key}">${l.map(([id, name, pic, sub]) => `<a class="card" href="#/personne/${id}">${poster(pic, name, 185)}<span>${esc(name)}</span><small>${esc(sub)}</small></a>`).join('')}</div>`;
+// Personnes suivies : leurs films et séries récents ou à venir, relus une fois par jour et gardés sur l'appareil. Une ligne : [titre, nom, affiche, date, rôle].
+const FOLK = pref.get('folk', {}), folkLost = new Set(); let folkBusy = false;
+function works(v) {
+  const from = ymd(new Date(Date.now() - 45 * 864e5)), out = new Map(), c = v?.combined_credits || {};
+  for (const x of [...(c.cast || []), ...(c.crew || []).filter((y) => ['Director', 'Creator'].includes(y.job))]) {
+    const tv = x.media_type === 'tv', id = (tv ? 's' : 'f') + x.id, d = x.release_date || x.first_air_date || '';
+    if (d < from || x.adult || out.has(id) || tv && (x.genre_ids?.some((g) => g === 10763 || g === 10767) || /^(self|himself|herself)\b/i.test(x.character || ''))) continue; // ni journaux, ni plateaux télé
+    out.set(id, [id, x.title || x.name, x.poster_path || '', d, x.job ? 'r' : 'a']);
+  }
+  return [...out.values()];
+}
+async function loadFolk() {
+  if (folkBusy || !S.hasKey) return;
+  for (const id in FOLK) if (!S.stars[id]) delete FOLK[id];
+  const todo = () => Object.keys(S.stars).filter((id) => !folkLost.has(id) && !(FOLK[id] && Date.now() - FOLK[id].at < 20 * 36e5)); if (!todo().length) return;
+  folkBusy = true; for (let l; (l = todo()).length;) await each(l, 3, async (id) => { try { FOLK[id] = { at: Date.now(), l: works(await polite(() => tmdb(`person/${id.slice(1)}?append_to_response=combined_credits`))) }; } catch { folkLost.add(id); setTimeout(() => folkLost.delete(id), 6e5); } });
+  folkBusy = false; pref.set('folk', FOLK); render();
+}
+const starBtn = (id, name, pic, sub, wide) => { const on = !!S.stars['p' + id]; return `<button class="${wide ? 'btn t' + (on ? '' : ' y') : 'round cloche' + (on ? ' done' : '')}" data-a="star" data-id="${id}" data-n="${esc(name)}" data-v="${esc(pic || '')}" aria-pressed="${on}"${wide ? '' : ` aria-label="Suivre ${esc(name)}"`}>${ico('bell')}${wide ? on ? 'Suivi' : 'Suivre' : ''}</button>`; };
+const whoCard = ([id, name, pic, sub]) => `<div class="qui"><a class="card" href="#/personne/${id}">${poster(pic, name, 185)}<span>${esc(name)}</span><small>${esc(sub)}</small></a>${starBtn(id, name, pic)}</div>`;
+const crewRow = (key, l) => `<div class="rail" data-rail="${key}">${l.map(whoCard).join('')}</div>`;
 const crewHead = (icon, l, key) => `<div class="bar"><h2 class="grow bar tete">${ico(icon)}${esc(l)}</h2><button class="round souris" data-a="slide" data-k="${key}" data-v="-1" aria-label="${esc(l)} : précédents">${ico('left')}</button><button class="round souris" data-a="slide" data-k="${key}" data-v="1" aria-label="${esc(l)} : suivants">${ico('right')}</button></div>`;
 function castingView() {
   const recent = []; for (let i = S.watches.length - 1; i >= 0 && recent.length < 10; i--) { const id = S.watches[i][1]; if (!recent.includes(id) && meta(id)) recent.push(id); }
@@ -344,7 +367,9 @@ function castingView() {
   const often = new Map(); best.forEach((id, i) => (CREW[id]?.l || []).forEach((p, n) => { const o = often.get(p[0]) || { p, in: [], rank: i + n * 3 }; o.in.push(name(id)); often.set(p[0], o); }));
   const loved = [...often.values()].sort((a, b) => b.in.length - a.in.length || a.rank - b.rank).slice(0, 24).map((o) => [...o.p, o.in.join(', ')]);
   const tr = use('trending/person/week'), wait = miss.length > 0;
+  const mates = Object.entries(S.stars).sort((a, b) => a[1].added < b[1].added ? 1 : -1).map(([id, p]) => [+id.slice(1), p.name, p.pic, FOLK[id]?.l.some((x) => Math.abs(until(x[3])) <= 30) ? 'Du nouveau' : '']);
   return sections('p', [
+    ['suivis', 'Les personnes que tu suis', () => mates.length ? row('bell', 'Les personnes que tu suis', 'p-suivis', mates) : `<p class="muted small" style="text-align:center">Touche la cloche d’un acteur ou d’un réalisateur pour être prévenu de ses prochains films et séries.</p>`],
     ['tendances', 'Tendances cette semaine', () => tr.v ? row('flamme', 'Tendances cette semaine', 'p-tendances', tr.v.results.filter((p) => p.profile_path).map((p) => [p.id, p.name, p.profile_path, p.known_for?.map((x) => x.title || x.name)[0] || ''])) : waiting(tr)],
     ['regarde', 'Dans ce que tu as regardé récemment', () => row('hausse', 'Dans ce que tu as regardé récemment', 'p-regarde', [...seenIn.values()].slice(0, 24), wait && recent.length)],
     ['preferes', 'Les visages de tes titres préférés', () => row('heart', 'Les visages de tes titres préférés', 'p-preferes', loved, wait && best.length)],
@@ -446,7 +471,7 @@ pages.decouvrir = () => {
   if (U.disc === 'p') {
     if (!q) return tabs + castingView();
     const r = use('search/person?query=' + encodeURIComponent(q));
-    return tabs + (r.v ? r.v.results.length ? `<div class="grid">${r.v.results.map((p) => `<a class="card" href="#/personne/${p.id}">${poster(p.profile_path, p.name, 185)}<span>${esc(p.name)}</span><small>${esc((p.known_for || []).map((x) => x.title || x.name).slice(0, 2).join(', '))}</small></a>`).join('')}</div>` : '<p class="empty">Aucun résultat.</p>' : waiting(r));
+    return tabs + (r.v ? r.v.results.length ? `<div class="grid">${r.v.results.map((p) => whoCard([p.id, p.name, p.profile_path, (p.known_for || []).map((x) => x.title || x.name).slice(0, 2).join(', ')])).join('')}</div>` : '<p class="empty">Aucun résultat.</p>' : waiting(r));
   }
   if (q || U.filter) {
     const base = q ? `search/${tv}?include_adult=false&query=${encodeURIComponent(q)}` : discover(k, U.filter[1]);
@@ -487,7 +512,7 @@ function fiche(id) {
   return `<div class="fiche${film ? '' : ' serie ' + tab}">${side}<section>${film ? '' : seg('ftab', [['about', 'À propos'], ['eps', 'Épisodes']], tab)}${tab === 'eps' ? episodes(id, m, p) : about(id, d, film, d.overview || en?.overview)}</section></div>`;
 }
 function about(id, d, film, text) {
-  const cast = d.credits?.cast?.slice(0, 16) || [], fr = d['watch/providers']?.results?.FR || {}, prov = new Map();
+  const heads = (film ? (d.credits?.crew || []).filter((x) => x.job === 'Director') : d.created_by || []).slice(0, 4).map((x) => [x.id, x.name, x.profile_path, film ? 'Réalisation' : 'Création']), cast = [...heads, ...(d.credits?.cast || []).slice(0, 16).map((x) => [x.id, x.name, x.profile_path, x.character || ''])], fr = d['watch/providers']?.results?.FR || {}, prov = new Map();
   for (const [k, l] of [['flatrate', 'Abonnement'], ['free', 'Gratuit'], ['ads', 'Gratuit avec pub'], ['rent', 'Location'], ['buy', 'Achat']]) for (const x of fr[k] || []) if (!prov.has(x.provider_id)) prov.set(x.provider_id, { ...x, l });
   const vids = (d.videos?.results || []).filter((v) => v.site === 'YouTube' && ['Trailer', 'Teaser'].includes(v.type)).sort((a, b) => (a.iso_639_1 === 'fr' ? 0 : 1) - (b.iso_639_1 === 'fr' ? 0 : 1)).slice(0, 8), rec = d.recommendations?.results || [];
   const saga = film && d.belongs_to_collection ? use('collection/' + d.belongs_to_collection.id).v : null, nums = film ? [] : d.seasons.filter((s) => s.season_number).map((s) => s.season_number);
@@ -497,7 +522,7 @@ function about(id, d, film, text) {
     chart = `<h2>Notes par épisode</h2>${nums.length > 1 ? `<div class="pills">${nums.map((n) => pill('chart', n, 'Saison ' + n, n === cur)).join('')}</div>` : ''}` + (pts.length > 1 ? curve(pts) : `<p class="muted small">${s.v ? 'Pas encore assez de votes.' : 'Chargement…'}</p>`);
   }
   return `<p class="muted">${esc(text || 'Pas de résumé disponible.')}</p>
-    ${cast.length ? `<h2>Distribution</h2><div class="cast" data-rail="cast">${cast.map((c) => `<a href="#/personne/${c.id}">${poster(c.profile_path, c.name[0], 185)}<b>${esc(c.name)}</b><small>${esc(c.character)}</small></a>`).join('')}</div>` : ''}
+    ${cast.length ? `<h2>Distribution</h2><div class="cast" data-rail="cast">${cast.map((c) => `<div class="qui"><a href="#/personne/${c[0]}">${poster(c[2], c[1][0], 185)}<b>${esc(c[1])}</b><small>${esc(c[3])}</small></a>${starBtn(...c)}</div>`).join('')}</div>` : ''}
     <h2>Où regarder</h2>${prov.size ? `<div class="prov">${[...prov.values()].map((x) => `<span><img src="${esc(img(x.logo_path, 92))}" alt=""><span style="display:block">${esc(x.provider_name)}<br><span class="muted small">${x.l}</span></span></span>`).join('')}</div><p class="muted small">En France, d’après JustWatch.</p>` : '<p class="muted small">Pas d’offre connue en France.</p>'}
     ${chart}
     ${vids.length ? `<h2>Bandes-annonces</h2><div class="vids" data-rail="vids">${vids.map((v) => `<a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.key)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${encodeURIComponent(v.key)}/mqdefault.jpg" alt="" loading="lazy">${esc(v.name)}</a>`).join('')}</div>` : ''}
@@ -522,7 +547,7 @@ pages.personne = (n) => {
   const r = use(`person/${n}?append_to_response=combined_credits`), d = r.v;
   if (!d) return `<div>${waiting(r)}</div>`;
   const all = [...(d.combined_credits?.cast || []), ...(d.combined_credits?.crew || [])].filter((x) => x.poster_path && !/talk|news/i.test(x.genre_ids?.includes(10767) ? 'talk' : '')), uniq = [...new Map(all.map((x) => [x.media_type + x.id, x])).values()].sort((a, b) => (b.vote_count || 0) - (a.vote_count || 0)).slice(0, 60);
-  return `<div class="fiche"><section class="side">${poster(d.profile_path, d.name, 500)}<h1>${esc(d.name)}</h1><span class="muted small">${[d.birthday && 'Naissance : ' + frDate(d.birthday), d.deathday && 'Décès : ' + frDate(d.deathday), d.place_of_birth].filter(Boolean).map(esc).join('<br>')}</span></section><section>${d.biography ? `<p class="muted">${esc(d.biography.slice(0, 700))}${d.biography.length > 700 ? '…' : ''}</p>` : ''}<h2>Filmographie</h2>${grid(uniq.map((x) => ({ ...item(x), sub: x.character || x.job || '' })))}</section></div>`;
+  return `<div class="fiche"><section class="side">${poster(d.profile_path, d.name, 500)}<h1>${esc(d.name)}</h1>${starBtn(n, d.name, d.profile_path, '', true)}<span class="muted small">${[d.birthday && 'Naissance : ' + frDate(d.birthday), d.deathday && 'Décès : ' + frDate(d.deathday), d.place_of_birth].filter(Boolean).map(esc).join('<br>')}</span></section><section>${d.biography ? `<p class="muted">${esc(d.biography.slice(0, 700))}${d.biography.length > 700 ? '…' : ''}</p>` : ''}<h2>Filmographie</h2>${grid(uniq.map((x) => ({ ...item(x), sub: x.character || x.job || '' })))}</section></div>`;
 };
 
 pages.activite = () => {
@@ -547,10 +572,15 @@ function alerts() {
     if (fresh.length) out.push({ id, d: fresh[fresh.length - 1].air, text: fresh.length > 1 ? `${fresh.length} nouveaux épisodes de ${m.title}` : `Nouvel épisode de ${m.title} : ${fresh[0].name}` });
     if (p.soon && until(p.soon.air) <= 7) out.push({ id, d: p.soon.air, text: `${m.title} : ${code(p.soon.s, p.soon.e)} arrive` });
   }
+  // personnes suivies : ce qui est sorti depuis un mois ou sort dans le mois, sauf ce qui est déjà vu ou déjà annoncé au-dessus
+  const had = new Set(out.map((a) => a.id)), more = new Map(), month = ymd(new Date(Date.now() - 30 * 864e5));
+  for (const [pid, p] of Object.entries(S.stars)) for (const [id, title, pic, d, role] of FOLK[pid]?.l || []) { if (d < month || until(d) > 30 || had.has(id) || W.has(id)) continue; const o = more.get(id) || { id, d, title, pic, a: [], r: [] }; o[role].push(p.name); more.set(id, o); }
+  for (const o of more.values()) { const e = o.id[0] === 's' ? 'e' : '', by = [o.a.length && 'avec ' + names(o.a), o.r.length && `réalisé${e} par ${names(o.r)}`].filter(Boolean).join(', '); out.push({ id: o.id, d: o.d, pic: o.pic, text: until(o.d) > 0 ? `${o.title}, ${e ? 'une série' : 'un film'} ${by}, sort bientôt` : `${e ? 'Nouvelle série' : 'Nouveau film'} ${by} : ${o.title}` }); }
   return out.sort((a, b) => a.d < b.d ? 1 : -1);
 }
+const names = (l) => new Intl.ListFormat('fr').format(l);
 const when = (d) => { const n = until(d); return n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n > 0 ? `dans ${n} jours` : `il y a ${-n} jours`; };
-pages.notifications = () => `<div><h1 style="margin-top:16px">Notifications</h1>${alerts().map((a) => `<div class="row"><a class="go" href="${link(a.id)}"><span class="thumb"${bg(meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || '<p class="empty">Rien de neuf dans les titres que tu suis.</p>'}</div>`;
+pages.notifications = () => `<div><h1 style="margin-top:16px">Notifications</h1>${alerts().map((a) => `<div class="row"><a class="go" href="${link(a.id)}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || '<p class="empty">Rien de neuf dans les titres et chez les personnes que tu suis.</p>'}</div>`;
 
 const face = (slot) => /^[\w-]+$/.test(S.pics?.[slot] || '') ? ` style="background-image:url('api/pic/${slot}?v=${S.pics[slot]}'),var(--fond)"` : '';
 function numbers() {
@@ -591,7 +621,7 @@ pages.profil = () => {
 const keyForm = '<label class="small" for="key"><b>Clé TMDB</b></label><input id="key" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Colle ta clé ici"><p id="keymsg" class="small err" role="alert"></p><button class="btn y" data-a="key">Enregistrer la clé</button>';
 const credit = '<p class="muted small">This product uses the TMDB API but is not endorsed or certified by TMDB. Titres et images : <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Offres de visionnage : JustWatch.</p>';
 pages.reglages = () => `<div class="setup"><h1>Réglages</h1><div class="box"><label class="small" for="name"><b>Ton prénom</b></label><input id="name" type="text" maxlength="50" value="${esc(S.name)}"><button class="btn" data-a="name">Enregistrer</button></div>
-  <div class="box"><b>Sauvegarde</b><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes et tes listes.</p><button class="btn" data-a="export">Télécharger une sauvegarde</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurer une sauvegarde<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+  <div class="box"><b>Sauvegarde</b><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes et les personnes que tu suis.</p><button class="btn" data-a="export">Télécharger une sauvegarde</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurer une sauvegarde<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
   <div class="box"><b>Lecteurs vidéo</b><p class="muted small">Plex, Jellyfin ou Emby cochent tout seuls ce que tu as fini de regarder.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/lecteurs">Connecter un lecteur</a></div>
   <div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
   <div class="box"><b>Mon cercle</b><p class="muted small">Choisis ce que tes proches voient de ton suivi.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/cercle">Ouvrir mon cercle</a></div>
@@ -637,7 +667,7 @@ let PA = null, paErr = '', paAsk = false;
 async function pairing(body) { if (paAsk) return; paAsk = true; render(); try { PA = await api('api/pair', body); paErr = ''; } catch (e) { if (body) snack(e.message); else paErr = e.message; } paAsk = false; render(); if (body) pull(); }
 pages.synchro = () => {
   if (!PA) { if (!paAsk && !paErr) setTimeout(pairing, 0); return `<div class="setup"><a href="#/reglages">Réglages</a><h1>Synchroniser</h1><p class="empty">${paErr ? esc(paErr) + '. <button class="btn link" data-a="paretry">Réessayer</button>' : 'Chargement…'}</p></div>`; }
-  return `<div class="setup" style="padding-top:16px"><a href="#/reglages">Réglages</a><h1>Synchroniser</h1><p class="muted">Ce que tu coches ici apparaît dans ton appli en ligne, et inversement : épisodes, films, favoris, notes, listes, titres passés et images du profil.</p>
+  return `<div class="setup" style="padding-top:16px"><a href="#/reglages">Réglages</a><h1>Synchroniser</h1><p class="muted">Ce que tu coches ici apparaît dans ton appli en ligne, et inversement : épisodes, films, favoris, notes, listes, personnes suivies, titres passés et images du profil.</p>
     ${PA.host ? `<div class="box"><b>Reliée à ${esc(PA.host)}</b><p class="small">${paAsk ? 'Synchronisation…' : PA.err ? `<span class="err">${esc(PA.err)}</span>` : PA.at ? `À jour, dernière synchro ${esc(ago(PA.at))}.` : 'Première synchro en cours.'}</p><p class="muted small">La synchro se fait toute seule, chaque minute et après chaque changement ici.</p><button class="btn y" data-a="panow"${paAsk ? ' disabled' : ''}>Synchroniser maintenant</button></div><button class="btn" data-a="paoff">Arrêter la synchro</button><p class="muted small">Si tu l’arrêtes, chaque appli garde son suivi.</p>`
     : `<div class="box"><p class="small">Dans ton appli en ligne, ouvre Profil, Réglages, Synchroniser, crée ton adresse, puis colle-la ici.</p><label class="small" for="paurl"><b>Adresse de synchronisation</b></label><input id="paurl" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…"><button class="btn y" data-a="palink"${paAsk ? ' disabled' : ''}>${paAsk ? 'Synchronisation…' : 'Relier les deux applis'}</button><p class="muted small">Ton suivi en ligne est ajouté à celui d’ici, rien n’est effacé. Si une note ou un statut diffère, celui de l’appli en ligne est gardé.</p></div>`}</div>`;
 };
@@ -730,6 +760,7 @@ const A = {
   ep: (d) => openViews(d.id, +d.s, +d.e), views: (d) => openViews(d.id, 0, 0),
   again: (d) => { close(); const row = nowRow(d.id, +d.s, +d.e); commit([...ensure(d.id), ['watch', [row]]], 'Visionnage ajouté', [['unwatch', [row[0]]]]); },
   delview: (d) => { close(); unmark(d.id, seen(d.id, +d.s, +d.e).filter((w) => w[0] === d.w), 'Visionnage retiré'); },
+  star: (d) => { const id = 'p' + d.id, on = S.stars[id], add = ['star', id, d.n, d.v, on?.added || new Date().toISOString()]; if (on) commit([['unstar', id]], d.n + ' : tu ne suis plus', [add]); else { folkLost.delete(id); commit([add], d.n + ' : ses sorties arriveront dans Alertes', [['unstar', id]]); } loadFolk(); },
   follow: (d) => withMeta(d.id, () => { const t = S.tracks[d.id], on = t && t.st !== 'off', name = meta(d.id).title; on ? commit([trackOp(d.id, { st: 'off' })], name + ' : retiré de ton suivi', [trackOp(d.id)]) : commit(ensure(d.id), name + ' : ajouté', [trackOp(d.id, { st: 'off' })]); }),
   fav: (d) => withMeta(d.id, () => commit(ensure(d.id, { fav: !S.tracks[d.id]?.fav }))),
   pause: (d) => { const p = S.tracks[d.id].st === 'paused'; commit([trackOp(d.id, { st: p ? 'on' : 'paused' })], p ? 'Suivi repris' : 'Série en pause', [trackOp(d.id)]); },
@@ -746,7 +777,7 @@ const A = {
   sycopy: async (d) => { const t = $('#' + d.v); try { await navigator.clipboard.writeText(t.value); snack('Copié'); } catch { t.focus(); t.select(); snack('Texte sélectionné : copie-le.'); } },
   name: () => commit([['name', $('#name').value.trim()]], 'Prénom enregistré'),
   key: async (d, el) => { el.disabled = true; try { await api('api/key', { key: $('#key').value.trim() }); R.clear(); snack('Clé enregistrée'); if (!S.hasKey) { S.hasKey = true; save(); location.hash = '#/decouvrir'; render(); } else $('#key').value = ''; $('#keymsg') && ($('#keymsg').textContent = ''); refresh(); } catch (e) { $('#keymsg').textContent = e.message; } el.disabled = false; },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips) })], { type: 'application/json' })); a.download = `popcorn-cine-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); },
+  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars })], { type: 'application/json' })); a.download = `popcorn-cine-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); },
 };
 async function restore(file) {
   try {
@@ -757,6 +788,7 @@ async function restore(file) {
     for (const [k, n] of Object.entries(v.ratings)) ops.push(['rate', k, n]);
     for (const [k, l] of Object.entries(v.lists)) ops.push(['list', k, l.name, l.items]);
     if (v.skips?.length) ops.push(['skip', v.skips, 1]);
+    for (const [k, p] of Object.entries(v.stars || {})) ops.push(['star', k, p.name, p.pic, p.added]);
     commit(ops, 'Sauvegarde restaurée');
   } catch { snack('Ce fichier n’est pas une sauvegarde de l’appli.'); }
 }

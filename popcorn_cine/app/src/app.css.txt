@@ -115,6 +115,7 @@ textarea.code{width:100%;padding:10px 12px;border:0;border-radius:12px;backgroun
 @media (hover:none){.souris{display:none}}
 @media (max-width:760px){.carrousel{margin:0 -12px;padding:0 12px;scroll-padding:0 12px}.carrousel button{width:78vw;height:180px}.filtres{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -12px;padding:0 12px}.filtres>*{flex:none}.grid.large{grid-template-columns:repeat(3,minmax(0,1fr))}.vers{padding:0 14px}.seg.plein button{font-size:13px}}
 /* casting */
+.qui{position:relative;min-width:0}.rail .qui{flex:none;width:132px}.rail .qui .card{width:auto}.cloche{position:absolute;top:6px;right:6px;width:36px;height:36px;background:rgba(8,8,10,.72);color:#fff}.cast .qui{flex:none;width:84px}.cast .qui a{width:auto}.cast .cloche{top:4px;right:4px;width:32px;height:32px}.cast .cloche .i{width:16px;height:16px}.side .btn.t .i{margin-right:6px;vertical-align:-4px}
 .tete svg{color:var(--accent)}.orga{align-self:center;margin-top:12px;justify-content:center}.dialog .round{background:var(--card2)}.dialog .round.done{background:var(--accent)}.dialog .round:disabled{opacity:.3}
 /* sélection à swiper */
 .deck{display:flex;flex-direction:column;align-items:center;gap:10px;overflow-x:clip;text-align:center}.deck h2{margin:0}.deck .empty{min-height:200px}

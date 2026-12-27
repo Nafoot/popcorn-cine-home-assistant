@@ -3,6 +3,7 @@
 const KINDS = {
   w: { table: 'watches', key: 'uid', cols: ['title', 's', 'e', 'at'] }, t: { table: 'tracks', key: 'id', cols: ['st', 'fav', 'added'] },
   r: { table: 'ratings', key: 'key', cols: ['score'] }, l: { table: 'lists', key: 'id', cols: ['name', 'items'] }, k: { table: 'skips', key: 'id', cols: [] },
+  a: { table: 'stars', key: 'id', cols: ['name', 'pic', 'added'] },
 };
 // Les images du profil (type `p`) sont rangées dans les réglages : [marque, JPEG en base64], ou ['', null] pour le dégradé. La marque suffit à savoir si l'image a changé.
 const PIC = (user, k) => `(SELECT json_array(x.value,(SELECT value FROM settings WHERE user=${user} AND key='pic:'||${k})) FROM settings x WHERE x.user=${user} AND x.key='picv:'||${k})`;
@@ -12,6 +13,7 @@ const TITLE = /^[sf]\d{1,9}$/, UID = /^[\w-]{4,40}$/;
 const CHECK = {
   w: (k, v) => UID.test(k) && (!v || TITLE.test(v[0]) && whole(v[1], 1e5) && whole(v[2], 1e5) && date(v[3])), t: (k, v) => TITLE.test(k) && (!v || ['on', 'paused', 'off'].includes(v[0]) && whole(v[1], 1) && date(v[2])),
   r: (k, v) => /^[sf]\d{1,9}(\/\d{1,4}){0,2}$/.test(k) && (!v || whole(v[0], 10)), l: (k, v) => UID.test(k) && (!v || text(v[0], 200) && text(v[1], 1e6) && Array.isArray(JSON.parse(v[1]))), k: (k) => TITLE.test(k),
+  a: (k, v) => /^p\d{1,9}$/.test(k) && (!v || text(v[0], 200) && !!v[0] && text(v[1], 90) && /^(\/[\w-]{1,80}\.\w{3,4})?$/.test(v[1]) && date(v[2])),
   p: (k, v) => ['banner', 'avatar'].includes(k) && !!v && (v[0] === '' ? v[1] === null : /^[0-9a-f]{8}$/.test(v[0]) && text(v[1], 1.4e6) && /^\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(v[1])),
 };
 export function valid(rows) {

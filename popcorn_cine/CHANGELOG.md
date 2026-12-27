@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.0
+
+- Suivre un acteur ou un réalisateur : ses nouveaux films et séries arrivent dans Alertes.
+
 ## 0.4.0
 
 - La synchronisation comprend les images du profil.
