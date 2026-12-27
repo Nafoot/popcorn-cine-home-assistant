@@ -17,6 +17,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #nav a[aria-current]{background:var(--strong);color:#fff}
 #nav a:last-child{margin-top:auto}
 #nav b{position:absolute;top:4px;right:14px;width:8px;height:8px;border-radius:4px;background:var(--accent)}
+@media (min-width:761px){#nav{background:var(--accent)}#nav a{color:#2b2200}#nav a[aria-current]{color:#fff}#nav b{background:var(--strong)}#nav a[aria-current] b{background:var(--accent)}#nav a:focus-visible{outline-color:#0a0a0a}}
 #main{margin-left:88px;padding:12px 20px 60px}
 #main>div{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
 .seg{align-self:center;display:flex;gap:4px;margin-top:8px;padding:4px;border-radius:26px;background:var(--card)}

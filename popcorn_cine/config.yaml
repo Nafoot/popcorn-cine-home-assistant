@@ -1,5 +1,5 @@
 name: Popcorn Ciné
-version: "0.2.2"
+version: "0.2.3"
 slug: popcorn_cine
 description: Suivi de films et de séries, avec coche automatique depuis Plex, Jellyfin ou Emby
 arch:

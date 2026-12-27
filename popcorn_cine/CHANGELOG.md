@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.3
+
+- Menu de gauche en jaune, nouvelle icône.
+
 ## 0.2.2
 
 - Après une mise à jour, le navigateur ne garde plus d’anciens fichiers.
