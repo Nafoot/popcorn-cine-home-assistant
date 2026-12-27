@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.1
+
+- Faster installation: Home Assistant downloads a ready-made image.
+
 ## 0.6.0
 
 - New: English version for the United States (titles, release dates and streaming services). The language follows your browser and can be changed in Settings.

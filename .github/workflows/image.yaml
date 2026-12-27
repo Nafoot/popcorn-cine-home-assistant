@@ -1,6 +1,10 @@
-# Builds the image that Home Assistant downloads. Run it by hand after changing the version in config.yaml.
+# Builds the image that Home Assistant downloads, each time config.yaml (the version) changes.
 name: Image
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [popcorn_cine/config.yaml]
 permissions:
   contents: read
   packages: write
@@ -23,6 +27,7 @@ jobs:
           context: popcorn_cine
           platforms: linux/amd64,linux/arm64
           push: true
+          provenance: false
           build-args: BUILD_VERSION=${{ steps.app.outputs.version }}
           tags: |
             ghcr.io/nafoot/popcorn-cine:${{ steps.app.outputs.version }}
