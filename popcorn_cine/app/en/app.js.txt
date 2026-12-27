@@ -691,7 +691,6 @@ const dessin = (n) => `<svg class="dessin" viewBox="0 0 48 48" aria-hidden="true
 // affichage
 const NAV = [['series', 'shows', 'Shows'], ['films', 'films', 'Movies'], ['activite', 'act', 'Activity'], ['decouvrir', 'find', 'Discover'], ['explorer', 'sliders', 'Browse'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profile']];
 const STILL = { reglages: 1, setup: 1 };
-const petit = matchMedia('(max-width:760px)'); petit.addEventListener('change', () => render()); // en bas du téléphone, Explorer reste dans Découvrir
 let shown = '', queued = false;
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
@@ -702,7 +701,7 @@ function draw() {
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = alerts().length;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => (!S.guest || r !== 'assistant') && (r !== 'explorer' || !petit.matches)).map(([r, i, l]) => `<a href="#/${r}"${r === (p === 'explorer' && petit.matches ? 'decouvrir' : p) ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} notifications"></b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} notifications"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};

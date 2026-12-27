@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+- Browse is now in the bottom bar on phones too.
+- Explorer est aussi dans la barre du bas sur téléphone.
+
 ## 0.6.1
 
 - Faster installation: Home Assistant downloads a ready-made image.
