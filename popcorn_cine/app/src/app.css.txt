@@ -28,7 +28,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .seg button[aria-pressed=true]{background:var(--accent);color:#0a0a0a}
 .bar{display:flex;align-items:center;gap:8px}.bar.end{justify-content:flex-end}.grow{flex:1;min-width:0}
 .round{width:44px;height:44px;border-radius:22px;background:var(--card);display:inline-flex;align-items:center;justify-content:center;flex:none}
-.round.on{color:#ff5470}.round.done{background:var(--accent);color:#0a0a0a}
+.round.on{color:#ff5470}.round.done{background:var(--accent);color:#0a0a0a}.btn.suivi,.round.cloche.done{background:var(--violet);color:#fff}
 .pills{display:flex;flex-wrap:wrap;gap:8px}
 .pill{min-height:36px;padding:0 14px;border-radius:18px;background:var(--card2);font-size:13px;font-weight:600}
 .pill[aria-pressed=true]{background:var(--strong)}

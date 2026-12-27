@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.4
+
+- Le bouton d’une personne suivie est violet.
+
 ## 0.5.3
 
 - Explorer a son bouton dans la barre latérale.
