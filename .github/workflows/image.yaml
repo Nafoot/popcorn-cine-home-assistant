@@ -1,0 +1,28 @@
+# Builds the image that Home Assistant downloads. Run it by hand after changing the version in config.yaml.
+name: Image
+on: workflow_dispatch
+permissions:
+  contents: read
+  packages: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: app
+        run: echo "version=$(sed -n 's/^version: "\(.*\)"/\1/p' popcorn_cine/config.yaml)" >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: popcorn_cine
+          platforms: linux/amd64,linux/arm64
+          push: true
+          build-args: BUILD_VERSION=${{ steps.app.outputs.version }}
+          tags: |
+            ghcr.io/nafoot/popcorn-cine:${{ steps.app.outputs.version }}
+            ghcr.io/nafoot/popcorn-cine:latest

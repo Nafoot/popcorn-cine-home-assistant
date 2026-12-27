@@ -1,0 +1,121 @@
+'use strict';
+// Choix des images du profil : le cadre (banner) et le rond (avatar).
+const PIC = { banner: ['Banner image', 1280, 640], avatar: ['Profile picture', 512, 512] };
+const PTABS = [['titres', 'Movies and shows'], ['roles', 'Characters'], ['web', 'Web'], ['lien', 'Link']];
+let P = null, turn = 0, wait2;
+const tmdbImg = (p, size) => `https://image.tmdb.org/t/p/${size}${p}`;
+const shots = (l, wide) => `<div class="shots${wide ? ' wide' : ''}">${l.map((x) => `<button data-a="picuse" data-v="${esc(x.full)}" aria-label="Choose ${esc(x.name)}"><img src="${esc(x.small)}" alt="" loading="lazy">${x.label ? `<b>${esc(x.label)}</b>` : ''}${x.sub ? `<small>${esc(x.sub)}</small>` : ''}</button>`).join('')}</div>`;
+async function fill(make) {
+  const t = ++turn, box = $('#picbody'); if (!box) return;
+  box.innerHTML = '<p class="empty" role="status">Loading…</p>';
+  let html; try { html = await make(); } catch (e) { html = `<p class="empty">${esc(e.message)}</p><button class="btn" data-a="picagain">Try again</button>`; }
+  if (t === turn && $('#picbody')) $('#picbody').innerHTML = html;
+}
+function picOpen() {
+  const [name] = PIC[P.slot], field = { titres: 'Search for a movie or show', roles: 'Search for a movie or show', web: 'Search for an image, a character…' }[P.tab];
+  modal(`<h2>${name}</h2><div class="pills">${PTABS.map(([v, l]) => pill('pictab', v, l, v === P.tab)).join('')}</div>${field ? `<input id="picq" type="search" enterkeyhint="search" aria-label="${field}" placeholder="${field}" value="${esc(P.q)}">` : ''}<div id="picbody"></div>${S.pics?.[P.slot] ? '<button class="btn" data-a="picnone">Restore the gradient</button>' : ''}`);
+  picFill();
+}
+const picFill = () => P.tab === 'lien' ? picLink() : fill(P.tab === 'web' ? picWeb : P.id ? P.tab === 'roles' ? picRoles : picShots : picTitles);
+function picLink() {
+  turn++;
+  $('#picbody').innerHTML = '<label class="small" for="picurl"><b>Image address</b></label><input id="picurl" type="text" inputmode="url" autocapitalize="none" autocomplete="off" spellcheck="false" placeholder="https://…"><button class="btn y" data-a="piclink">Use this image</button><p class="muted small">On an image, long press or right-click, then “Copy image address”.</p>';
+}
+async function picTitles() {
+  const q = P.q.trim(); let list;
+  if (q) {
+    const [tv, mv] = await Promise.all(['tv', 'movie'].map((k) => tmdb(`search/${k}?include_adult=false&query=${encodeURIComponent(q)}`)));
+    list = []; for (let i = 0; i < 12; i++) { if (tv.results[i]) list.push(item(tv.results[i], 's')); if (mv.results[i]) list.push(item(mv.results[i], 'f')); }
+  } else list = [...tracked('s'), ...tracked('f')].filter((id) => meta(id)?.poster).sort((a, b) => S.tracks[b].fav - S.tracks[a].fav || (S.tracks[a].added < S.tracks[b].added ? 1 : -1)).slice(0, 24).map(mine);
+  return list.length ? `<div class="shots">${list.map((x) => `<button data-a="pictitle" data-id="${x.id}" data-l="${esc(x.title)}">${poster(x.poster, x.title, 185)}<b>${esc(x.title)}</b><small>${esc(x.year)}</small></button>`).join('')}</div>` : `<p class="empty">${q ? 'No results.' : 'Search for a title to see its images.'}</p>`;
+}
+const picHead = () => `<div class="bar"><button class="pill" data-a="picback">Another title</button><b class="grow">${esc(P.name)}</b></div>`;
+async function picShots() {
+  const d = await tmdb(`${kindPath(P.id)}?append_to_response=images&include_image_language=en,null`), top = (l) => (l || []).slice(0, 40);
+  const back = top(d.images?.backdrops).map((x, i) => ({ full: tmdbImg(x.file_path, 'w1280'), small: tmdbImg(x.file_path, 'w300'), name: 'image ' + (i + 1) })), post = top(d.images?.posters).map((x, i) => ({ full: tmdbImg(x.file_path, 'w780'), small: tmdbImg(x.file_path, 'w185'), name: 'poster ' + (i + 1) }));
+  const parts = [back.length && '<h2>Images</h2>' + shots(back, true), post.length && '<h2>Posters</h2>' + shots(post)].filter(Boolean);
+  return picHead() + (parts.join('') || '<p class="empty">No images for this title.</p>');
+}
+async function mazeRoles(ids) { // TVmaze a des photos des personnages eux-mêmes, TMDB seulement celles des acteurs
+  const by = ids?.imdb_id ? 'imdb=' + encodeURIComponent(ids.imdb_id) : ids?.tvdb_id ? 'thetvdb=' + ids.tvdb_id : '';
+  if (!by) return [];
+  try {
+    const go = async (u) => { const r = await fetch('https://api.tvmaze.com/' + u, { credentials: 'omit', signal: AbortSignal.timeout(8000) }); if (!r.ok) throw 0; return r.json(); };
+    return (await go(`shows/${(await go('lookup/shows?' + by)).id}/cast`)).filter((x) => x.character?.image?.medium);
+  } catch { return []; }
+}
+async function picRoles() {
+  const tv = P.id[0] === 's', d = await tmdb(`${kindPath(P.id)}?append_to_response=${tv ? 'aggregate_credits,external_ids' : 'credits'}`), maze = tv ? await mazeRoles(d.external_ids) : [];
+  const roles = maze.map((x) => ({ full: x.character.image.original, small: x.character.image.medium, label: x.character.name, sub: x.person?.name, name: x.character.name })), has = new Set(maze.map((x) => x.person?.name));
+  for (const c of (tv ? d.aggregate_credits : d.credits)?.cast || []) { if (roles.length >= 48) break; if (c.profile_path && !has.has(c.name)) { const who = c.character || c.roles?.[0]?.character || c.name; roles.push({ full: tmdbImg(c.profile_path, 'h632'), small: tmdbImg(c.profile_path, 'w185'), label: who, sub: c.name, name: who }); } }
+  return picHead() + (roles.length ? shots(roles) + `<p class="muted small">${maze.length ? 'Character photos: <a href="https://www.tvmaze.com" target="_blank" rel="noopener">TVmaze</a>. ' : ''}Without a character photo, the actor’s is shown. For more images, try the Web tab.</p>` : '<p class="empty">No characters with a photo for this title.</p>');
+}
+const found = new Map(); // une même recherche n’est envoyée qu’une fois : ces services gratuits limitent les demandes
+async function commons(q) {
+  const v = await askWeb(`https://commons.wikimedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=search&gsrnamespace=6&gsrlimit=30&gsrsearch=${encodeURIComponent('filetype:bitmap ' + q)}&prop=imageinfo&iiprop=url%7Cextmetadata&iiextmetadatafilter=Artist&iiurlwidth=1280`);
+  if (v.error) throw 0;
+  return (v.query?.pages || []).sort((x, y) => x.index - y.index).map((x) => [x, x.imageinfo?.[0]]).filter(([, i]) => i?.thumburl).map(([x, i]) => ({ full: i.thumburl, small: i.thumburl.replace('/1280px-', '/330px-'), sub: new DOMParser().parseFromString(i.extmetadata?.Artist?.value || '', 'text/html').body.textContent.trim().slice(0, 60), name: x.title.replace(/^[^:]+:|\.\w+$/g, '') }));
+}
+const openverse = async (q) => ((await askWeb(`https://api.openverse.org/v1/images/?page_size=20&q=${encodeURIComponent(q)}`)).results || []).map((x) => ({ full: x.url, small: x.thumbnail || x.url, sub: x.creator, name: x.title || 'this image' }));
+async function askWeb(u) { const r = await fetch(u, { credentials: 'omit', signal: AbortSignal.timeout(12000) }); if (!r.ok) throw 0; return r.json(); }
+async function picWeb() {
+  const q = P.q.trim(), more = q ? `<p class="muted small">These free images come from Wikimedia Commons and Openverse. To search everywhere, open <a href="https://www.google.com/search?udm=2&q=${encodeURIComponent(q)}" target="_blank" rel="noopener">Google Images</a>, copy an image’s address, then paste it into the Link tab.</p>` : '';
+  if (!q) return '<p class="empty">Type what you’re looking for.</p>';
+  let l = found.get(q);
+  if (!l) {
+    const a = await commons(q).catch(() => null); l = a?.length ? a : await openverse(q).catch(() => a);
+    if (!l) return `<p class="empty">Image search is not responding.</p><button class="btn" data-a="picagain">Try again</button>${more}`;
+    found.set(q, l);
+  }
+  return (l.length ? shots(l, P.slot === 'banner') : '<p class="empty">No images found.</p>') + more;
+}
+// recadrage : le canevas affiché est exactement l’image enregistrée
+let C = null;
+async function picLoad(url) {
+  let blob;
+  const inline = /^data:image\/[\w.+-]+;base64,([\s\S]+)$/.exec(url);
+  if (inline) { let s; try { s = atob(inline[1].trim()); } catch { throw new Error('This link is incomplete.'); } blob = new Blob([Uint8Array.from(s, (c) => c.charCodeAt(0))]); } else {
+    let r; try { r = await fetch('api/image?u=' + encodeURIComponent(url), { redirect: 'manual' }); } catch { throw new Error('No connection.'); }
+    if (r.type === 'opaqueredirect') throw new Error('Session expired: reload the page.');
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || 'This image won’t load.');
+    try { blob = await r.blob(); } catch { throw new Error('This image is too large.'); }
+  }
+  try { return await createImageBitmap(blob); } catch { throw new Error('This file is not a readable image.'); }
+}
+async function picUse(url) {
+  const t = ++turn, me = P, dlg = $('.dialog'); dlg.querySelectorAll('button:not([data-a=close])').forEach((b) => { b.disabled = true; }); snack('Loading the image…');
+  let im; try { im = await picLoad(url); } catch (e) { if (dlg.isConnected) { dlg.querySelectorAll('button').forEach((b) => { b.disabled = false; }); snack(e.message); } return; }
+  if (t !== turn || me !== P || !dlg.isConnected) return;
+  $('#snack').innerHTML = '';
+  const [name, w, h] = PIC[P.slot]; C = { im, w, h, z: 1, x: .5, y: P.slot === 'avatar' && im.height > im.width ? .3 : .5 };
+  modal(`<h2>${name}</h2><p class="muted small">Drag the image to position it.</p><canvas id="crop" class="${P.slot}" width="${w}" height="${h}" tabindex="0" role="img" aria-label="Preview. Arrow keys move the image."></canvas><label class="small" for="zoom"><b>Zoom</b></label><input id="zoom" type="range" min="1" max="4" step="0.02" value="1"><button class="btn y" data-a="picsave">Save</button><button class="btn" data-a="picreturn">Choose another image</button>`);
+  cropDraw();
+}
+function cropDraw() {
+  const { im, w, h, z } = C, k = Math.max(w / im.width, h / im.height) * z, sw = w / k, sh = h / k, lim = (v, half) => Math.min(1 - half, Math.max(half, v));
+  C.x = lim(C.x, sw / im.width / 2); C.y = lim(C.y, sh / im.height / 2); C.k = k;
+  const g = $('#crop').getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#16151c'; g.fillRect(0, 0, w, h);
+  g.drawImage(im, C.x * im.width - sw / 2, C.y * im.height - sh / 2, sw, sh, 0, 0, w, h);
+}
+const cropMove = (dx, dy) => { C.x -= dx / C.k / C.im.width; C.y -= dy / C.k / C.im.height; cropDraw(); };
+async function picSend(slot, data) {
+  const v = await api('api/pic', { slot, data });
+  S.pics = { ...S.pics, [slot]: v.mark }; S.rev = v.prev === S.rev ? v.rev : ''; save(); render();
+}
+Object.assign(A, {
+  pic: (d) => { P = { slot: d.v, tab: 'titres', q: '', id: null, name: '' }; picOpen(); },
+  pictab: (d) => { const keep = P.tab !== 'web' && d.v !== 'web'; P.tab = d.v; if (!keep) { P.q = P.name && d.v === 'web' ? P.name : ''; P.id = null; } picOpen(); },
+  pictitle: (d) => { P.id = d.id; P.name = d.l; picFill(); $('.dialog').scrollTop = 0; }, picback: () => { P.id = null; picFill(); }, picagain: () => picFill(), picreturn: () => picOpen(),
+  picuse: (d) => picUse(d.v), piclink: () => { const u = $('#picurl').value.trim(); if (!u) return $('#picurl').focus(); picUse(/^(https?:|data:)/i.test(u) ? u : 'https://' + u); },
+  picsave: async (d, el) => { el.disabled = true; try { let s = ''; for (const q of [.86, .7, .5]) { s = $('#crop').toDataURL('image/jpeg', q).split(',')[1]; if (s.length < 9e5) break; } await picSend(P.slot, s); close(); snack('Image saved'); } catch (e) { el.disabled = false; snack(e.message); } },
+  picnone: async (d, el) => { el.disabled = true; try { await picSend(P.slot, null); close(); snack('Gradient restored'); } catch (e) { el.disabled = false; snack(e.message); } },
+});
+document.addEventListener('input', (ev) => {
+  if (ev.target.id === 'picq') { clearTimeout(wait2); wait2 = setTimeout(() => { if (!$('#picq')) return; P.q = $('#picq').value; P.id = null; picFill(); }, P.tab === 'web' ? 1000 : 450); }
+  if (ev.target.id === 'zoom') { C.z = +ev.target.value; cropDraw(); }
+});
+let grab = null;
+document.addEventListener('pointerdown', (ev) => { if (ev.target.id === 'crop') { grab = [ev.clientX, ev.clientY]; ev.target.setPointerCapture(ev.pointerId); } });
+document.addEventListener('pointermove', (ev) => { if (!grab || ev.target.id !== 'crop') return; const r = C.w / ev.target.getBoundingClientRect().width; cropMove((ev.clientX - grab[0]) * r, (ev.clientY - grab[1]) * r); grab = [ev.clientX, ev.clientY]; });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, () => { grab = null; });
+document.addEventListener('keydown', (ev) => { const d = ev.target.id === 'crop' && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[ev.key]; if (d) { ev.preventDefault(); cropMove(d[0] * 24, d[1] * 24); } if (ev.key === 'Enter' && ev.target.id === 'picurl') A.piclink(); });

@@ -17,7 +17,7 @@ const text = (url) => {
   return t.replace(/(href|src)="([\w-]+\.(?:css|js))"/g, (_, k, f) => `${k}="${f}?v=${version(text(new URL(f + '.txt', url).href))}"`);
 };
 registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text(url))}` } : next(url, context) });
-const { page, open } = await import('./src/worker.js');
+const APPS = { fr: await import('./src/worker.js'), en: await import('./en/worker.js') };
 const { pairing } = await import('./pairing.mjs');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 
@@ -89,6 +89,20 @@ const AI = base && model ? {
 
 const pair = pairing(DB), env = { DB, AI, fetchPublic, publicPort, pair };
 
+// Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
+const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
+const ENV = { fr: env, en: { ...env, pair: { ...pair, status: async (u) => { const v = await pair.status(u); return v.err ? { ...v, err: said(v.err) } : v; }, change: async (u, b) => { try { const v = await pair.change(u, b); return v?.err ? { ...v, err: said(v.err) } : v; } catch (e) { e.message = said(e.message); throw e; } } } } };
+const chosen = (user) => { const l = user && prepared("SELECT key,value FROM settings WHERE user=? AND key IN ('lang','browser')").all(user) || []; return (l.find((x) => x.key === 'lang') || l[0])?.value; };
+const page = (request, q) => {
+  const user = q.headers['x-remote-user-id'], wants = /^\s*(\w\w)/.exec(q.headers['accept-language'] || '')?.[1].toLowerCase(), auto = wants && (wants === 'fr' ? 'fr' : 'en');
+  if (q.url === '/' && auto && /^[\w-]{8,64}$/.test(user || '')) prepared("INSERT INTO settings (user,key,value) VALUES (?,'browser',?) ON CONFLICT (user,key) DO UPDATE SET value=excluded.value WHERE value<>excluded.value").run(user, auto); // sert aussi à l'IA extérieure, qui n'a pas de navigateur
+  const lang = chosen(user) || 'fr'; return APPS[lang].page(request, ENV[lang]);
+};
+const open = (request) => {
+  const token = /^\/mcp\/([0-9a-f]{48})$/.exec(new URL(request.url).pathname)?.[1], user = token && prepared("SELECT user FROM settings WHERE key='mcp' AND value=?").get(token)?.user, lang = chosen(user) || 'fr';
+  return APPS[lang].open(request, ENV[lang]);
+};
+
 const FONTS = Object.fromEntries(['latin', 'latin-ext'].map((n) => [`/manrope-${n}.woff2`, readFileSync(here(`./fonts/manrope-${n}-wght-normal.woff2`))]));
 const listen = (handler, number, limit, allowed) => http.createServer(async (q, r) => {
   const stop = (status) => { r.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }); r.end(); };
@@ -99,7 +113,7 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
     for await (const c of q) { size += c.length; if (size > limit) return stop(413); parts.push(c); }
     const url = new URL('http://popcorn.invalid' + (q.url.startsWith('/') ? q.url : '/'));
     const headers = new Headers(); for (const k of ['content-type', 'content-length', 'sec-fetch-site', ...(allowed ? ['x-remote-user-id'] : [])]) if (q.headers[k]) headers.set(k, q.headers[k]);
-    const w = await handler(new Request(url, { method: q.method, headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), env);
+    const w = await handler(new Request(url, { method: q.method, headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), q);
     if (q.method === 'POST' && !q.url.startsWith('/api/pair')) pair.soon();
     r.writeHead(w.status, Object.fromEntries(w.headers));
     if (!w.body || q.method === 'HEAD') return r.end();

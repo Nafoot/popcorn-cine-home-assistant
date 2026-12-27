@@ -1,0 +1,107 @@
+'use strict';
+// Personnes : les comptes de la maison, ce qu'ils regardent, et ce qu'on leur montre (chargé après app.js, dont il utilise les outils)
+let PE = null, peErr = '', peAsk = false, peAt = 0, draft = null;
+const ONE = {}; // fiches de proches déjà ouvertes
+const SHOWS = [['v', 'What I watch', 'Your shows, movies and latest viewings'], ['s', 'My statistics', 'Episodes and movies watched, time spent, genres'], ['n', 'My ratings and favorites', 'Your favorite titles and your ratings out of 10']];
+const plain = (s) => String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+async function people(body) {
+  if (peAsk) return false; peAsk = true; let ok = true;
+  try { PE = await api('api/people', body); peErr = ''; peAt = Date.now(); if (S.show !== PE.show) { S.show = PE.show; save(); } } catch (e) { ok = false; if (body) snack(e.message); else peErr = e.message; }
+  peAsk = false; render(); return ok;
+}
+async function loadOne(id) {
+  const o = ONE[id] = { ...ONE[id], ask: true };
+  try { o.v = await api('api/people/' + id); o.e = ''; } catch (e) { o.e = e.message; if (e.status === 404) o.v = null; }
+  o.ask = false; o.at = Date.now(); render();
+}
+
+// Résumé déposé pour les proches : seulement ce que la personne a choisi de montrer.
+function myCard() {
+  const has = (k) => (S.show || '').includes(k), c = {}, t = (id) => { const m = meta(id); return m && [id, m.title, m.poster || '']; }, all = [...tracked('s'), ...tracked('f')].filter(meta);
+  if (has('v')) {
+    const days = new Map();
+    for (let i = S.watches.length - 1; i >= 0; i--) { const w = S.watches[i], d = dayOf(w[4]), k = d + w[1]; if (!meta(w[1])) continue; if (!days.has(k)) { if (days.size >= 40) break; days.set(k, []); } days.get(k).push(w); }
+    c.recent = [...days.values()].map((l) => { const s = l.slice().sort((a, b) => a[2] - b[2] || a[3] - b[3]), a = s[0], z = s[s.length - 1]; return [...t(a[1]), dayOf(a[4]), l.length, a[2], a[3], z[2], z[3]]; });
+    const last = Object.fromEntries(all.map((id) => [id, lastWatch(id)])), vus = all.filter((id) => last[id]).sort((a, b) => last[b] > last[a] ? 1 : -1);
+    c.shows = vus.filter((id) => id[0] === 's').slice(0, 60).map((id) => { const p = progress(id); return [...t(id), p.done, p.all.length]; });
+    c.films = vus.filter((id) => id[0] === 'f').slice(0, 60).map(t);
+  }
+  if (has('s')) { const n = numbers(); c.stats = { days: n.jours, shows: n.shows.length, eps: n.all.eps.size, ms: n.all.ms, films: n.films.length, seen: n.all.films.size, mf: n.all.mf, yeps: n.yr.eps.size, yfilms: n.yr.films.size, ymin: n.yr.ms + n.yr.mf }; c.genres = n.top; }
+  if (has('n')) { c.favs = all.filter((id) => S.tracks[id].fav).slice(0, 60).map(t); c.notes = Object.entries(S.ratings).filter(([k]) => !k.includes('/') && meta(k)).sort((a, b) => b[1] - a[1]).slice(0, 60).map(([k, v]) => [...t(k), v]); }
+  return c;
+}
+let pubTimer, pubBusy = false;
+async function sendCard() {
+  if (pubBusy || !S.show || !S.me || net) return;
+  const card = myCard(), mark = S.me + S.show + JSON.stringify(card);
+  if (pref.get('resume') === mark) return;
+  pubBusy = true;
+  try { await api('api/people', { do: 'card', card }); pref.set('resume', mark); } catch {} // nouvel essai au prochain changement ou à la prochaine ouverture
+  pubBusy = false;
+}
+publish = () => { if (!S.show) return; clearTimeout(pubTimer); pubTimer = setTimeout(sendCard, 8000); };
+
+// morceaux d'écran
+const who = (p, big) => `<span class="ava${big ? ' big' : ''}"${/^[\w-]+$/.test(p.pic) ? ` style="background-image:url('api/people/pic/${encodeURIComponent(p.id)}?v=${p.pic}'),var(--fond)"` : ''} aria-hidden="true">${p.pic ? '' : esc(p.name[0].toUpperCase())}</span>`;
+const dayName = (d) => { const n = until(d); return n >= 0 ? 'today' : n === -1 ? 'yesterday' : 'on ' + frDate(d); };
+const what = ([id, title, , , n, s1, e1, s2, e2]) => `${title}${id[0] === 'f' ? '' : n > 1 ? ` · ${n} episodes, ${code(s1, e1)} to ${code(s2, e2)}` : ' ' + code(s1, e1)}`;
+const followBtn = (p) => `<button class="btn ${p.follow ? 'suivi' : 'y'}" data-a="pefollow" data-id="${esc(p.id)}" data-v="${p.follow ? '' : 1}" aria-label="${p.follow ? 'Unfollow' : 'Follow'} ${esc(p.name)}">${p.follow ? FETE + 'Following' : 'Follow'}</button>`;
+const person = (p) => `<div class="row pers"><a class="go" href="#/proche/${encodeURIComponent(p.id)}">${who(p)}<span class="info"><b>${esc(p.name)}</b><span class="muted small">${esc(p.follow && p.recent?.[0] ? what(p.recent[0]) : p.back ? 'Follows you' : 'In your circle')}</span></span></a>${followBtn(p)}</div>`;
+const showBox = () => { const cur = draft ?? (S.show || ''); return `<div class="box"><b>What your circle can see</b><p class="muted small">Your first name and photo are visible to other Home Assistant accounts that open the app. The rest is visible only if you turn it on, and only to people who follow you.</p>${SHOWS.map(([k, l, d]) => `<button class="opt" role="switch" data-a="peshow" data-v="${k}" aria-checked="${cur.includes(k)}"><span class="grow"><b>${l}</b><small class="muted">${d}</small></span><i aria-hidden="true"></i></button>`).join('')}${S.show === null || draft !== null && draft !== (S.show || '') ? '<button class="btn y" data-a="pesave">Save</button>' : ''}</div>`; };
+const nameBox = () => S.name.trim() ? '' : '<div class="box"><b>Add your first name</b><p class="muted small">Without a first name, others can’t find you.</p><a class="btn y lien" href="#/reglages">Open settings</a></div>';
+const peWait = (e, act) => `<p class="empty">${e ? `${esc(e)}. <button class="btn link" data-a="${act}">Try again</button>` : 'Loading…'}</p>`;
+
+// Contenu de l'onglet Personnes ; `q` est le texte du champ de recherche.
+function prochesView(q = '') {
+  if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0);
+  if (!PE) return peWait(peErr, 'peretry');
+  const find = plain(q.trim()), list = PE.people.filter((p) => plain(p.name).includes(find)).sort((a, b) => a.name.localeCompare(b.name, 'en')), mine2 = list.filter((p) => p.follow), rest = list.filter((p) => !p.follow);
+  const part = (t, l) => l.length ? `<h2>${t}</h2><div class="rows">${l.map(person).join('')}</div>` : '';
+  if (find) return part('Results', list) || '<p class="empty">No one by that name in your circle.</p>';
+  const feed = mine2.flatMap((p) => p.recent.map((r) => [p, r])).sort((a, b) => a[1][3] < b[1][3] ? 1 : -1).slice(0, 30);
+  return `<div class="bar"><h2 class="grow">My circle</h2>${PE.guests ? '<button class="btn y" data-a="peinvite">Invite</button>' : ''}<a class="btn lien" href="#/cercle">Manage</a></div>${nameBox()}${S.show === null ? showBox() : ''}
+    ${part('You follow', mine2)}${feed.length ? `<h2>What they’re watching</h2><div class="rows">${feed.map(([p, r]) => `<div class="row"><a class="go" href="${link(r[0])}"><span class="thumb"${bg(r[2], 185)}></span><span class="info"><b>${esc(r[1])}</b><span class="small">${r[0][0] === 'f' ? 'Movie' : r[4] > 1 ? `${r[4]} episodes · ${code(r[5], r[6])} to ${code(r[7], r[8])}` : code(r[5], r[6])}</span><span class="muted small">${esc(p.name)}, ${dayName(r[3])}</span></span></a></div>`).join('')}</div>` : ''}${part('People to follow', rest)}
+    ${list.length ? '' : `<p class="empty">${PE.guests ? 'Your circle is empty. Invite someone: they get their own account, and you can follow each other.' : 'No one else has opened the app yet.'}</p>`}`;
+}
+pages.proches = () => `<div style="padding-top:12px">${prochesView()}</div>`;
+
+pages.proche = (id = '') => {
+  const o = ONE[id];
+  if (!o || !o.ask && !o.e && Date.now() - o.at > 6e4) setTimeout(() => { if (!ONE[id]?.ask) loadOne(id); }, 0);
+  if (!o?.v) return `<div>${o && !o.ask && o.e ? peWait(o.e, 'peone') : peWait()}</div>`;
+  const p = o.v, c = p.card, posters = (t, l, sub) => l?.length ? `<h2>${t}</h2>${rail(t, l.map((x) => ({ id: x[0], title: x[1], poster: x[2], sub: sub?.(x) })))}` : '', s = c?.stats;
+  const none = !p.follow ? `Follow ${p.name} to see what’s in their profile.` : !p.show ? `${p.name} has not chosen to share their tracking.` : !p.at ? `${p.name}’s profile will appear the next time they open the app.` : '';
+  return `<div><div class="me pers2">${who(p, true)}<h1>${esc(p.name)}</h1>${p.back ? '<span class="muted small">Follows you</span>' : ''}${followBtn(p)}</div>
+    ${none ? `<p class="empty">${esc(none)}</p>` : `<p class="muted small" style="text-align:center">Updated ${esc(ago(p.at))}</p>
+    ${s ? `<h2>Statistics</h2>${stat([[s.shows, 'Shows'], [s.eps, 'Episodes watched'], [h(s.ms), 'Show time'], [s.films, 'Movies'], [s.seen, 'Movies watched'], [h(s.mf), 'Movie time']])}<h2>This year</h2>${stat([[s.yeps, 'Episodes watched'], [s.yfilms, 'Movies watched'], [h(s.ymin), 'Watch time']])}` : ''}
+    ${posters('Recently watched', [...new Map((c?.recent || []).map((r) => [r[0], r])).values()], (r) => dayName(r[3]))}${posters('Their shows', c?.shows, (x) => `${x[3]} of ${x[4]} episodes`)}${posters('Their movies', c?.films)}${posters('Their favorites', c?.favs)}${posters('Their ratings', c?.notes, (x) => x[3] + ' out of 10')}
+    ${c?.genres?.length ? `<h2>Their genres</h2>${c.genres.map(([g, n]) => `<div class="genre"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / (c.genres[0][1] || 1) * 100}%"></i></span><b>${n}</b></div>`).join('')}` : ''}`}</div>`;
+};
+
+const PHONE = [['Android', 'Open the address in Chrome, tap the ⋮ menu, then “Add to Home screen” or “Install app”.'], ['iPhone', 'Open the address in Safari, tap Share, then “Add to Home Screen”.']];
+const invitation = (email) => `Hi! I’m inviting you to Popcorn Ciné, my app for tracking movies and shows. You’ll have your own account, and we’ll be able to see what each other is watching.\n\n1. Open ${location.origin}\n2. Sign in with this email address: ${email}\n3. In the app: Profile, Settings, add your first name.\n\nTo install it on your phone:\n${PHONE.map(([l, t]) => `${l}: ${t}`).join('\n')}`;
+function inviteText(email) {
+  const text = invitation(email), url = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Invitation to Popcorn Ciné')}&body=${encodeURIComponent(text.replace(/\n/g, '\r\n'))}`;
+  modal(`<h2>Invitation ready</h2><p class="muted small">The app doesn’t send anything itself. Send this message to ${esc(email)} however you like.</p><textarea id="petext" class="code" style="word-break:normal" readonly rows="11" aria-label="Invitation text">${esc(text)}</textarea><a class="btn y lien" href="${esc(url)}">Send by email</a><button class="btn" data-a="sycopy" data-v="petext">Copy message</button>`);
+}
+pages.cercle = () => {
+  if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0);
+  return `<div class="setup" style="padding-top:16px"><a href="#/proches">People</a><h1>My circle</h1>${PE ? `${nameBox()}${showBox()}
+    ${PE.guests ? `<div class="box"><b>Invited people</b><p class="muted small">Only these addresses can open the app, besides yours.</p>${PE.guests.map((g) => `<div class="bar"><span class="grow" style="overflow-wrap:anywhere">${esc(g.name || g.email)}<br><span class="muted small">${g.seen ? esc(g.name ? g.email : 'First name not added yet') : 'Hasn’t opened the app yet'}</span></span>${g.seen ? '' : `<button class="btn link" data-a="petext" data-v="${esc(g.email)}">Message</button>`}<button class="btn link" data-a="peremove" data-id="${esc(g.id)}" data-l="${esc(g.name || g.email)}">Remove</button></div>`).join('')}<button class="btn y" data-a="peinvite">Invite someone</button></div>` : ''}` : peWait(peErr, 'peretry')}</div>`;
+};
+
+Object.assign(A, {
+  peretry: () => { peErr = ''; people(); }, peone: () => loadOne(route()[1]),
+  pefollow: async (d) => { if (!await people({ do: 'follow', id: d.id, on: !!d.v })) return; if (ONE[d.id] || route()[0] === 'proche') loadOne(d.id); },
+  peshow: (d) => { const cur = draft ?? (S.show || ''); draft = ['v', 's', 'n'].filter((k) => k === d.v ? !cur.includes(k) : cur.includes(k)).join(''); render(); },
+  pesave: async () => { if (!await people({ do: 'show', show: draft ?? '' })) return; draft = null; pref.set('resume', ''); snack('Choice saved'); render(); sendCard(); },
+  peinvite: () => { modal('<h2>Invite someone</h2><p class="muted small">They will have their own account and tracking. They can’t change yours.</p><label class="small" for="pemail"><b>Their email address</b></label><input id="pemail" type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="200"><p id="pemsg" class="small err" role="alert"></p><button class="btn y" data-a="pesend">Allow this address</button>'); $('#pemail').focus(); },
+  pesend: async (d, el) => { const email = $('#pemail').value.trim().toLowerCase(); if (!email) return $('#pemail').focus(); el.disabled = true; try { PE = await api('api/people', { do: 'invite', email }); peAt = Date.now(); render(); inviteText(email); } catch (e) { if ($('#pemsg')) { $('#pemsg').textContent = e.message; el.disabled = false; } } },
+  petext: (d) => inviteText(d.v),
+  peremove: (d) => modal(`<h2>Remove ${esc(d.l)}?</h2><p class="muted small">This person will no longer be able to open the app and will leave the circle. Their tracking is kept: if you invite them again, they get it back.</p><button class="btn y" data-a="pegone" data-id="${esc(d.id)}">Remove</button>`),
+  pegone: async (d) => { close(); if (await people({ do: 'remove', id: d.id })) snack('Person removed'); },
+});
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); });
+addEventListener('hashchange', () => { draft = null; });
+publish(); render();

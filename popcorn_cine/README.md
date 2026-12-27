@@ -1,9 +1,9 @@
 # Popcorn Ciné
 
-Suis tes films et tes séries depuis Home Assistant : épisodes à voir, sorties à venir, découverte, listes, notes et statistiques.
+Track the movies and TV shows you watch: next episodes, upcoming releases, discovery, lists, ratings and statistics.
 
-- Un suivi séparé pour chaque compte Home Assistant.
-- Coche automatique depuis Plex, Jellyfin, Emby ou Tautulli.
-- Données gardées chez toi et comprises dans les sauvegardes de Home Assistant.
+- Separate tracking for each Home Assistant account.
+- Automatic check-off from Plex, Jellyfin, Emby or Tautulli.
+- Your data stays at home and is included in Home Assistant backups.
 
-L’interface est en français. Une clé TMDB gratuite est nécessaire.
+In English (US) and French. A free TMDB key is required.

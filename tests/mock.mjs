@@ -9,10 +9,10 @@ function mock(u) {
   const p = u.pathname.slice(2); let m;
   if (p === '/find/9001') return [200, { tv_episode_results: [{ show_id: 5, season_number: 1, episode_number: 6 }], tv_results: [], movie_results: [] }];
   if (u.searchParams.get('api_key') !== 'a'.repeat(32)) return [401, {}];
-  if (p.startsWith('/genre')) return [200, { genres: [{ id: 18, name: 'Drame' }, { id: 35, name: 'Comédie' }] }];
+  if (p.startsWith('/genre')) return [200, { genres: u.searchParams.get('language') === 'en-US' ? [{ id: 18, name: 'Drama' }, { id: 35, name: 'Comedy' }] : [{ id: 18, name: 'Drame' }, { id: 35, name: 'Comédie' }] }];
   if (p.startsWith('/watch')) return [200, { results: ['Netflix', 'Canal+'].map((x, i) => ({ provider_id: i + 1, provider_name: x, logo_path: '/l.png', display_priority: i })) }];
   if (m = p.match(/^\/tv\/(\d+)\/season\/(\d+)/)) return [200, season(+m[1], +m[2])];
-  const extra = { credits: { cast: N.map((n, i) => ({ id: i, name: 'Actrice ' + i, character: n, profile_path: null })) }, videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'abc', name: 'VF', iso_639_1: 'fr' }] }, 'watch/providers': { results: { FR: { flatrate: [{ provider_id: 1, provider_name: 'Netflix', logo_path: '/l.png' }] } } }, vote_average: 8.12, vote_count: 1234, genres: [{ id: 18, name: 'Drame' }, { id: 9, name: 'Mystère' }] };
+  const extra = { credits: { cast: N.map((n, i) => ({ id: i, name: 'Actrice ' + i, character: n, profile_path: null })) }, videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'abc', name: 'VF', iso_639_1: 'fr' }] }, 'watch/providers': { results: Object.fromEntries(['FR', 'US'].map((c) => [c, { flatrate: [{ provider_id: 1, provider_name: 'Netflix', logo_path: '/l.png' }] }])) }, vote_average: 8.12, vote_count: 1234, genres: [{ id: 18, name: 'Drame' }, { id: 9, name: 'Mystère' }] };
   if (m = p.match(/^\/tv\/(\d+)$/)) { const o = { ...tv(+m[1]), ...extra, recommendations: pageOf(tv), number_of_seasons: 2, status: 'Returning Series', networks: [{ name: 'Canal+' }], seasons: [0, 1, 2].map((n) => ({ season_number: n })) }; for (const a of (u.searchParams.get('append_to_response') || '').split(',')) if (a.startsWith('season/')) o[a] = season(1, +a.slice(7)); return [200, o]; }
   if (m = p.match(/^\/movie\/(\d+)$/)) return [200, { ...mv(+m[1]), ...extra, recommendations: pageOf(mv), runtime: 112, belongs_to_collection: { id: 5 }, release_dates: { results: [] } }];
   if (p.startsWith('/collection')) return [200, { name: 'La saga', parts: [mv(1), mv(2)] }];

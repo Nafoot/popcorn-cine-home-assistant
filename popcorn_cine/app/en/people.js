@@ -1,0 +1,81 @@
+// Le cercle : personnes invitées, ce que chacune montre, qui suit qui.
+// Les statistiques et les listes d'une personne sont calculées sur son propre appareil, qui en dépose un résumé (`card`) : lire un proche coûte une ligne, pas ses milliers de visionnages.
+const MAX_PEOPLE = 50; // places de l'offre gratuite de Cloudflare Access
+const TITLE = /^[sf]\d{1,9}$/, POSTER = /^\/[\w-]{1,80}\.(jpg|png|webp|svg)$/, MAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+const refuse = (m) => { throw new RangeError(m); };
+const whole = (v, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
+const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+
+export const isMember = async (DB, email) => !!await DB.prepare('SELECT 1 AS ok FROM people WHERE user=?1').bind(email).first('ok');
+
+// Fiche de la personne connectée, créée à sa première visite. `show` : null tant qu'elle n'a pas choisi, sinon les lettres v (visionnages), s (statistiques), n (notes et favoris).
+export async function self(DB, user) {
+  const at = new Date().toISOString(), read = () => DB.prepare('SELECT id, show, seen FROM people WHERE user=?1').bind(user).first();
+  let p = await read();
+  if (!p) { await DB.prepare('INSERT OR IGNORE INTO people (user,id,added,seen) VALUES (?1,?2,?3,?3)').bind(user, newId(), at).run(); p = await read(); }
+  else if (!p.seen) await DB.prepare('UPDATE people SET seen=?2 WHERE user=?1').bind(user, at).run();
+  return { me: p.id, show: p.show };
+}
+
+// Rien de ce qu'envoie un appareil n'est gardé tel quel, et rien de ce que la personne ne montre pas n'est écrit.
+export function clean(c, show) {
+  const list = (l, max, more) => (Array.isArray(l) ? l : []).filter((x) => Array.isArray(x) && TITLE.test(x[0]) && typeof x[1] === 'string').slice(0, max).map((x) => [x[0], x[1].slice(0, 200), POSTER.test(x[2]) ? x[2] : '', ...more(x)]), none = () => [], out = {};
+  if (show.includes('v')) {
+    out.recent = list(c?.recent, 40, (x) => [/^\d{4}-\d\d-\d\d$/.test(x[3]) ? x[3] : '', ...[4, 5, 6, 7, 8].map((i) => whole(x[i], 1e5))]).filter((x) => x[3]);
+    out.shows = list(c?.shows, 60, (x) => [whole(x[3], 1e5), whole(x[4], 1e5)]); out.films = list(c?.films, 60, none);
+  }
+  if (show.includes('s')) {
+    out.stats = Object.fromEntries(['days', 'shows', 'eps', 'ms', 'films', 'seen', 'mf', 'yeps', 'yfilms', 'ymin'].map((k) => [k, whole(c?.stats?.[k])]));
+    out.genres = (Array.isArray(c?.genres) ? c.genres : []).filter((g) => Array.isArray(g) && typeof g[0] === 'string').slice(0, 7).map((g) => [g[0].slice(0, 60), whole(g[1])]);
+  }
+  if (show.includes('n')) { out.favs = list(c?.favs, 60, none); out.notes = list(c?.notes, 60, (x) => [whole(x[3], 10)]).filter((x) => x[3]); }
+  return out;
+}
+
+const NAME = "(SELECT value FROM settings WHERE user=p.user AND key='name')", PIC = "(SELECT value FROM settings WHERE user=p.user AND key='picv:avatar')";
+const face = (r) => ({ id: r.id, name: r.name, pic: r.pic || '', follow: !!r.follow, back: !!r.back });
+const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS follow, EXISTS (SELECT 1 FROM follows WHERE user=p.user AND who=(SELECT id FROM people WHERE user=?1)) AS back';
+
+async function overview(DB, user, owner) {
+  const q = (sql) => DB.prepare(sql).bind(user);
+  const [mine, all, guests] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
+    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, CASE WHEN instr(p.show,'v') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.recent') END AS recent FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
+    ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`)] : [])])).map((x) => x.results);
+  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), recent: r.recent ? JSON.parse(r.recent).slice(0, 15) : [] })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })) }) };
+}
+
+export async function peopleApi(DB, user, owner, path, body) {
+  const q = (sql, ...v) => DB.prepare(sql).bind(user, ...v);
+  if (!body) {
+    if (!path) return overview(DB, user, owner);
+    const r = await q(`SELECT p.id, p.show, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.card, p.card_at FROM people p WHERE p.id=?2 AND p.seen IS NOT NULL`, path).first();
+    if (!r?.name) return null;
+    return { ...face(r), show: r.show || '', at: r.card_at, card: r.follow && r.card ? clean(JSON.parse(r.card), r.show || '') : null };
+  }
+  if (body.do === 'show') {
+    if (typeof body.show !== 'string' || !/^v?s?n?$/.test(body.show)) refuse('Choice rejected.');
+    await q('UPDATE people SET show=?2, card=NULL, card_at=NULL WHERE user=?1', body.show).run(); // l'appareil redépose aussitôt un résumé limité à ce choix
+  } else if (body.do === 'card') {
+    const show = await q('SELECT show FROM people WHERE user=?1').first('show');
+    if (!show) return { ok: true };
+    const card = JSON.stringify(clean(body.card, show));
+    await q('UPDATE people SET card=?2, card_at=?3 WHERE user=?1 AND show=?4', card, new Date().toISOString(), show).run();
+    return { ok: true };
+  } else if (body.do === 'follow') {
+    if (body.on) await q('INSERT OR IGNORE INTO follows (user,who) SELECT ?1, id FROM people WHERE id=?2 AND user<>?1 AND seen IS NOT NULL', String(body.id)).run();
+    else await q('DELETE FROM follows WHERE user=?1 AND who=?2', String(body.id)).run();
+  } else if (owner && body.do === 'invite') {
+    const email = String(body.email || '').trim().toLowerCase();
+    if (email.length > 200 || !MAIL.test(email)) refuse('This email address doesn’t look right.');
+    if (email === user) refuse('That’s your own address.');
+    if (await DB.prepare('SELECT count(*) AS n FROM people').first('n') >= MAX_PEOPLE) refuse(`The circle is limited to ${MAX_PEOPLE} people.`);
+    await DB.prepare('INSERT OR IGNORE INTO people (user,id,added) VALUES (?1,?2,?3)').bind(email, newId(), new Date().toISOString()).run();
+  } else if (owner && body.do === 'remove') {
+    const who = await q('SELECT user FROM people WHERE id=?2 AND user<>?1', String(body.id)).first('user');
+    // L'accès s'arrête tout de suite, adresses secrètes comprises. Le suivi reste en base, pour une nouvelle invitation.
+    if (who) await DB.batch([DB.prepare('DELETE FROM follows WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare("DELETE FROM settings WHERE user=?1 AND key IN ('hook','pair','mcp')").bind(who), DB.prepare('DELETE FROM people WHERE user=?1').bind(who)]);
+  } else refuse('Request rejected.');
+  return overview(DB, user, owner);
+}
+// Photo d'un proche, avec la même lecture que pour la sienne.
+export const accountOf = (DB, id) => DB.prepare('SELECT user FROM people WHERE id=?1 AND seen IS NOT NULL').bind(id).first('user');

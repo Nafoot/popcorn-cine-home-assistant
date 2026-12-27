@@ -135,6 +135,12 @@ async function api(request, env, url, user) {
       return json({ ok: true });
     }
     if (path === '/api/assistant') { const r = await assistant(body, { env, user, call: tools(env, user) }); return json(r.body, r.status); }
+    if (path === '/api/lang') { // les titres sont ensuite redemandés à TMDB dans la nouvelle langue
+      if (!['fr', 'en'].includes(body?.lang)) return json({ error: 'Opération refusée' }, 400);
+      const set = (k, v) => DB.prepare('INSERT OR REPLACE INTO settings (user,key,value) VALUES (?1,?2,?3)').bind(user, k, v);
+      await DB.batch([set('lang', body.lang), DB.prepare('UPDATE tracks SET meta_at=0 WHERE user=?1').bind(user), set('rev', crypto.randomUUID())]);
+      return json({ ok: true });
+    }
     if (path === '/api/ops') {
       if (!Array.isArray(body) || !body.length || body.length > 100) return json({ error: 'Lot refusé' }, 400);
       // Un navigateur partagé : les modifications en attente d'un compte ne doivent pas partir dans un autre.

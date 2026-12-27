@@ -1,0 +1,10 @@
+{
+ "Cette adresse n’existe plus. Crée-en une nouvelle dans l’appli en ligne.": "This address no longer exists. Create a new one in the online app.",
+ "La limite gratuite de l’appli en ligne est atteinte. La synchro reprendra toute seule.": "The online app’s free limit has been reached. Syncing will resume on its own.",
+ "L’appli en ligne ne répond pas. Nouvel essai dans une minute.": "The online app is not responding. Trying again in a minute.",
+ "L’appli en ligne a refusé la synchro (": "The online app refused to sync (",
+ "Réponse inattendue de l’appli en ligne.": "Unexpected response from the online app.",
+ "La synchro a échoué. Nouvel essai dans une minute.": "Sync failed. Trying again in a minute.",
+ "Cette adresse n’est pas une adresse de synchronisation.": "This is not a sync address.",
+ "Demande refusée.": "Request rejected."
+}

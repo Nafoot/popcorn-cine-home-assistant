@@ -1,0 +1,54 @@
+'use strict';
+// assistant et connexion d'une IA (chargé après app.js, dont il utilise les outils)
+PATHS.ia = 'M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM19 16v5M16.5 18.5h5';
+NAV.splice(5, 0, ['assistant', 'ia', 'AI']);
+STILL.assistant = 1;
+let chat = pref.get('chat', []), asking = false;
+const keepChat = () => { chat = chat.slice(-40); pref.set('chat', chat); };
+const rich = (s) => esc(s).split('\n').filter((l) => l.trim()).map((l) => { const li = /^\s*[-*•]\s+/.test(l), x = l.replace(/^\s*[-*•]\s+/, '').replace(/^#+\s*/, '').replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/(^|[\s(«])\*([^*]+)\*/g, '$1<i>$2</i>'); return `<p${li ? ' class="li"' : ''}>${x}</p>`; }).join('');
+const ASKS = ['What should I watch tonight?', 'A movie under 100 minutes from my list', 'Which episodes come out this week?', 'A show similar to my favorites'];
+const bubble = (m, i) => `<div class="msg ${m.role === 'user' ? 'moi' : ''}">${m.role === 'user' ? `<p>${esc(m.content)}</p>` : rich(m.content)}</div>${m.refs?.length ? `<div class="rail" data-rail="chat${i}">${m.refs.map((r) => card({ ...r, year: r.year || '' })).join('')}</div>` : ''}${m.undo?.length ? `<button class="btn t" style="align-self:flex-start" data-a="iaundo" data-v="${i}">Undo this change</button>` : ''}`;
+const chatView = () => (chat.length ? chat.map(bubble).join('') : `<p class="muted">Ask me what to watch, what’s coming soon, or to check off an episode.</p><div class="pills">${ASKS.map((q) => `<button class="pill" data-a="iaask" data-v="${esc(q)}">${esc(q)}</button>`).join('')}</div>`) + (asking ? '<div class="msg"><p class="muted">Looking…</p></div>' : '');
+pages.assistant = () => { if (chat.length) setTimeout(toEnd, 0); return `<div class="ia"><div class="bar"><h1 class="grow">Assistant</h1><button class="btn link" data-a="iaclear">Clear</button></div><div id="chat" role="log" aria-live="polite">${chatView()}</div>
+  <form id="iaform" class="search"><input id="iaq" type="text" maxlength="1000" autocomplete="off" enterkeyhint="send" aria-label="Your message" placeholder="Type your request"><button class="round done" aria-label="Send"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20V5M5 12l7-7 7 7"/></svg></button></form>
+  <p class="muted small">It can make mistakes. Your requests and the relevant tracking data are sent to the AI service set in the app’s configuration. You can also <a href="#/connexion">connect Claude or ChatGPT</a>.</p></div>`; };
+const toEnd = () => scrollTo(0, document.documentElement.scrollHeight);
+const showChat = () => { const c = $('#chat'); if (!c) return; c.innerHTML = chatView(); toEnd(); };
+const pause = (n) => new Promise((ok) => setTimeout(ok, n));
+// L'IA lit le serveur : ce qui a été coché juste avant doit y être arrivé. Les fiches rafraîchies ensuite n'ont pas à être attendues.
+async function sentAll() { const last = Q[Q.length - 1]; for (let i = 0; i < 80 && Q.includes(last) && last; i++) { await flush(); if (net) break; await pause(100); } return !last || !Q.includes(last); }
+async function catchUp() { const from = pulled; for (let i = 0; i < 40 && pulled === from && !net; i++) { await pull(); if (pulled === from) await pause(150); } }
+async function ask(q) {
+  q = q.trim(); if (!q || asking) return;
+  chat.push({ role: 'user', content: q }); asking = true; keepChat(); showChat();
+  const mine = chat;
+  try {
+    if (!await sentAll()) throw new Error(net === 'login' ? 'Your session has expired: reload the page.' : 'No connection. Try again when you’re online.');
+    const v = await api('api/assistant', { messages: chat.filter((m) => !m.err).slice(-12).map((m) => ({ role: m.role, content: m.content.slice(0, 4000), refs: m.refs?.map((r) => ({ id: r.id, title: r.title })) })) });
+    if (v.changed) await catchUp();
+    if (mine === chat) chat.push({ role: 'assistant', content: v.text, refs: v.refs, undo: v.undo });
+  } catch (e) { if (mine === chat) chat.push({ role: 'assistant', content: e.message.replace(/\.?$/, '.'), err: 1 }); }
+  asking = false; keepChat(); showChat();
+}
+Object.assign(A, {
+  iaask: (d) => ask(d.v),
+  iaclear: () => { chat = []; keepChat(); showChat(); $('#iaq')?.focus(); },
+  iaundo: (d) => { const m = chat[+d.v]; if (!m?.undo) return; const ops = m.undo; delete m.undo; keepChat(); showChat(); commit(ops, 'Change undone'); },
+  iakey: async (d) => { try { AC = await api('api/access', { do: d.v }); } catch (e) { snack(e.message); } render(); },
+  iaretry: () => { acErr = ''; render(); },
+  iacopy: async () => { try { await navigator.clipboard.writeText($('#iaurl').value); snack('Address copied'); } catch { $('#iaurl').select(); snack('Copy the selected address'); } },
+});
+document.addEventListener('submit', (ev) => { if (ev.target.id !== 'iaform') return; ev.preventDefault(); if (asking) return; const q = $('#iaq').value; $('#iaq').value = ''; ask(q); });
+
+let AC = null, acErr = '', acAsk = false;
+async function loadAccess() { if (acAsk) return; acAsk = true; try { AC = await api('api/access'); acErr = ''; } catch (e) { acErr = e.message; } acAsk = false; render(); }
+pages.connexion = () => {
+  if (!AC) { if (!acErr) loadAccess(); return `<div class="setup"><h1>Connect an AI</h1><p class="empty">${acErr ? esc(acErr) + '. <button class="btn link" data-a="iaretry">Try again</button>' : 'Loading…'}</p></div>`; }
+  const url = `${atHome(AC.port)}/mcp/${AC.token}`;
+  return `<div class="setup"><h1>Connect an AI</h1><p class="muted">Your AI will be able to read your tracking, make suggestions, check off episodes, rate titles and manage your lists. It will see your watch history.</p>
+  ${AC.token ? `<div class="box"><label class="small" for="iaurl"><b>Address to give the AI</b></label><input id="iaurl" type="text" readonly value="${esc(url)}"><button class="btn y" data-a="iacopy">Copy address</button><p class="muted small">This address is secret: it is all anyone needs to read and change your tracking.</p>${homeNote(AC.port)}</div>
+  <div class="box"><b>Claude Code</b><p class="small">On a computer at home, run:</p><p class="small" style="overflow-wrap:anywhere;font-family:monospace">claude mcp add --transport http popcorn-cine ${esc(url)}</p></div>
+  <div class="box"><b>claude.ai and ChatGPT</b><p class="small">These services call the address from the internet. You need to publish port ${AC.port || 8377} yourself with an https address, for example through a tunnel, then give them that address followed by /mcp/ and your code.</p></div>
+  <div class="bar"><button class="btn grow" data-a="iakey" data-v="new">Change address</button><button class="btn grow" data-a="iakey" data-v="off">Turn off access</button></div>` : '<div class="box"><p class="small">The app creates a secret address, tied to your account, that you give to your AI.</p><button class="btn y" data-a="iakey" data-v="new">Create my address</button></div>'}</div>`;
+};
+render();
