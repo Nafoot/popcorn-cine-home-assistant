@@ -83,9 +83,14 @@ for (const x of ['series', 'films', 'activite', 'profil', 'notifications', 'pers
 // un autre compte dans le même navigateur ne voit rien du premier
 user = B; const [p2, f2] = await visit(c1); await p2.waitForTimeout(500); await f2.evaluate(() => { location.hash = '#/series'; }); await p2.waitForTimeout(400); assert.match(await f2.textContent('#main'), /Rien ici/); await p2.close(); user = A;
 
+// les comptes de la maison peuvent se suivre, sans invitation par e-mail
+{ const headers = { 'content-type': 'application/json' }, ops = (u, name) => app('/api/ops', { method: 'POST', headers, body: JSON.stringify([['name', name]]) }, u), people = async (u, body) => (await app('/api/people', body && { method: 'POST', headers, body: JSON.stringify(body) }, u)).json();
+  await ops(A, 'Ana'); await ops(B, 'Bo'); await people(A); await people(B, { do: 'show', show: 'v' }); const seen = await people(A), bo = seen.people.find((x) => x.name === 'Bo'); assert.ok(bo); assert.equal(seen.guests, undefined); assert.equal((await people(A, { do: 'follow', id: bo.id, on: true })).people[0].follow, true); assert.ok((await people(A, { do: 'invite', email: 'a@b.fr' })).error);
+  await go('cercle'); await p.waitForTimeout(600); const t = await f.textContent('#main'); assert.ok(!/Inviter|e-mail|Se déconnecter/.test(t)); await shot(p, 'cercle'); await go('proches'); await p.waitForTimeout(500); assert.match(await f.textContent('#main'), /Bo/); await shot(p, 'proches'); }
+
 // téléphone
 const c2 = await ctx(390, 844), [m, g] = await visit(c2); await m.waitForTimeout(500);
-for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'connexion', 'lecteurs', 'synchro']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
+for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'connexion', 'lecteurs', 'synchro', 'cercle', 'proches', 'casting']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
 
 // redémarrage : tout est encore là
 await stop(); await start(); assert.equal((await state()).watches.length, 4); assert.equal((await state()).hasKey, true);

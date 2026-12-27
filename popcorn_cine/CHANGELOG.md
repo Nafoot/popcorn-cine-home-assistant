@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.0
+
+- Découvrir : onglets Personnes (les comptes de la maison peuvent se suivre) et Casting.
+- Logo plus grand dans le menu, bouton Réglages en jaune.
+
 ## 0.2.3
 
 - Menu de gauche en jaune, nouvelle icône.

@@ -13,7 +13,7 @@ import { DatabaseSync } from 'node:sqlite';
 // chaque fichier porte sa version dans son adresse : après une mise à jour, le navigateur ne mélange jamais l'ancien et le nouveau
 const version = (t) => createHash('sha256').update(t).digest('hex').slice(0, 10), iconVersion = version(readFileSync(new URL('./src/worker.js', import.meta.url)));
 const text = (url) => {
-  const t = readFileSync(fileURLToPath(url), 'utf8').replaceAll('icon.svg', 'icon.svg?v=' + iconVersion); if (!url.endsWith('/index.html.txt')) return t;
+  const t = readFileSync(fileURLToPath(url), 'utf8').replace(/icon\.svg|logo\.png/g, '$&?v=' + iconVersion); if (!url.endsWith('/index.html.txt')) return t;
   return t.replace(/(href|src)="([\w-]+\.(?:css|js))"/g, (_, k, f) => `${k}="${f}?v=${version(text(new URL(f + '.txt', url).href))}"`);
 };
 registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text(url))}` } : next(url, context) });
