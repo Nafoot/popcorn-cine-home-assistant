@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.2
+
+- Image de profil plus grande dans le menu.
+
 ## 0.3.1
 
 - Une médaille dessinée pour chaque badge, avec la progression.
