@@ -17,7 +17,7 @@ svg.i{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke
 #nav a[aria-current]{background:var(--strong);color:#fff}
 #nav a:last-child{margin-top:auto}
 #nav .mini{width:44px;height:44px;margin:4px 0 3px;border-radius:50%;background:var(--fond) center/cover;box-shadow:0 0 0 2px var(--strong);display:flex;align-items:center;justify-content:center;font-size:19px;font-style:normal;font-weight:700;color:#fff}#nav [aria-current] .mini{box-shadow:0 0 0 2px var(--accent)}
-#nav b{position:absolute;top:4px;right:14px;width:8px;height:8px;border-radius:4px;background:var(--accent)}
+#nav b{position:absolute;top:4px;left:calc(50% + 8px);width:8px;height:8px;border-radius:4px;background:var(--accent)}
 #nav{background:var(--accent)}#nav a{color:#2b2200}#nav a[aria-current]{color:#fff}#nav b{background:var(--strong)}#nav a[aria-current] b{background:var(--accent)}#nav a:focus-visible{outline-color:#0a0a0a}
 #main{margin-left:88px;padding:12px 20px 60px}
 #main>div{max-width:960px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
@@ -128,7 +128,7 @@ textarea.code{width:100%;padding:10px 12px;border:0;border-radius:12px;backgroun
 @media (max-width:760px){
 .banner.pic{aspect-ratio:2/1}
 #nav{left:0;right:0;top:auto;bottom:0;width:auto;flex-direction:row;justify-content:space-around;gap:0;border-radius:18px 18px 0 0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
-#nav .logo{display:none}#nav .mini{width:34px;height:34px;margin:2px 0 1px;font-size:15px}#nav a{width:auto;flex:1}#nav a:last-child{margin-top:0}
+#nav .logo{display:none}#nav .mini{width:34px;height:34px;margin:2px 0 1px;font-size:15px}#nav a{width:auto;flex:1 1 auto;padding:0 3px}#nav a:last-child{margin-top:0}
 #main{margin-left:0;padding:8px 12px calc(100px + env(safe-area-inset-bottom))}
 .rows{grid-template-columns:minmax(0,1fr)}.grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .seg{align-self:stretch}.seg button{flex:1;min-width:0;padding:0 8px}

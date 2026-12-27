@@ -1,8 +1,12 @@
 # Changelog
 
+## 0.5.1
+
+- Le menu Alertes s’appelle Notifications.
+
 ## 0.5.0
 
-- Suivre un acteur ou un réalisateur : ses nouveaux films et séries arrivent dans Alertes.
+- Suivre un acteur ou un réalisateur : ses nouveaux films et séries arrivent dans Notifications.
 
 ## 0.4.0
 

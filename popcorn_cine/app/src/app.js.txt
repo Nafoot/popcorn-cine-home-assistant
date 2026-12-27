@@ -674,7 +674,7 @@ pages.synchro = () => {
 const setup = () => S.guest ? '<p class="empty">L’appli n’est pas encore prête : la personne qui t’a invité doit d’abord la configurer.</p>' : `<div class="setup"><h1>Bienvenue dans Popcorn Ciné</h1><p class="muted">Les titres, affiches et dates viennent de TMDB, qui demande une clé gratuite.</p><ol><li>Crée un compte sur <a href="https://www.themoviedb.org/signup" target="_blank" rel="noopener">themoviedb.org</a>.</li><li>Ouvre <a href="https://www.themoviedb.org/settings/api" target="_blank" rel="noopener">Paramètres, puis API</a>, et demande une clé pour un usage personnel.</li><li>Copie la « clé API » et colle-la ici.</li></ol><div class="box">${keyForm}</div>${credit}</div>`;
 
 // affichage
-const NAV = [['series', 'shows', 'Séries'], ['films', 'films', 'Films'], ['activite', 'act', 'Activité'], ['decouvrir', 'find', 'Découvrir'], ['notifications', 'bell', 'Alertes'], ['profil', 'me', 'Profil']];
+const NAV = [['series', 'shows', 'Séries'], ['films', 'films', 'Films'], ['activite', 'act', 'Activité'], ['decouvrir', 'find', 'Découvrir'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profil']];
 const STILL = { reglages: 1, setup: 1 };
 let shown = '', queued = false;
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
@@ -686,7 +686,7 @@ function draw() {
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = alerts().length;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === (p === 'explorer' ? 'decouvrir' : p) ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} alertes"></b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === (p === 'explorer' ? 'decouvrir' : p) ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} notifications"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
@@ -760,7 +760,7 @@ const A = {
   ep: (d) => openViews(d.id, +d.s, +d.e), views: (d) => openViews(d.id, 0, 0),
   again: (d) => { close(); const row = nowRow(d.id, +d.s, +d.e); commit([...ensure(d.id), ['watch', [row]]], 'Visionnage ajouté', [['unwatch', [row[0]]]]); },
   delview: (d) => { close(); unmark(d.id, seen(d.id, +d.s, +d.e).filter((w) => w[0] === d.w), 'Visionnage retiré'); },
-  star: (d) => { const id = 'p' + d.id, on = S.stars[id], add = ['star', id, d.n, d.v, on?.added || new Date().toISOString()]; if (on) commit([['unstar', id]], d.n + ' : tu ne suis plus', [add]); else { folkLost.delete(id); commit([add], d.n + ' : ses sorties arriveront dans Alertes', [['unstar', id]]); } loadFolk(); },
+  star: (d) => { const id = 'p' + d.id, on = S.stars[id], add = ['star', id, d.n, d.v, on?.added || new Date().toISOString()]; if (on) commit([['unstar', id]], d.n + ' : tu ne suis plus', [add]); else { folkLost.delete(id); commit([add], d.n + ' : ses sorties arriveront dans Notifications', [['unstar', id]]); } loadFolk(); },
   follow: (d) => withMeta(d.id, () => { const t = S.tracks[d.id], on = t && t.st !== 'off', name = meta(d.id).title; on ? commit([trackOp(d.id, { st: 'off' })], name + ' : retiré de ton suivi', [trackOp(d.id)]) : commit(ensure(d.id), name + ' : ajouté', [trackOp(d.id, { st: 'off' })]); }),
   fav: (d) => withMeta(d.id, () => commit(ensure(d.id, { fav: !S.tracks[d.id]?.fav }))),
   pause: (d) => { const p = S.tracks[d.id].st === 'paused'; commit([trackOp(d.id, { st: p ? 'on' : 'paused' })], p ? 'Suivi repris' : 'Série en pause', [trackOp(d.id)]); },
