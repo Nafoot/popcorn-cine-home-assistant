@@ -5,7 +5,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 const img = (p, w = 342) => p ? `https://image.tmdb.org/t/p/w${w}${p}` : '';
 const bg = (p, w) => p ? ` style="background-image:url('${esc(img(p, w))}')"` : '';
 const pad = (n) => String(n).padStart(2, '0');
-const code = (s, e) => `S${pad(s)} | E${pad(e)}`;
+const code = (s, e) => `S${s} E${e}`;
 const dur = (m) => !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + pad(m % 60) + 'm';
 const pl = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -20,7 +20,7 @@ const PATHS = {
   cam: 'M4 8h4l1.5-3h5L16 8h4v11H4zM12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4z',
   shows: 'M3 8h18v12H3zM8 3l4 5 4-5', films: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', act: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', find: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4', me: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4 21c1-5 15-5 16 0', ok: 'M5 12.5l4.5 4.5L19 7.5', dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01',
-  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', flamme: 'M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4c.3 1.500 1 2 1.800 2.200C10.500 8 11 5.500 12 3z', hausse: 'M3 17l6-6 4 4 8-8M15 7h6v6', coupe: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', sliders: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', world: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c4 4 4 14 0 18c-4-4-4-14 0-18z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', flag: 'M6 21V4h12l-3 4 3 4H6', star: 'M12 4l2.5 5.2 5.5.7-4 3.9 1 5.6-5-2.8-5 2.8 1-5.6-4-3.9 5.5-.7z', sort: 'M8 20V4M5 7l3-3 3 3M16 4v16M13 17l3 3 3-3', hide: 'M3 12c4-7 14-7 18 0c-4 7-14 7-18 0zM5 4l14 16', no: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', list: 'M4 6h16M4 12h10M4 18h10M19 14v6M16 17h6',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', flamme: 'M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4c.3 1.500 1 2 1.800 2.200C10.500 8 11 5.500 12 3z', hausse: 'M3 17l6-6 4 4 8-8M15 7h6v6', coupe: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', sliders: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', world: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c4 4 4 14 0 18c-4-4-4-14 0-18z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', flag: 'M6 21V4h12l-3 4 3 4H6', star: 'M12 4l2.5 5.2 5.5.7-4 3.9 1 5.6-5-2.8-5 2.8 1-5.6-4-3.9 5.5-.7z', sort: 'M8 20V4M5 7l3-3 3 3M16 4v16M13 17l3 3 3-3', hide: 'M3 12c4-7 14-7 18 0c-4 7-14 7-18 0zM5 4l14 16', no: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', case: 'M5 12.500l4.500 4.500L19 7.500', pause: 'M9 5v14M15 5v14', play: 'M8 5l11 7-11 7z', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', list: 'M4 6h16M4 12h10M4 18h10M19 14v6M16 17h6',
 };
 const ico = (n, fill) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${fill ? ' style="fill:currentColor"' : ''}><path d="${PATHS[n]}"/></svg>`;
 const WHO = document.documentElement.dataset.u; // un navigateur peut servir à plusieurs comptes Home Assistant
@@ -115,7 +115,7 @@ function apply(op) {
 }
 function commit(ops, text, undo, more) {
   ops.forEach(apply); Q.push(...ops); index(); save(); publish(); render(); flush();
-  if (text) snack(text, undo && (() => commit(undo)), more);
+  if (text) snack(text, undo && (() => { stopRain(); commit(undo); }), more);
 }
 
 // catalogue
@@ -205,13 +205,24 @@ const grid = (l) => `<div class="grid">${l.map(card).join('')}</div>`;
 const rail = (key, l) => `<div class="rail" data-rail="${key}">${l.map(card).join('')}</div>`;
 const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
+// barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
+const HAUT = [['explorer', 'Browse'], ['assistant', 'AI assistant'], ['notifications', 'Notifications']];
+const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && unread().length ? '<b></b>' : ''}</a>`).join('')}</header>`;
+const size = () => { const z = +pref.get('taille', 120); return z >= 90 && z <= 170 ? z : 120; };
+const setSize = () => document.documentElement.style.setProperty('--p', size() / 120);
+const sizer = () => `<label class="taille"><span aria-hidden="true">A</span><input id="taille" type="range" min="90" max="170" step="5" value="${size()}" aria-label="Page size" aria-valuetext="${size()} %"><b aria-hidden="true">A</b></label>`;
+const caseOk = `<span class="case">${ico('case')}</span>`;
+const stub = (id, s, e, on, label) => `<button class="souche" data-a="tick" data-id="${id}" data-s="${s}" data-e="${e}" aria-pressed="${on}" aria-label="${label}">${caseOk}</button>`;
+let fresh = ''; // le titre dont le prochain ticket vient d'arriver
 const waiting = (r) => r.e ? `<p class="empty">${esc(r.e.message)}. <button class="btn link" data-a="retry">Try again</button></p>` : '<p class="empty">Loading…</p>';
-const scores = (key) => `<div class="scores" role="group" aria-label="Your rating out of 10">${Array.from({ length: 10 }, (_, i) => `<button data-a="rate" data-k="${key}" data-v="${i + 1}" aria-pressed="${S.ratings[key] === i + 1}">${i + 1}</button>`).join('')}</div>`;
+const noteOf = (key, l) => `<h2 class="titre">${l}<span>${S.ratings[key] ? S.ratings[key] + ' out of 10' : ''}</span></h2>`;
+const scores = (key) => `<div class="scores" role="group" aria-label="Your rating out of 10">${Array.from({ length: 10 }, (_, i) => `<button data-a="rate" data-k="${key}" data-v="${i + 1}" aria-pressed="${S.ratings[key] === i + 1}"${i < S.ratings[key] ? ' class="on"' : ''} aria-label="${i + 1} out of 10"><i></i></button>`).join('')}</div>`;
 
 // écrans
 let U = { time: 'see', grid: pref.get('grid', false), shut: {}, disc: pref.get('disc', 's'), q: '', filter: null, act: 'feed', actF: '', ftab: null, open: {}, chart: null, more: 0 };
 const pages = {};
 
+const filmInfo = (m) => `<span class="info"><b>${esc(m.title)}</b><span class="code">${[m.year, dur(m.rt)].filter(Boolean).join(' · ')}</span><span class="muted small">${esc((m.genres || []).slice(0, 2).join(', '))}</span></span>`;
 function listPage(film) {
   const ids = tracked(film ? 'f' : 's'), rows = []; let groups;
   const ready = ids.filter(meta);
@@ -229,20 +240,25 @@ function listPage(film) {
     rows.p = p;
   }
   const row = (id) => {
-    const m = meta(id), soon = U.time === 'soon', x = film ? null : soon ? rows.p[id].soon : rows.p[id].next, left = film ? 0 : rows.p[id].left.length, date = film ? m.date : x.air, n = date ? until(date) : null;
-    const info = film ? `<span class="code">${esc(m.title)}</span><span class="muted small">${[m.year, dur(m.rt)].filter(Boolean).join(' · ')}</span>`
-      : `<span class="tag">${esc(m.title)}</span><span class="code">${code(x.s, x.e)} <small>${!soon && left > 1 ? '+' + (left - 1) : ''}</small>${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">New</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span>`;
-    const end = soon ? `<span class="days">${n === null ? 'DATE<br>TBA' : n === 1 ? '<b>1</b>TOMORROW' : `<b>${n}</b>DAYS`}${n > 1 ? `<br>${local(date).toLocaleDateString('en-US', { day: 'numeric', month: 'short' })}` : ''}</span>`
-      : `<button class="round" data-a="tick" data-id="${id}" data-s="${x?.s || 0}" data-e="${x?.e || 0}" aria-label="${film ? 'Mark ' + esc(m.title) + ' as watched' : `Check off ${code(x.s, x.e)} of ${esc(m.title)}`}">${ico('ok')}</button>`;
-    return `<div class="row"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info">${info}</span></a>${end}</div>`;
+    const m = meta(id), soon = U.time === 'soon', x = film ? null : soon ? rows.p[id].soon : rows.p[id].next, left = film ? 0 : rows.p[id].left.length;
+    if (soon) {
+      const date = film ? m.date : x.air, n = date ? until(date) : null, d = date && local(date), f = (o) => d.toLocaleDateString('en-US', o);
+      return `<div class="row seance"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>TBA'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Tomorrow' : `In ${n} days`}${film ? '' : ' · ' + esc(x.name)}</span></span></a></div>`;
+    }
+    return `<div class="row billet${fresh === id ? ' neuf' : ''}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">New</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Mark ' + esc(m.title) + ' as watched' : `Check off ${code(x.s, x.e)} of ${esc(m.title)}`)}</div>`;
   };
+  // déchirés aujourd'hui : touche un talon pour décocher
+  const done = []; if (U.time === 'see' && !U.grid) for (let i = S.watches.length - 1; i >= 0 && done.length < 5 && dayOf(S.watches[i][4]) === today(); i--) { const w = S.watches[i]; if ((w[1][0] === 'f') === film && meta(w[1]) && !done.some((y) => y[1] === w[1] && y[2] === w[2] && y[3] === w[3])) done.push(w); }
+  const torn = ([, id, a, b]) => { const m = meta(id), x = film ? null : eps(m).find((y) => y.s === a && y.e === b); return `<div class="row billet vu fini"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(a, b)}${chip(m.status)}</span><span class="muted small">${esc(x?.name || '')}${x?.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, a, b, true, `Uncheck ${film ? '' : code(a, b) + ' of '}${esc(m.title)}`)}</div>`; };
   groups = groups.filter((g) => g[1].length);
   const wait = ids.length - ready.length;
-  return `<div>${seg('time', [['see', 'To watch'], ['soon', 'Upcoming']], U.time)}
-    <div class="bar end">${film ? '' : `<span class="small"><b>Day streak: ${streak()}</b></span>`}<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Pick at random">${ico('dice')}</button><button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Show as grid">${ico('grid')}</button></div>
-    ${groups.map(([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>${U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`}`).join('')}
+  const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`;
+  return `<div>${haut(seg('time', [['see', 'To watch'], ['soon', 'Upcoming']], U.time))}
+    <div class="prem">${groups.length ? head(groups[0]) : '<span class="group"></span>'}${days > 1 && U.time === 'see' ? `<span class="muted small jrs">${days} days in a row</span>` : ''}${sizer()}${U.time === 'see' ? `<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Pick at random">${ico('dice')}</button>` : ''}<button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Show as grid">${ico('grid')}</button></div>
+    <div class="zone">${groups.map((g, i) => (i ? head(g) : '') + list(g)).join('')}
+    ${done.length ? `<h2>Watched today</h2><div class="rows">${done.map(torn).join('')}</div>` : ''}
     ${wait ? `<p class="muted small">${pl(wait, 'title')} loading…</p>` : ''}
-    ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'You’re all caught up. Nice!' : 'Nothing here yet.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Add titles</a>${Object.keys(S.tracks).length ? '' : '<p class="empty small">Coming from TV Time or Suite TV? <a href="#/reglages">Import your tracking</a>.</p>'}`}</div>`;
+    ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'You’re all caught up. Nice!' : 'Nothing here yet.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Add titles</a>${Object.keys(S.tracks).length ? '' : '<p class="empty small">Coming from TV Time or Suite TV? <a href="#/reglages">Import your tracking</a>.</p>'}`}</div></div>`;
 }
 const byDelay = (l, d) => [['Tomorrow', l.filter((x) => d(x) === 1)], ['This week', l.filter((x) => d(x) > 1 && d(x) < 8)], ['Later', l.filter((x) => d(x) >= 8 && d(x) < 1e6)], ['Date TBA', l.filter((x) => d(x) >= 1e6)]];
 pages.series = () => listPage(false);
@@ -306,9 +322,9 @@ pages.explorer = () => {
   const chips = XF.map(([f, l, i]) => { const v = x[f], on = Array.isArray(v) ? v.length > 0 : v; return `<button class="pill xf" data-a="xf" data-v="${f}" aria-pressed="${on}">${ico(i)}${esc(!Array.isArray(v) || !on && f !== 'tri' ? l : !on ? 'Popular' : v.length > 1 ? `${l} · ${v.length}` : f === 'note' ? `Rating: ${v[0][1]}` : v[0][1])}${Array.isArray(v) ? '<span aria-hidden="true">▾</span>' : ''}</button>`; }).join('');
   const any = XF.some(([f]) => Array.isArray(x[f]) ? x[f].length : f === 'mine' && x.mine);
   return `<div><div class="bar"><a class="round" href="#/decouvrir" aria-label="Back to Discover" style="color:inherit">${ico('left')}</a><h1 class="grow" style="text-align:center;font-size:22px;padding-right:52px">Browse</h1></div>
-    ${wideSeg('disc', [['s', 'Shows'], ['f', 'Movies']], k)}<div class="filtres" data-rail="filtres">${chips}${any ? '<button class="pill xf" data-a="xclear">Clear all</button>' : ''}</div>
-    ${list.size ? `<div class="grid large">${[...list.values()].map((t) => card({ ...t, bar: xpBar(t.id) })).join('')}</div>` : last.v ? '<p class="empty">No titles match these filters.</p>' : ''}
-    ${!last.v ? waiting(last) : last.v.page < last.v.total_pages ? '<button class="btn" id="xmore" data-a="xmore">Show more</button>' : ''}</div>`;
+    <div class="prem dec">${seg('disc', [['s', 'Shows'], ['f', 'Movies']], k)}${sizer()}</div><div class="filtres" data-rail="filtres">${chips}${any ? '<button class="pill xf" data-a="xclear">Clear all</button>' : ''}</div>
+    <div class="zone">${list.size ? `<div class="grid large">${[...list.values()].map((t) => card({ ...t, bar: xpBar(t.id) })).join('')}</div>` : last.v ? '<p class="empty">No titles match these filters.</p>' : ''}
+    ${!last.v ? waiting(last) : last.v.page < last.v.total_pages ? '<button class="btn" id="xmore" data-a="xmore">Show more</button>' : ''}</div></div>`;
 };
 // Carrousel en haut de Découvrir : chaque carte ouvre Explorer avec ses filtres déjà réglés.
 const xpPresets = (k) => { const y = new Date().getFullYear(), f = k === 'f'; return [
@@ -394,7 +410,20 @@ function organise(focus) {
 }
 
 // Sélection à swiper : à droite on ajoute, à gauche on passe. Rien de ce qui est déjà dans le suivi, ni de ce qui a été retiré ou passé.
-const DECK = {};
+const DECK = {}, AHEAD = new Set();
+// Ticket froissé : le contour passe du rectangle à une boule cabossée, les plis apparaissent, puis la boule est jetée.
+const CREASES = (()=>{let g=7;const al=()=>(g=g*16807%2147483647)/2147483647,X=9,Y=5,p=[];for(let y=0;y<=Y;y++)for(let x=0;x<=X;x++)p.push([(x+(x%X?al()*.8-.4:0))*100/X,(y+(y%Y?al()*.8-.4:0))*50/Y]);let o='';for(let y=0;y<Y;y++)for(let x=0;x<X;x++){const a=p[y*(X+1)+x],b=p[y*(X+1)+x+1],c=p[(y+1)*(X+1)+x],d=p[(y+1)*(X+1)+x+1];for(const t of al()>.5?[[a,b,c],[b,d,c]]:[[a,b,d],[a,d,c]]){const v=al();o+=`<path d="M${t.map(q=>q.map(n=>n.toFixed(1)).join(' ')).join('L')}z" fill="${v>.5?'#fff':'#0a0418'}" fill-opacity="${(v>.5?(v-.5)*.62:(.5-v)*1.1).toFixed(2)}" stroke="#fff" stroke-opacity=".16" stroke-width=".3"/>`}}return`<svg class="plis" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">${o}</svg>`})();
+const BUMPS = [1, .86, 1.04, .9, 1.06, .84, 1, .93, 1.07, .87, 1.02, .9, 1.05, .85, .98, .92, 1.06, .88, 1.03, .86, 1, .94, 1.05, .89];
+const outline = (c, p) => { const w = c.offsetWidth || 320, hh = c.offsetHeight || 140, R = hh * .46; return `polygon(${BUMPS.map((b, i) => { const a = i / 24 * 2 * Math.PI, X = Math.cos(a), Y = Math.sin(a), k = Math.min(w / 2 / Math.abs(X || 1e-6), hh / 2 / Math.abs(Y || 1e-6)), l = (k * (1 - p) + R * b * p) * (1 - p * (i % 2 ? .16 : .03) * (1 - p)) * (p < .02 ? 1.3 : 1); return `${(w / 2 + X * l).toFixed(1)}px ${(hh / 2 + Y * l).toFixed(1)}px`; }).join(',')})`; };
+const crumple = (c, p) => { c.querySelector('.plis').style.opacity = Math.min(1, p * 1.7); c.style.clipPath = p > .02 ? outline(c, p) : ''; };
+let unfold = false; // la prochaine carte affichée revient en boule et se déplie
+const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
+function toss(c, p, dx, way) { // 1 : froisse et jette ; -1 : la boule revient et se déplie
+  if (still()) return;
+  const w = c.offsetWidth, f = c.querySelector('.plis'), k = [[p, `translate(${dx}px,0) rotate(${dx / 40}deg) scale(1)`, 0], [p + (1 - p) * .45, `translate(${dx * .8}px,2px) rotate(-7deg) scale(.86,.9)`, .26], [p + (1 - p) * .8, `translate(${dx * .6}px,0) rotate(5deg) scale(.7)`, .44], [1, `translate(${dx * .5}px,0) rotate(-4deg) scale(.56)`, .58], [1, `translate(${-w * .34}px,-34px) rotate(-150deg) scale(.5)`, .78], [1, `translate(${-w * .85}px,26px) rotate(-330deg) scale(.42)`, 1]], o = { duration: way > 0 ? 720 : 560, fill: 'forwards', direction: way > 0 ? 'normal' : 'reverse' };
+  const b = f.animate(k.map(([q, , t]) => ({ opacity: Math.min(1, q * 1.7), offset: t })), o), a = c.animate(k.map(([q, t, of]) => ({ clipPath: outline(c, q), transform: t, offset: of })), o);
+  if (way < 0) { swiping = true; a.onfinish = () => { a.cancel(); b.cancel(); endSwipe(); }; }
+}
 let swiping = false, late = false; // pendant un geste, l'écran n'est pas redessiné
 function deckOf(k) {
   if (DECK[k]) return DECK[k];
@@ -420,11 +449,11 @@ async function fillDeck(k, d) {
 function deckView(k, genres) {
   const d = deckOf(k), left = deckLeft(d), last = d.done[d.done.length - 1], past = Object.keys(S.skips).filter((id) => id[0] === k).length;
   if (left.length < 8 && d.src.length) fillDeck(k, d);
-  const face = (x, i) => { const info = [x.year, x.genres.map((g) => genres.find((y) => y.id === g)?.name).filter(Boolean).slice(0, 2).join(', '), x.note && x.note.toFixed(1) + ' out of 10'].filter(Boolean).join(' · '); return `<a class="swipe" draggable="false" style="--n:${i}" ${i ? 'aria-hidden="true" tabindex="-1"' : `id="swipe" href="${link(x.id)}"`}><img src="${esc(img(x.poster, 500))}" alt="" draggable="false"><i class="yes">Add</i><i class="non">Skip</i><span class="txt"><small>${esc(x.why)}</small><b>${esc(x.title)}</b>${etat(x.id)}<small>${esc(info)}</small><span>${esc(x.text)}</span></span></a>`; };
-  return `<section class="deck"><h2>Your picks</h2><p class="muted small">Swipe right to add, left to skip. Tap the poster to see details.</p>
-    ${left.length ? `<div class="pile">${left.slice(0, 3).map(face).reverse().join('')}</div>` : d.err ? `<p class="empty">${esc(d.err.message)}. <button class="btn link" data-a="deckmore">Try again</button></p>` : `<p class="empty">${d.busy || d.src.length ? 'Preparing your picks…' : 'You’ve been through everything.'}</p>`}
-    <div class="acts"><button class="btn" data-a="swipe" data-v=""${left.length ? '' : ' disabled'}>${ico('no')}Skip</button><button class="round" data-a="deckundo" aria-label="Undo last swipe"${last ? '' : ' disabled'}>${ico('undo')}</button><button class="btn y" data-a="swipe" data-v="1"${left.length ? '' : ' disabled'}>${ico('plus')}Add</button></div>
-    <p class="muted small said">${last ? `${esc(last.title)}: ${last.add ? 'added' : 'skipped'}` : ''}</p>
+  const x = left[0], info = x && [x.year, x.note && x.note.toFixed(1) + '/10'].filter(Boolean).join(' · '), kinds = x && x.genres.map((g) => genres.find((y) => y.id === g)?.name).filter(Boolean).slice(0, 2).join(', ');
+  for (const y of left.slice(1, 3)) if (!AHEAD.has(y.poster)) { AHEAD.add(y.poster); new Image().src = img(y.poster, 185); }
+  return `<section class="deck"><h2>Your picks</h2>
+    ${x ? `<div class="swipe billet carte" id="swipe"><a class="go" draggable="false" href="${link(x.id)}"><img src="${esc(img(x.poster, 185))}" alt="" draggable="false"><span class="info"><small>${esc(x.why)}</small><b>${esc(x.title)}</b><small class="ligne">${etat(x.id)}${esc(info)}</small><small>${esc(kinds)}</small><span class="res">${esc(x.text)}</span></span></a><button class="souche" data-a="swipe" data-v="1" aria-label="Add ${esc(x.title)}"><span class="case plus">${ico('plus')}${ico('case')}</span></button>${CREASES}</div>` : d.err ? `<p class="empty">${esc(d.err.message)}. <button class="btn link" data-a="deckmore">Try again</button></p>` : `<p class="empty">${d.busy || d.src.length ? 'Preparing your picks…' : 'You’ve been through everything.'}</p>`}
+    <div class="acts"><button data-a="swipe" data-v=""${left.length ? '' : ' disabled'}>Skip</button><button data-a="deckundo"${last ? '' : ' disabled'}>Undo last</button><span class="muted small said">${last ? `${esc(last.title)}: ${last.add ? 'added' : 'skipped'}` : ''}</span></div>
     ${past ? `<button class="btn link" data-a="deckall">Review ${past > 1 ? `the ${past} skipped titles` : 'the skipped title'}</button>` : ''}</section>`;
 }
 function decide(k, add) {
@@ -436,28 +465,29 @@ function decide(k, add) {
   if (!S.tracks[x.id].meta) needMeta(x.id).then((m) => { if (S.tracks[x.id] && !S.tracks[x.id].meta) commit([['meta', x.id, m, Date.now()]]); }, () => {});
 }
 const endSwipe = () => { swiping = false; if (late) { late = false; render(); } };
-function fly(add) {
+function fly(add, p = 0, dx = 0) {
   const el = $('#swipe'), k = U.disc === 'f' ? 'f' : 's';
-  if (!el || el.dataset.out) return;
+  if (!el || el.dataset.out || swiping && !dx) return;
   const end = () => { swiping = false; late = false; decide(k, add); render(); };
-  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return end();
-  swiping = true; el.dataset.out = 1; el.style.transition = 'transform .22s ease-in'; el.style.transform = `translateX(${add ? 130 : -130}vw) rotate(${add ? 18 : -18}deg)`; el.style.setProperty(add ? '--yes' : '--non', 1);
-  setTimeout(end, 220);
+  if (still()) return end();
+  swiping = true; el.dataset.out = 1;
+  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu', 'tire'); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
+  setTimeout(end, add ? 700 : 720);
 }
 let hold = null, moved = false;
-document.addEventListener('pointerdown', (ev) => { moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
+document.addEventListener('pointerdown', (ev) => { moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
 document.addEventListener('pointermove', (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
   const { el } = hold, dx = hold.dx = ev.clientX - hold.x;
   if (!moved) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(ev.clientY - hold.y)) return; if (!el.isConnected) { hold = null; return; } moved = swiping = true; el.setPointerCapture(ev.pointerId); el.style.transition = 'none'; }
-  el.style.transform = `translateX(${dx}px) rotate(${dx / 18}deg)`; el.style.setProperty('--yes', Math.min(1, Math.max(0, dx / 90))); el.style.setProperty('--non', Math.min(1, Math.max(0, -dx / 90)));
+  el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; crumple(el, hold.p = dx < 0 ? Math.min(.6, -dx / 260) : 0);
 });
 const letGo = (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
-  const { el, dx, t } = hold; hold = null;
+  const { el, dx, t, p = 0 } = hold; hold = null;
   if (!moved) return;
-  if (ev.type === 'pointerup' && (Math.abs(dx) > 90 || Math.abs(dx) > 30 && Math.abs(dx) / (ev.timeStamp - t) > 0.5)) return fly(dx > 0);
-  el.style.transition = 'transform .18s'; el.style.transform = ''; el.style.setProperty('--yes', 0); el.style.setProperty('--non', 0); setTimeout(endSwipe, 180);
+  if (ev.type === 'pointerup' && (Math.abs(dx) > 90 || Math.abs(dx) > 30 && Math.abs(dx) / (ev.timeStamp - t) > 0.5)) return fly(dx > 0, p, dx);
+  el.style.transition = 'transform .18s'; el.style.transform = ''; crumple(el, 0); setTimeout(endSwipe, 180);
 };
 document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
 document.addEventListener('click', (ev) => { if (moved && ev.target.closest?.('.swipe')) { ev.preventDefault(); ev.stopPropagation(); } moved = false; }, true);
@@ -469,7 +499,7 @@ function shotOf(k, l, q) {
   return bg(SHOTS[k + l], 780);
 }
 pages.decouvrir = () => {
-  const k = U.disc === 'f' ? 'f' : 's', tv = k === 's' ? 'tv' : 'movie', q = U.q.trim(), tabs = wideSeg('disc', [['s', 'Shows'], ['f', 'Movies'], ['g', 'People'], ['p', 'Cast']], U.disc);
+  const k = U.disc === 'f' ? 'f' : 's', tv = k === 's' ? 'tv' : 'movie', q = U.q.trim(), tabs = '';
   if (U.disc === 'g') return tabs + (typeof prochesView === 'function' ? prochesView(q) : '<p class="empty">Searching for other users is not available yet.</p>');
   if (U.disc === 'p') {
     if (!q) return tabs + castingView();
@@ -490,7 +520,7 @@ pages.decouvrir = () => {
     ...(k === 's' ? [['On the air now', 'tv/on_the_air'], ['Finished, ready to binge', discover('s', 'with_status=3&vote_count.gte=1000')], ['Top rated', 'tv/top_rated'], ['Most anticipated', discover('s', `first_air_date.gte=${today()}`)]]
       : [['In theaters', 'movie/now_playing?region=US'], ['Coming to theaters', 'movie/upcoming?region=US'], ['Top rated', 'movie/top_rated'], ['Most anticipated', discover('f', `primary_release_date.gte=${today()}`)]])].filter(Boolean);
   const btns = (list, pic) => list.map(([l, v]) => `<button data-a="filter" data-l="${esc(l)}" data-v="${esc(v)}"${pic ? shotOf(k, l, v) : ''}><span>${esc(l)}</span></button>`).join('');
-  return tabs + sections(k, [['explorer', 'Browse', () => carousel(k, trend)], ['selection', 'Your picks', () => deckView(k, genres)], ['une', 'Featured', () => hero ? `<a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><span class="flag">Trending</span><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''],
+  return tabs + sections(k, [['selection', 'Your picks', () => deckView(k, genres)], ['une', 'Featured', () => hero ? `<h2>Featured</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Browse', () => carousel(k, trend)],
     ['tendances', 'Trending this week', () => `<h2>Trending this week</h2>${rail('trend', trend)}`],
     ['plateformes', 'Services', () => plats.length ? `<h2>Services</h2><div class="plats" data-rail="plats">${plats.slice().sort((a, b) => (a.display_priorities?.US ?? a.display_priority) - (b.display_priorities?.US ?? b.display_priority)).slice(0, 14).map((p) => `<button data-a="filter" data-l="${esc(p.provider_name)}" data-v="watch_region=US&with_watch_providers=${p.provider_id}"><img src="${esc(img(p.logo_path, 92))}" alt="">${esc(p.provider_name)}</button>`).join('')}</div>` : ''],
     ['studios', k === 's' ? 'Networks' : 'Studios', () => `<h2>${k === 's' ? 'Networks' : 'Studios'}</h2><div class="studios">${btns(COMPANIES[k])}</div>`],
@@ -506,13 +536,13 @@ function fiche(id) {
   const p = film || !m ? null : progress(id), late = p && p.all.length && p.done >= p.all.length;
   const state = p && (late && ['Ended', 'Canceled'].includes(m.status) ? 'All watched' : p.done && !p.left.length ? 'Up to date' : p.done ? 'Started' : 'Not started');
   const year = (d.first_air_date || d.release_date || '').slice(0, 4), info = [year, film ? dur(d.runtime) : pl(d.number_of_seasons || 0, 'season'), d.genres.map((g) => g.name).slice(0, 3).join(', ')].filter(Boolean).join(' · ');
-  const side = `<section class="side">${poster(d.poster_path, title, 500)}<h1>${esc(title)}</h1>${film ? '' : chip(d.status)}<span class="muted small">${esc(info)}</span>${d.vote_count ? `<span class="small"><b>${d.vote_average.toFixed(1)} out of 10</b> <span class="muted">(${d.vote_count.toLocaleString('en-US')} TMDB votes)</span></span>` : ''}
-    ${film ? `<button class="btn ${vu ? 'suivi' : 'y'}" data-a="${vu ? 'views' : 'tick'}" data-id="${id}" data-s="0" data-e="0">${vu ? FETE + 'Watched ' + esc(frDate(dayOf(vu[vu.length - 1][4]))) : 'Mark as watched'}</button>` : ''}
-    <div class="bar"><button class="btn ${on ? 'suivi' : 't'} grow" data-a="follow" data-id="${id}">${on ? FETE + (film ? 'On my list' : 'Following') : film ? '+ My list' : '+ Follow'}</button><button class="round${t?.fav ? ' on' : ''}" data-a="fav" data-id="${id}" aria-pressed="${!!t?.fav}" aria-label="Favorite">${ico('heart', t?.fav)}</button><button class="round" data-a="addto" data-id="${id}" aria-label="Add to a list">${ico('list')}</button></div>
-    <div class="suite">${!film && on ? `<button class="btn link" data-a="pause" data-id="${id}">${t.st === 'paused' ? 'Resume show' : 'Pause'}</button>` : ''}
-    ${p ? `<div class="box small"><span class="bar"><span class="grow">${state}</span><span class="muted">${p.done}/${p.all.length}</span></span><span class="meter"><i style="width:${p.all.length ? p.done / p.all.length * 100 : 0}%"></i></span>${p.left.length ? `<span class="muted">${pl(p.left.length, 'episode')} left, ${dur(p.left.reduce((n, x) => n + (x.rt || 0), 0)) || 'unknown length'}</span>` : p.soon ? `<span class="muted">Next episode: ${esc(frDate(p.soon.air))}</span>` : ''}</div>` : ''}
-    <div class="box"><b class="small">Your rating</b>${scores(id)}</div></div></section>`;
-  return `<div class="fiche${film ? '' : ' serie ' + tab}">${side}<section>${film ? '' : seg('ftab', [['about', 'About'], ['eps', 'Episodes']], tab)}${tab === 'eps' ? episodes(id, m, p) : about(id, d, film, d.overview || en?.overview)}</section></div>`;
+  const back = d.backdrop_path || d.poster_path, couv = `<header class="couv"${bg(back, 1280)}><nav><button class="round" data-a="back" aria-label="Retour">${ico('left')}</button><button class="round${t?.fav ? ' on' : ''}" data-a="fav" data-id="${id}" aria-pressed="${!!t?.fav}" aria-label="Favorite">${ico('heart', t?.fav)}</button><button class="round" data-a="addto" data-id="${id}" aria-label="Add to a list">${ico('list')}</button></nav><div class="nom"><h1>${esc(title)}</h1>${film ? '' : chip(d.status)}</div><span class="small">${esc(info)}</span></header>`;
+  const side = `<section class="side">${poster(d.poster_path, title, 500)}${d.vote_count ? `<span class="small"><b>${d.vote_average.toFixed(1)} out of 10</b> <span class="muted">(${d.vote_count.toLocaleString('en-US')} TMDB votes)</span></span>` : ''}
+    ${film ? `<div class="billet film${vu ? ' vu' : ''}"><button class="go" data-a="${vu ? 'views' : 'tick'}" data-id="${id}" data-s="0" data-e="0"><span class="still"${bg(d.backdrop_path, 300)}></span><span class="info"><b>${vu ? 'Watched ' + esc(frDate(dayOf(vu[vu.length - 1][4]))) : 'Mark as watched'}</b><span class="muted small">${vu ? 'Change the date or rewatch' : esc(dur(d.runtime) || year)}</span></span></button>${stub(id, 0, 0, !!vu, vu ? 'Uncheck this movie' : 'Tear the ticket: movie watched')}</div>` : ''}
+    <div class="bar"><button class="btn ${on ? 'suivi' : 'y'} grow" data-a="follow" data-id="${id}">${ico(on ? 'ok' : 'plus')}${on ? (film ? 'On my list' : 'Following') : film ? 'My list' : 'Follow'}</button>${!film && on ? `<button class="btn" data-a="pause" data-id="${id}">${ico(t.st === 'paused' ? 'play' : 'pause')}${t.st === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}</div>
+    <div class="suite">${p ? `<div class="box small"><span class="bar"><span class="grow">${state}</span><span class="muted">${p.done}/${p.all.length}</span></span><span class="meter"><i style="width:${p.all.length ? p.done / p.all.length * 100 : 0}%"></i></span>${p.left.length ? `<span class="muted">${pl(p.left.length, 'episode')} left, ${dur(p.left.reduce((n, x) => n + (x.rt || 0), 0)) || 'unknown length'}</span>` : p.soon ? `<span class="muted">Next episode: ${esc(frDate(p.soon.air))}</span>` : ''}</div>` : ''}
+    <div>${noteOf(id, 'Your rating')}${scores(id)}</div></div></section>`;
+  return `<div class="fiche${film ? '' : ' serie ' + tab}">${couv}${side}<section><div class="prem dec">${film ? '<h2>About</h2>' : seg('ftab', [['about', 'About'], ['eps', 'Episodes']], tab)}${sizer()}</div><div class="zone">${tab === 'eps' ? episodes(id, m, p) : about(id, d, film, d.overview || en?.overview)}</div></section></div>`;
 }
 function about(id, d, film, text) {
   const heads = (film ? (d.credits?.crew || []).filter((x) => x.job === 'Director') : d.created_by || []).slice(0, 4).map((x) => [x.id, x.name, x.profile_path, film ? 'Director' : 'Creator']), cast = [...heads, ...(d.credits?.cast || []).slice(0, 16).map((x) => [x.id, x.name, x.profile_path, x.character || ''])], fr = d['watch/providers']?.results?.US || {}, prov = new Map();
@@ -538,11 +568,14 @@ function curve(pts) {
 }
 function episodes(id, m, p) {
   if (!m) return '<p class="empty">Loading episodes…</p>';
-  const focus = p.next?.s ?? m.seasons[0]?.[0];
-  return (p.out.length ? `<button class="btn t" data-a="all" data-id="${id}">${p.left.length ? 'Mark all as watched' : 'Mark all as unwatched'}</button>` : '') + (m.seasons.map(([n, list]) => {
-    const open = U.open[n] ?? n === focus, vus = list.filter((e) => seen(id, n, e[0])).length, out = list.filter((e) => aired({ air: e[2] })), full = out.length > 0 && out.every((e) => seen(id, n, e[0])), name = n ? 'Season ' + n : 'Specials', det = open ? use(`${kindPath(id)}/season/${n}`).v : null;
-    return `<section class="season"><div class="bar"><button class="top" data-a="open" data-v="${n}" data-o="${open ? '' : 1}" aria-expanded="${open}"><span><span>${name}</span><span class="muted small">${vus}/${list.length}</span></span><span class="meter"><i style="width:${vus / list.length * 100}%"></i></span></button>${out.length ? `<button class="round${full ? ' done' : ''}" data-a="all" data-id="${id}" data-s="${n}" aria-label="${full ? 'Uncheck' : 'Check off'}: ${name}">${ico('ok')}</button>` : ''}</div>${open ? `<p class="small" style="padding:10px 0 6px"><b>Your rating for the season</b></p>${scores(id + '/' + n)}<div style="height:10px"></div>` + list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e); return `<div class="ep${aired({ air }) ? '' : ' later'}"><button class="check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Uncheck' : 'Check off'} ${code(n, e)}"><span>${ico('ok')}</span></button><button class="bar grow" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 185)}></span><span class="txt">${e}. ${esc(title)}<small>${[frDate(air), dur(rt), w && (w.length > 1 ? 'watched ' + w.length + ' times' : 'watched')].filter(Boolean).join(' · ')}</small></span></button></div>`; }).join('') : ''}</section>`;
-  }).join('') || '<p class="empty">No episodes announced.</p>');
+  if (!m.seasons.length) return '<p class="empty">No episodes announced.</p>';
+  const nums = m.seasons.map((x) => x[0]), focus = nums.includes(U.open.n) ? U.open.n : p.next?.s ?? [...nums].reverse().find((n) => n) ?? nums[0], count = (n, l) => l.filter((e) => seen(id, n, e[0])).length;
+  const [n, list] = m.seasons.find((x) => x[0] === focus), out = list.filter((e) => aired({ air: e[2] })), full = out.length > 0 && out.every((e) => seen(id, n, e[0])), det = use(`${kindPath(id)}/season/${n}`).v, next = p.next?.s === n ? p.next.e : 0;
+  const seats = list.length > 40 ? '' : `<div class="salle"><span class="ecran"></span><div class="rang">${list.map(([e, , air]) => { const w = seen(id, n, e); return `<button class="siege${w ? ' on' : ''}${e === next ? ' next' : ''}" data-a="tick" data-k="siege" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Uncheck' : 'Check off'} ${code(n, e)}"${w || aired({ air }) ? '' : ' disabled'}><span>${e}</span></button>`; }).join('')}</div><div class="legende"><span><i style="background:var(--accent)"></i>Watched</span><span><i style="background:#7c66bd"></i>To watch</span><span><i style="border:1px solid #7d7694"></i>Not out yet</span></div></div>`;
+  return `<div class="saisons" data-rail="saisons">${m.seasons.map(([k, l]) => `<button data-a="open" data-v="${k}" aria-pressed="${k === n}">${k ? 'Season ' + k : 'Specials'}<small>${count(k, l)}/${l.length}</small></button>`).join('')}</div>${seats}
+    <div class="bar cocher">${out.length ? `<button class="btn" data-a="all" data-id="${id}" data-s="${n}">${full ? 'Uncheck' : 'Check off'} ${n ? 'season ' + n : 'the specials'}</button>` : ''}${p.out.length ? `<button class="btn" data-a="all" data-id="${id}">${p.left.length ? 'Mark all as watched' : 'Mark all as unwatched'}</button>` : ''}</div>
+    <div class="plan">${list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e), ok = aired({ air }); return `<div class="ep billet${w ? ' vu fini' : ok ? '' : ' attend'}"><button class="go" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 300)}></span><span class="info"><b>${e}. ${esc(title)}</b><span class="muted small">${[frDate(air), dur(rt), w && w.length > 1 && 'watched ' + w.length + ' times'].filter(Boolean).join(' · ')}</span></span></button>${ok || w ? `<button class="souche check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Uncheck' : 'Check off'} ${code(n, e)}">${caseOk}</button>` : '<span class="souche">coming<br>soon</span>'}</div>`; }).join('')}</div>
+    ${noteOf(id + '/' + n, n ? 'Your rating for season ' + n : 'Your rating')}${scores(id + '/' + n)}`;
 }
 pages.serie = (n) => fiche('s' + n);
 pages.film = (n) => fiche('f' + n);
@@ -554,15 +587,16 @@ pages.personne = (n) => {
 };
 
 pages.activite = () => {
-  const head = seg('act', [['feed', 'History'], ['lists', 'Lists']], U.act);
-  if (U.act === 'lists') return `<div>${head}<button class="btn" data-a="newlist">Create a list</button>${Object.entries(S.lists).map(([k, l]) => `<a class="box" style="color:inherit;text-decoration:none" href="#/liste/${k}"><b>${esc(l.name)}</b><span class="bar">${l.items.slice(0, 5).map((x) => `<span class="thumb" style="border-radius:8px;${x.poster ? `background-image:url('${esc(img(x.poster, 185))}')` : ''}"></span>`).join('')}</span><span class="muted small">${pl(l.items.length, 'title')}</span></a>`).join('') || '<p class="empty">No lists yet. You can also create one from a title’s page.</p>'}</div>`;
+  const lists = Object.entries(S.lists), head = haut(seg('act', [['feed', 'History'], ['lists', 'Lists']], U.act)), bar = (l) => `<div class="prem">${l}${sizer()}</div>`;
+  if (U.act === 'lists') return `<div>${head}${bar(`<h2>${pl(lists.length, 'liste')}</h2>`)}<div class="zone">${lists.map(([k, l]) => `<a class="liste" href="#/liste/${k}"><span class="pileaff">${l.items.slice(0, 4).map((x) => `<span class="thumb"${bg(x.poster, 185)}></span>`).join('') || '<span class="thumb"></span>'}</span><span class="info"><b>${esc(l.name)}</b><span class="muted small">${pl(l.items.length, 'title')}</span></span></a>`).join('') || '<p class="empty">No lists yet. You can also create one from a title’s page.</p>'}<button class="btn vers orga" data-a="newlist">${ico('plus')}Create a list</button></div></div>`;
   const groups = new Map();
   for (let i = S.watches.length - 1; i >= 0 && groups.size < 60 * (U.more + 1); i--) { const w = S.watches[i]; if (U.actF && w[1][0] !== U.actF) continue; const k = dayOf(w[4]) + w[1]; groups.has(k) ? groups.get(k).push(w) : groups.set(k, [w]); }
   let day = '';
-  return `<div>${head}<div class="pills">${pill('actF', '', 'All', !U.actF)}${pill('actF', 's', 'Episodes', U.actF === 's')}${pill('actF', 'f', 'Movies', U.actF === 'f')}</div>${[...groups.values()].map((l) => {
+  return `<div>${head}${bar(`<div class="pills">${pill('actF', '', 'All', !U.actF)}${pill('actF', 's', 'Episodes', U.actF === 's')}${pill('actF', 'f', 'Movies', U.actF === 'f')}</div>`)}<div class="zone">${[...groups.values()].map((l) => {
     const id = l[0][1], m = mine(id), d = dayOf(l[0][4]), n = until(d), sorted = l.slice().sort((a, b) => a[2] - b[2] || a[3] - b[3]), a = sorted[0], z = sorted[sorted.length - 1], h = d === day ? '' : `<h2>${n === 0 ? 'Today' : n === -1 ? 'Yesterday' : esc(local(d).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h2>`; day = d;
-    return `${h}<div class="row"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="muted small">${id[0] === 'f' ? 'Movie' : l.length > 1 ? `${l.length} episodes · ${code(a[2], a[3])} to ${code(z[2], z[3])}` : code(a[2], a[3])}</span></span></a></div>`;
-  }).join('') || '<p class="empty">What you check off will show up here.</p>'}${groups.size >= 60 * (U.more + 1) ? '<button class="btn" data-a="more">Show more</button>' : ''}</div>`;
+    const at = new Date(l[0][4]), hour = at.getHours() === 12 && !at.getMinutes() && !at.getSeconds() ? 'watched' : at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }), r = meta(id) || {}; // midi pile : seule la date est connue
+    return `${h}<div class="row billet vu"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${id[0] === 'f' ? `<span class="info"><b>${esc(m.title)}</b><span class="code">Movie</span><span class="muted small">${esc([dur(r.rt), (r.genres || [])[0]].filter(Boolean).join(' · '))}</span></span>` : `<span class="info"><b>${esc(m.title)}</b><span class="code">${l.length > 1 ? `${code(a[2], a[3])} to ${code(z[2], z[3])}` : code(a[2], a[3])}${chip(r.status)}</span><span class="muted small">${l.length > 1 ? pl(l.length, 'episode') : esc(eps(r).find((x) => x.s === a[2] && x.e === a[3])?.name || '')}</span></span>`}</a><span class="souche heure">${hour}</span></div>`;
+  }).join('') || '<p class="empty">What you check off will show up here.</p>'}${groups.size >= 60 * (U.more + 1) ? '<button class="btn" data-a="more">Show more</button>' : ''}</div></div>`;
 };
 pages.liste = (k) => { const l = S.lists[k]; return l ? `<div><div class="bar"><h1 class="grow">${esc(l.name)}</h1><button class="btn link" data-a="unlist" data-v="${esc(k)}">Delete</button></div>${l.items.length ? grid(l.items) : '<p class="empty">Empty list. Open a title and tap the list icon.</p>'}</div>` : '<div><p class="empty">This list no longer exists.</p></div>'; };
 
@@ -617,12 +651,12 @@ pages.profil = () => {
   const { all, yr, shows, films, genres, perDay, top, jours } = numbers();
   const badges = [['First steps', all.eps.size + all.films.size, 1, '1 title watched'], ['Curious', shows.length, 5, '5 shows followed'], ['Hooked', all.eps.size, 100, '100 episodes watched'], ['Marathon', Math.max(0, ...Object.values(perDay)), 10, '10 episodes in one day'], ['Movie buff', all.films.size, 25, '25 movies watched'], ['Collection', shows.length + films.length, 50, '50 titles followed'], ['One week', jours, 7, '7 days in a row'], ['Eclectic', Object.keys(genres).length, 8, '8 genres']];
   const part = (t, l, none) => `<h2>${t}</h2>${l.length ? rail(t, l.map(mine)) : `<p class="muted">${none}</p>`}`, recent = (l) => l.slice().sort((a, b) => S.tracks[a].added < S.tracks[b].added ? 1 : -1), fav = (l) => l.filter((id) => S.tracks[id].fav), name = S.name || 'Me';
-  return `<div><button class="banner${S.pics?.banner ? ' pic' : ''}"${face('banner')} data-a="pic" data-v="banner" aria-label="Change banner image"><i>${ico('cam')}</i></button><div class="me"><button class="ava"${face('avatar')} data-a="pic" data-v="avatar" aria-label="Change profile picture">${S.pics?.avatar ? '' : esc(name[0].toUpperCase())}<i>${ico('cam')}</i></button><h1>${esc(name)}</h1><a class="btn y set" href="#/reglages">${ico('gear')}Settings</a></div>
+  return `<div>${haut('<span class="grow"></span>', ' tel')}<button class="banner${S.pics?.banner ? ' pic' : ''}"${face('banner')} data-a="pic" data-v="banner" aria-label="Change banner image"><i>${ico('cam')}</i></button><div class="me"><button class="ava"${face('avatar')} data-a="pic" data-v="avatar" aria-label="Change profile picture">${S.pics?.avatar ? '' : esc(name[0].toUpperCase())}<i>${ico('cam')}</i></button><h1>${esc(name)}</h1><a class="btn y set" href="#/reglages">${ico('gear')}Settings</a></div>
+    <div class="prem"><h2>This year</h2>${sizer()}</div><div class="zone"><div class="billet an"><div>${[[yr.eps.size.toLocaleString('en-US'), 'episodes'], [yr.films.size, 'movies'], [h(yr.ms + yr.mf), 'screen time']].map(([v, k]) => `<span class="chif"><b>${v}</b>${k}</span>`).join('')}</div><span class="souche">${new Date().getFullYear()}</span></div>
     <h2>Statistics</h2>${stat([[jours, 'Day streak'], [shows.length, 'Shows'], [all.eps.size, 'Episodes watched'], [h(all.ms), 'Show time'], [films.length, 'Movies'], [all.films.size, 'Movies watched'], [h(all.mf), 'Movie time']])}
-    <h2>This year</h2>${stat([[yr.eps.size, 'Episodes watched'], [yr.films.size, 'Movies watched'], [h(yr.ms + yr.mf), 'Watch time']])}
-    <h2>Badges</h2><ul class="medals">${badges.map(medal).join('')}</ul>
+    <h2>Badges · ${badges.filter((b) => b[1] >= b[2]).length} of ${badges.length}</h2><ul class="medals">${badges.map(medal).join('')}</ul>
     ${top.length ? `<h2>Your genres</h2>${top.map(([g, n]) => `<div class="genre"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / top[0][1] * 100}%"></i></span><b>${n}</b></div>`).join('')}` : ''}
-    ${part('Favorite shows', fav(shows), 'Tap the heart on a title.')}${part('Favorite movies', fav(films), 'Tap the heart on a title.')}${part('My shows', recent(shows), 'No shows followed.')}${part('My movies', recent(films), 'No movies on your list.')}</div>`;
+    ${part('Favorite shows', fav(shows), 'Tap the heart on a title.')}${part('Favorite movies', fav(films), 'Tap the heart on a title.')}${part('My shows', recent(shows), 'No shows followed.')}${part('My movies', recent(films), 'No movies on your list.')}</div></div>`;
 };
 const keyForm = '<label class="small" for="key"><b>TMDB key</b></label><input id="key" type="text" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Paste your key here"><p id="keymsg" class="small err" role="alert"></p><button class="btn y" data-a="key">Save key</button>';
 // logo officiel de TMDB, demandé par ses règles, sans aucune modification
@@ -696,9 +730,10 @@ const DESSIN = {
 const dessin = (n) => `<svg class="dessin" viewBox="0 0 48 48" aria-hidden="true">${DESSIN[n]}</svg>`;
 
 // affichage
-const NAV = [['series', 'shows', 'Shows'], ['films', 'films', 'Movies'], ['activite', 'act', 'Activity'], ['decouvrir', 'find', 'Discover'], ['explorer', 'sliders', 'Browse'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profile']];
+const NAV = [['series', 'shows', 'Shows'], ['films', 'films', 'Movies'], ['decouvrir', 'find', 'Discover'], ['activite', 'act', 'Activity'], ['explorer', 'sliders', 'Browse'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profile']];
 const STILL = { reglages: 1, setup: 1 };
-let shown = '', queued = false;
+let shown = '', queued = false, trail = 0; const TOPS = {}; // où chaque page du menu avait été laissée
+addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || ''); if (k === shown && ['series', 'films', 'decouvrir', 'activite', 'profil', 'liste'].includes(p)) TOPS[k] = scrollY; }, { passive: true });
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
 function draw() {
@@ -708,19 +743,21 @@ function draw() {
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = unread().length;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
   if (same) main.querySelectorAll('[data-rail]').forEach((r) => { rails[r.dataset.rail] = r.scrollLeft; });
   const warn = net === 'login' ? '<div class="box small" style="margin-bottom:8px"><span>Session expired. Your changes are kept on this device.</span><button class="btn y" data-a="login">Sign in again</button></div>' : net ? `<p class="muted small" style="text-align:center;padding:4px">${net === 'offline' ? 'Offline: your changes will be sent once you’re back online.' : WHY[net]() + ' Your changes are kept here and will be sent later.'}</p>` : '';
   if (p === 'decouvrir') {
-    if (!same || !$('#dyn')) main.innerHTML = `<div><div class="bar" style="margin-top:12px"><label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Search" placeholder="Search for a show, movie or person" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Browse</a></div><div id="dyn" style="display:contents"></div></div>`;
-    $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = U.disc === 'p' ? 'Search for an actor or director' : U.disc === 'g' ? 'Search for a person' : 'Search for a show or movie';
-  } else main.innerHTML = warn + (p === 'setup' ? setup() : pages[p](a));
+    if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Search" placeholder="Search" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Browse</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
+    $('#onglets').innerHTML = seg('disc', [['s', 'Shows'], ['f', 'Movies'], ['g', 'People'], ['p', 'Cast']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
+    $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Search' : U.disc === 'p' ? 'Search for an actor or director' : U.disc === 'g' ? 'Search for a person' : 'Search for a show or movie';
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1);
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
-  if (!same) { scrollTo(0, p === 'explorer' ? xpY : 0); if (p === 'decouvrir') xpY = 0; }
+  if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
 }
 let snackTimer, snackActs = [];
 function snack(text, undo, more) {
@@ -736,12 +773,12 @@ function close() { if (!$('#modal').innerHTML) return; $('#modal').innerHTML = '
 const nowRow = (id, s, e, at) => [uid(), id, s, e, at || new Date().toISOString()];
 const noon = (d) => { const x = local(d); x.setHours(12); return x.toISOString(); };
 function markMany(id, list) {
-  const go = (dated) => { close(); const ops = ensure(id), before = S.tracks[id] ? trackOp(id) : trackOp(id, { st: 'off' }), rows = list.map((x) => nowRow(id, x.s, x.e, dated && x.air ? noon(x.air) : null)); commit([...ops, ['watch', rows]], pl(rows.length, 'episode checked off', 'episodes checked off'), [['unwatch', rows.map((r) => r[0])], ...(ops.length ? [before] : [])]); };
+  const go = (dated) => { close(); const end = lastOf(id, list), ops = ensure(id), before = S.tracks[id] ? trackOp(id) : trackOp(id, { st: 'off' }), rows = list.map((x) => nowRow(id, x.s, x.e, dated && x.air ? noon(x.air) : null)); if (end) pluie(motif()); commit([...ops, ['watch', rows]], end ? `Season ${end} finished!` : pl(rows.length, 'episode checked off', 'episodes checked off'), [['unwatch', rows.map((r) => r[0])], ...(ops.length ? [before] : [])]); };
   if (list.length === 1) return go(false);
   modal(`<h2>${pl(list.length, 'episode')}: when did you watch?</h2><p class="muted small">The date is used for your history and statistics.</p><button class="btn y" data-a="many" data-v="">Today</button><button class="btn" data-a="many" data-v="1">On their air dates</button>`);
   A.many = (d) => go(!!d.v);
 }
-function unmark(id, rows, text) { commit([['unwatch', rows.map((r) => r[0])]], text, [['watch', rows]]); }
+function unmark(id, rows, text) { stopRain(); commit([['unwatch', rows.map((r) => r[0])]], text, [['watch', rows]]); }
 function views(id, s, e) {
   const l = seen(id, s, e) || [];
   return l.map((w) => `<div class="bar"><input type="date" class="grow" aria-label="Date watched" data-w="${w[0]}" max="${today()}" value="${dayOf(w[4])}"><button class="btn link" data-a="delview" data-w="${w[0]}" data-id="${id}" data-s="${s}" data-e="${e}">Remove</button></div>`).join('') + `<button class="btn${l.length ? '' : ' y'}" data-a="again" data-id="${id}" data-s="${s}" data-e="${e}">${l.length ? 'I watched it again' : 'Mark as watched'}</button>`;
@@ -752,10 +789,41 @@ function openViews(id, s, e) {
 }
 async function withMeta(id, fn) { try { await needMeta(id); } catch (e) { snack(e.message); return; } fn(); }
 
+// Le ticket touché se déchire à l'écran avant que la page soit redessinée ; l'épisode, lui, est enregistré tout de suite.
+let tears = 0;
+function tear(el, id, ms) {
+  const b = el?.closest('.billet'); if (!b || still()) return;
+  tears++; swiping = true; b.classList.add('vu', 'tire'); setTimeout(() => { if (!--tears) { fresh = id; endSwipe(); } }, ms);
+}
+// saison dont ces épisodes étaient les derniers à voir
+const lastOf = (id, rows) => { for (const n of new Set(rows.map((x) => x.s))) { const l = n && meta(id).seasons.find((x) => x[0] === n)?.[1]; if (l && l.every((e) => seen(id, n, e[0]) || rows.some((x) => x.s === n && x.e === e[0]))) return n; } return 0; };
+// pluie de fin de saison : le motif dépend de la date
+const FEUILLE='M0-11C3-9 3-6 3-5L8-7 7-2 11 0 6 4 7 8 1 6V11H-1V6L-7 8-6 4-11 0-7-2-8-7-3-5C-3-6-3-9 0-11z',COEUR='M0 10C-8 4-11 0-11-4a6 6 0 0 1 11-3 6 6 0 0 1 11 3C11 0 8 4 0 10z',PETALE='M0-10C7-5 7 4 0 10-7 4-7-5 0-10z',ETOILE='M0-11 3-4 11-3 5 2 7 10 0 6-7 10-5 2-11-3-3-4z',OEUF='M0-11C5-11 9-2 9 3A9 8 0 0 1-9 3C-9-2-5-11 0-11z',BRIN='M-3-8H3V8H-3z';
+const disque=(g,x,y,q,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,q,0,7);g.fill()},plein=(d,c,t)=>c.map(k=>g=>{g.fillStyle=k;g.fill(new Path2D(d));if(t){g.strokeStyle=t;g.lineWidth=1.3;g.stroke(new Path2D('M0-6V9M0 1L5-3M0 1L-5-3'))}});
+const flocon=c=>g=>{g.strokeStyle=c;g.lineWidth=1.7;g.lineCap='round';for(let i=0;i<6;i++){g.stroke(new Path2D('M0 0V-10M0-6L3-9M0-6L-3-9'));g.rotate(Math.PI/3)}},boule=g=>disque(g,0,0,5,'#fff');
+const citrouille=g=>{g.fillStyle='#4f8a3a';g.fillRect(-1.5,-11,3,6);[-5,5,0].forEach((x,i)=>{g.fillStyle=i<2?'#e8741a':'#f98d2b';g.beginPath();g.ellipse(x,1,5.5,7.5,0,0,7);g.fill()});g.fillStyle='#2b1200';g.fill(new Path2D('M-6-1L-2-1-4-4zM2-1L6-1 4-4zM-6 2L-3 3-1 2 1 3 3 2 6 2C4 7-4 7-6 2z'))},chauve=g=>{g.fillStyle='#b9a2ff';g.fill(new Path2D('M0-3L2-6 3-3C6-7 9-7 12-5 9-3 9 0 9 3 7 1 5 1 4 3 2 3 1 5 0 7-1 5-2 3-4 3-5 1-7 1-9 3-9 0-9-3-12-5-9-7-6-7-3-3L-2-6z'))};
+const soleil=g=>{g.strokeStyle='#ffd400';g.lineWidth=2;g.lineCap='round';for(let i=0;i<8;i++){g.stroke(new Path2D('M0-8V-11'));g.rotate(Math.PI/4)}disque(g,0,0,5.5,'#ffd400')},oeuf=c=>g=>{const p=new Path2D(OEUF);g.fillStyle=c;g.fill(p);g.save();g.clip(p);g.strokeStyle='#ffffffd0';g.lineWidth=2;g.stroke(new Path2D('M-10 0L-6-3-2 0 2-3 6 0 10-3M-10 6H10'));g.restore()};
+const PLUIES={ // nom, dessins, vitesse de chute, balancement, élan de départ (canon à confettis)
+ an:['Nouvel An',plein(BRIN,['#ffd400','#8b5cf6','#ff5d8f','#4cc9f0','#fff','#5fd38d']),190,14,1],noel:['Noël',[flocon('#fff'),flocon('#bfe6ff'),boule,flocon('#ffd400')],75,22],hiver:['Hiver',[flocon('#fff'),flocon('#bfe6ff'),boule,boule],80,20],valentin:['Saint-Valentin',plein(COEUR,['#ff4d6d','#ff8fa3','#e11d48','#ffc2d1']),90,20],
+ printemps:['Printemps',plein(PETALE,['#ffc2dd','#ff9ec7','#fff','#ffe3ef']),80,34],paques:['Pâques',['#ffd400','#8b5cf6','#ff8fb8','#6fd3c0'].map(oeuf),140,8],juillet:['14 Juillet',[...plein(ETOILE,['#3b6cff','#fff','#ff3b4e']),...plein(BRIN,['#3b6cff','#fff','#ff3b4e'])],180,14,1],ete:['Été',[soleil,...plein(ETOILE,['#ffd400','#ff9f43'])],95,16],
+ automne:['Automne',plein(FEUILLE,['#f98d2b','#d9541e','#ffb703','#a63c06'],'#0003'),85,38],halloween:['Halloween',[citrouille,chauve],100,26]};
+const paques=a=>{const b=a%19,c=a/100|0,e=(c-(c>>2)-((8*c+13)/25|0)+19*b+15)%30,f=e-(e/28|0)*(1-(e/28|0)*(29/(e+1)|0)*((21-b)/11|0)),j=f-(a+(a>>2)+f+2-c+(c>>2))%7,m=3+((j+40)/44|0);return new Date(a,m-1,j+28-31*(m/4|0))};
+const motif=(d=new Date())=>{const n=(d.getMonth()+1)*100+d.getDate(),p=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-paques(d.getFullYear()))/864e5);
+ if(n>=1227||n<=105)return'an';if(n>=1201)return'noel';if(n>=207&&n<=215)return'valentin';if(p>=-3&&p<=1)return'paques';if(n>=712&&n<=715)return'juillet';if(n>=1024&&n<=1101)return'halloween';return n<320?'hiver':n<621?'printemps':n<922?'ete':'automne'};
+let stopRain = () => {};
+function pluie(nom){
+ stopRain();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+ const[,des,vit,bal,canon]=PLUIES[nom],W=innerWidth,H=innerHeight,R=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas'),g=c.getContext('2d'),N=Math.min(120,Math.round(W/360*64)),h=Math.random;c.id='pluie';c.dataset.nom=nom;c.setAttribute('aria-hidden','true');c.width=W*R;c.height=H*R;document.body.append(c);
+ const img=des.map(d=>{const k=document.createElement('canvas'),q=k.getContext('2d');k.width=k.height=56*R;q.scale(2*R,2*R);q.translate(14,14);d(q);return k});
+ const l=Array.from({length:N},(_,i)=>({i:img[i%img.length],t:15+h()*13,x:canon?(i%2?W+8:-8):h()*W,y:canon?H*.72:-20-h()*H*.75,vx:canon?(i%2?-1:1)*(60+h()*W*.95):0,vy:canon?-(H*.55+h()*H*.75):vit*(1+h()*.9)*H/420,a:h()*7,va:(h()-.5)*(canon?9:2.6),p:h()*7,f:1+h()*1.4}));
+ let t0=0,av=0,id=0;const fin=4200;stopRain=()=>{cancelAnimationFrame(id);c.remove();stopRain=()=>{}};
+ const pas=t=>{t0||=t;const e=t-t0,dt=Math.min(.05,av?(t-av)/1000:0);av=t;if(e>fin)return stopRain();g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);const voile=Math.min(1,(fin-e)/700);
+  for(const o of l){if(canon){o.vy+=H*1.25*dt;if(o.vy>vit*1.6)o.vy=vit*1.6;o.vx*=1-1.3*dt}o.x+=(o.vx+Math.cos(e/1000*o.f+o.p)*bal)*dt;o.y+=o.vy*dt;o.a+=o.va*dt;if(o.y>H+30||o.y<-40)continue;const q=Math.cos(o.a),s=Math.sin(o.a),ap=canon||bal>30?.35+.65*Math.abs(Math.cos(e/330*o.f+o.p)):1;g.globalAlpha=voile;g.setTransform(q*R,s*R,-s*ap*R,q*ap*R,o.x*R,o.y*R);g.drawImage(o.i,-o.t/2,-o.t/2,o.t,o.t)}
+  id=requestAnimationFrame(pas)};id=requestAnimationFrame(pas)}
 const A = {
   time: (d) => { U.time = d.v; render(); }, grid: () => { U.grid = !U.grid; pref.set('grid', U.grid); render(); }, shut: (d) => { U.shut[d.v] = !U.shut[d.v]; render(); },
   disc: (d) => { U.disc = d.v; U.filter = null; U.more = 0; pref.set('disc', d.v); render(); }, more: () => { U.more++; render(); }, act: (d) => { U.act = d.v; U.more = 0; render(); }, actF: (d) => { U.actF = d.v; U.more = 0; render(); },
-  filter: (d) => { U.filter = d.v ? [d.l, d.v] : null; U.more = 0; render(); scrollTo(0, 0); }, ftab: (d) => { U.ftab = d.v; render(); }, chart: (d) => { U.chart = +d.v; render(); }, open: (d) => { U.open[d.v] = !!d.o; render(); },
+  filter: (d) => { U.filter = d.v ? [d.l, d.v] : null; U.more = 0; render(); scrollTo(0, 0); }, ftab: (d) => { U.ftab = d.v; render(); }, chart: (d) => { U.chart = +d.v; render(); }, open: (d) => { U.open = { n: +d.v }; render(); }, back: () => { trail > 0 ? (trail -= 2, history.back()) : location.hash = '#/decouvrir'; },
   xf: (d) => { const x = XP[xpKind()]; if (d.v === 'hide') { x.hide = !x.hide; pref.set('xhide', x.hide); } else if (d.v !== 'mine') return xpOpen(d.v); else if (x.mine) x.mine = false; else if (myPlats().length) { x.mine = true; x.plat = []; } else return xpOpen('mine'); x.more = 0; render(); },
   xpick: (d, el) => {
     const x = XP[xpKind()], many = ['plat', 'mine', 'genre'].includes(d.k), cur = d.k === 'mine' ? myPlats() : x[d.k], had = cur.some((c) => c[0] === d.v), next = had ? cur.filter((c) => c[0] !== d.v) : !d.v ? [] : many ? [...cur, [d.v, d.l]] : [[d.v, d.l]];
@@ -769,16 +837,19 @@ const A = {
   orghide: (d) => { const { out, off } = orderOf(); saveOrder(out, off.includes(d.k) ? off.filter((k) => k !== d.k) : [...off, d.k]); organise({ a: 'orghide', k: d.k }); render(); },
   slide: (d) => { const r = d.k ? $(`[data-rail="${d.k}"]`) : $('.carrousel'); r.scrollBy({ left: +d.v * r.clientWidth * .8, behavior: 'smooth' }); },
   swipe: (d) => fly(!!d.v), deckmore: () => { for (const d of Object.values(DECK)) d.err = null; render(); },
-  deckundo: () => { const d = deckOf(U.disc === 'f' ? 'f' : 's'), x = d.done.pop(); if (!x || swiping) return; d.back.add(x.id); commit([x.add ? trackOp(x.id, { st: 'off' }) : ['skip', [x.id], 0]]); },
+  deckundo: () => { const d = deckOf(U.disc === 'f' ? 'f' : 's'), x = d.done.pop(); if (!x || swiping) return; d.back.add(x.id); unfold = !x.add; commit([x.add ? trackOp(x.id, { st: 'off' }) : ['skip', [x.id], 0]]); },
   deckall: () => { const k = U.disc === 'f' ? 'f' : 's', ids = Object.keys(S.skips).filter((id) => id[0] === k), d = deckOf(k); d.done = d.done.filter((x) => x.add); commit([['skip', ids, 0]], pl(ids.length, 'title put back in your picks', 'titles put back in your picks'), [['skip', ids, 1]]); },
   retry: () => { crewLost.clear(); for (const [k, r] of R) if (r.e) R.delete(k); render(); }, sync: () => { net = ''; render(); pull(); }, login: () => location.reload(), close, snack: (d) => { const f = snackActs[+d.v]; $('#snack').innerHTML = ''; f?.(); },
-  tick: (d) => withMeta(d.id, () => {
+  tick: (d, el) => withMeta(d.id, () => {
     const id = d.id, s = +d.s, e = +d.e, w = seen(id, s, e), m = meta(id), name = id[0] === 'f' ? m.title : `${m.title} ${code(s, e)}`;
-    if (w) return unmark(id, w, name + ': unchecked');
+    if (el.closest('.tire')) return; if (el.closest('.fiche') && id[0] === 's') U.open = { n: s }; if (w) { stopRain(); return unmark(id, w, name + ': unchecked'); }
+    const end = s ? lastOf(id, [{ s, e }]) : 0;
     const ops = ensure(id), before = trackOp(id, S.tracks[id] ? {} : { st: 'off' }), row = nowRow(id, s, e), prev = s ? eps(m).filter((x) => aired(x) && (x.s < s || x.s === s && x.e < e) && !seen(id, x.s, x.e)) : [];
-    commit([...ops, ['watch', [row]]], name + ': watched', [['unwatch', [row[0]]], ...(ops.length ? [before] : [])], prev.length ? [`Also check off ${prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'}`, () => markMany(id, prev)] : null);
+    if (d.k !== 'siege') tear(el, id, el.closest('.rows') ? 900 : 450);
+    if (end || !s) setTimeout(() => { if (seen(id, s, e)) pluie(motif()); }, 300);
+    commit([...ops, ['watch', [row]]], end ? `${m.title}: saison ${end} finished!` : name + ': watched', [['unwatch', [row[0]]], ...(ops.length ? [before] : [])], prev.length ? [`Also check off ${prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'}`, () => markMany(id, prev)] : null);
   }),
-  all: (d) => { const id = d.id, m = meta(id), list = (d.s === undefined ? eps(m) : (m.seasons.find((x) => x[0] === +d.s)?.[1] || []).map((x) => ({ s: +d.s, e: x[0], air: x[2] }))).filter(aired), todo = list.filter((x) => !seen(id, x.s, x.e)); if (todo.length) markMany(id, todo); else unmark(id, list.flatMap((x) => seen(id, x.s, x.e)), pl(list.length, 'episode unchecked', 'episodes unchecked')); },
+  all: (d) => { if (d.s !== undefined) U.open = { n: +d.s }; const id = d.id, m = meta(id), list = (d.s === undefined ? eps(m) : (m.seasons.find((x) => x[0] === +d.s)?.[1] || []).map((x) => ({ s: +d.s, e: x[0], air: x[2] }))).filter(aired), todo = list.filter((x) => !seen(id, x.s, x.e)); if (todo.length) markMany(id, todo); else unmark(id, list.flatMap((x) => seen(id, x.s, x.e)), pl(list.length, 'episode unchecked', 'episodes unchecked')); },
   ep: (d) => openViews(d.id, +d.s, +d.e), views: (d) => openViews(d.id, 0, 0),
   again: (d) => { close(); const row = nowRow(d.id, +d.s, +d.e); commit([...ensure(d.id), ['watch', [row]]], 'Viewing added', [['unwatch', [row[0]]]]); },
   delview: (d) => { close(); unmark(d.id, seen(d.id, +d.s, +d.e).filter((w) => w[0] === d.w), 'Viewing removed'); },
@@ -786,7 +857,7 @@ const A = {
   follow: (d) => withMeta(d.id, () => { const t = S.tracks[d.id], on = t && t.st !== 'off', name = meta(d.id).title; on ? commit([trackOp(d.id, { st: 'off' })], name + ': removed from your tracking', [trackOp(d.id)]) : commit(ensure(d.id), name + ': added', [trackOp(d.id, { st: 'off' })]); }),
   fav: (d) => withMeta(d.id, () => commit(ensure(d.id, { fav: !S.tracks[d.id]?.fav }))),
   pause: (d) => { const p = S.tracks[d.id].st === 'paused'; commit([trackOp(d.id, { st: p ? 'on' : 'paused' })], p ? 'Show resumed' : 'Show paused', [trackOp(d.id)]); },
-  rate: (d, el) => { const v = S.ratings[d.k] === +d.v ? 0 : +d.v; commit([['rate', d.k, v]]); const box = el.closest('.dialog'); if (box) box.querySelectorAll('[data-a=rate]').forEach((b) => b.setAttribute('aria-pressed', +b.dataset.v === v)); },
+  rate: (d, el) => { const v = S.ratings[d.k] === +d.v ? 0 : +d.v; commit([['rate', d.k, v]]); const box = el.closest('.dialog'); if (box) box.querySelectorAll('[data-a=rate]').forEach((b) => { b.setAttribute('aria-pressed', +b.dataset.v === v); b.classList.toggle('on', +b.dataset.v <= v); }); },
   roulette: (d) => { const film = d.v === 'f', pool = tracked(d.v).filter((id) => meta(id) && S.tracks[id].st === 'on' && (film ? !seen(id) && meta(id).date && meta(id).date <= today() : progress(id).next)); if (!pool.length) return snack('Nothing to pick from right now.'); const id = pool[Math.floor(Math.random() * pool.length)]; modal(`<h2>Tonight: ${esc(meta(id).title)}</h2><button class="btn y" data-a="go" data-v="${link(id)}">See details</button><button class="btn" data-a="roulette" data-v="${d.v}">Pick again</button>`); },
   go: (d) => { close(); location.hash = d.v; },
   addto: (d) => { modal(`<h2>Add to a list</h2>${Object.entries(S.lists).map(([k, l]) => { const has = l.items.some((x) => x.id === d.id); return `<button class="btn${has ? ' suivi' : ''}" data-a="inlist" data-id="${d.id}" data-v="${esc(k)}">${has ? FETE : ''}${esc(l.name)}</button>`; }).join('')}<input id="listname" type="text" maxlength="100" aria-label="New list name" placeholder="New list"><button class="btn y" data-a="mklist" data-id="${d.id}">Create</button>`); },
@@ -1023,8 +1094,11 @@ document.addEventListener('click', (ev) => {
   if (ev.target.classList.contains('veil')) return close();
   const el = ev.target.closest('[data-a]'); if (el) A[el.dataset.a]?.({ ...el.dataset }, el);
 });
+// taille de la page : pas de nouveau dessin pendant que le curseur bouge
+document.addEventListener('pointerdown', (ev) => { if (ev.target.id === 'taille') swiping = true; });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (ev) => { if (ev.target.id === 'taille') endSwipe(); });
 let typing;
-document.addEventListener('input', (ev) => { if (ev.target.id === 'q') { clearTimeout(typing); typing = setTimeout(() => { U.q = ev.target.value; U.more = 0; render(); }, 350); } });
+document.addEventListener('input', (ev) => { if (ev.target.id === 'taille') { pref.set('taille', +ev.target.value); ev.target.setAttribute('aria-valuetext', ev.target.value + ' %'); setSize(); return; } if (ev.target.id === 'q') { clearTimeout(typing); typing = setTimeout(() => { U.q = ev.target.value; U.more = 0; render(); }, 350); } });
 document.addEventListener('change', (ev) => {
   const t = ev.target;
   if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
@@ -1037,10 +1111,11 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'q') ev.target.blur();
   if (ev.key === 'Tab' && $('.dialog')) { const f = [...$('.dialog').querySelectorAll('button,input')], a = f[0], z = f[f.length - 1]; if (ev.shiftKey && (document.activeElement === a || document.activeElement === $('.dialog'))) { z.focus(); ev.preventDefault(); } else if (!ev.shiftKey && document.activeElement === z) { a.focus(); ev.preventDefault(); } }
 });
-addEventListener('hashchange', () => { close(); const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
+addEventListener('hashchange', () => { trail++; swiping = false; close();  const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
 addEventListener('online', () => pull());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - pulled > 3e4) pull(); });
 
+setSize(); { const l = $('#splash img'); if (l) document.documentElement.style.setProperty('--logo', `url(${l.src})`); } // le logo de l’ouverture sert aussi en haut des pages
 (async () => {
   const [s, q] = [await idb('readonly', (o) => o.get('state')), await idb('readonly', (o) => o.get('queue'))];
   if (s) { S = { ...blank(), ...s }; Q = q || []; loaded = true; index(); }

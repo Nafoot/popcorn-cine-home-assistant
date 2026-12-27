@@ -21,7 +21,11 @@ const RAW = {
     ["past > 1 ? `les ${past} titres passés` : 'le titre passé'", "past > 1 ? `the ${past} skipped titles` : 'the skipped title'", 1],
     ["Reste ${pl(p.left.length, 'épisode')}, ", "${pl(p.left.length, 'episode')} left, ", 1],
     [".toFixed(1)} à ${Math.max", ".toFixed(1)} to ${Math.max", 1],
-    ["(w.length > 1 ? 'vu ' + w.length + ' fois' : 'vu')", "(w.length > 1 ? 'watched ' + w.length + ' times' : 'watched')", 1],
+    ["'vu ' + w.length + ' fois'", "'watched ' + w.length + ' times'", 1], ["code(a, b) + ' de '", "code(a, b) + ' of '", 1],
+    ["`Dans ${n} jours`", "`In ${n} days`", 1],
+    ["'vu' : `${at.getHours()} h ${pad(at.getMinutes())}`", "'watched' : at.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })", 1],
+    ["length} sur ${badges.length}", "length} of ${badges.length}", 1], ["date<br>à venir", "date<br>TBA", 1], ["à<br>venir", "coming<br>soon", 1], ["[yr.films.size, 'films']", "[yr.films.size, 'movies']", 1], ["'Vu le ' + esc(", "'Watched ' + esc(", 1],
+    ["n ? 'la saison ' + n : 'les épisodes spéciaux'", "n ? 'season ' + n : 'the specials'", 1], ["'Ta note pour la saison ' + n", "'Your rating for season ' + n", 1],
     ["${code(a[2], a[3])} à ${code(z[2], z[3])}", "${code(a[2], a[3])} to ${code(z[2], z[3])}", 1],
     ["'avec ' + names(o.a)", "'with ' + names(o.a)", 1], ["`réalisé${e} par ${names(o.r)}`", "`directed by ${names(o.r)}`", 1],
     ["n === 0 ? 'aujourd’hui' : n === 1 ? 'demain' : n === -1 ? 'hier' : n > 0 ? `dans ${n} jours` : `il y a ${-n} jours`", "n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`", 1],
@@ -61,7 +65,7 @@ Today is \${new Date().toLocaleDateString('en-US', { timeZone: ZONE, weekday: 'l
 // La ponctuation française a des espaces que l'anglais n'a pas.
 const typo = (t) => /[<{]|--/.test(t) && !/ : | ; |« | »/.test(t) ? t : t.replace(/ ([:;])(?= |$|\\n)/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”');
 const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|lue?s?|non|tout|comme|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
-const names = new Set(['téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
+const names = new Set(['vu', 'vu fini', 'Noël', 'Pâques', 'Été', 'téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
 const suspects = [];
 function english(file, src, html) {
   for (const [a, b, n] of [...US.map((x) => [...x, 0]), ...(RAW[file] || [])]) {

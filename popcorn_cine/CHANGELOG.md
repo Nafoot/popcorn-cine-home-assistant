@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- New look: every show, movie and episode is a ticket that tears when you check it off. Seasons are shown as rows of seats, and finishing a season or a movie brings a shower that changes with the time of year.
+- A slider sets the size of the pages on each device. On phones, Browse, AI and Notifications are now at the top.
+- Nouveau style : chaque série, film et épisode est un ticket qui se déchire quand tu le coches. Les saisons s’affichent en rangées de sièges, et finir une saison ou un film déclenche une pluie qui change selon la période de l’année.
+- Un curseur règle la taille des pages sur chaque appareil. Sur téléphone, Explorer, IA et Notifications passent en haut.
+
 ## 0.9.0
 
 - New: import your TV Time history from the ZIP file you downloaded before it shut down, or from the files of the TV Time Out extension (Profile, Settings, Import from TV Time). Shows, episodes, movies, watch dates, favorites and lists are kept.
