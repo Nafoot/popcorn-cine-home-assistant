@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.1
+
+- Une médaille dessinée pour chaque badge, avec la progression.
+- Image de profil dans le menu, barre du bas en jaune sur téléphone.
+
 ## 0.3.0
 
 - Découvrir : onglets Personnes (les comptes de la maison peuvent se suivre) et Casting.
