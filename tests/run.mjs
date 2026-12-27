@@ -52,6 +52,7 @@ const shot = (p, n) => SHOTS && p.screenshot({ path: `${SHOTS}/${n}.png` });
 const c1 = await ctx(1280, 860), [p, f] = await visit(c1);
 const go = async (h) => { await f.evaluate((x) => { location.hash = x; }, '#/' + h); await p.waitForTimeout(350); };
 assert.equal(await f.evaluate(() => isSecureContext), false);
+assert.equal(await f.evaluate(() => [...document.querySelectorAll('link[rel=stylesheet],script[src]')].every((x) => /\?v=[0-9a-f]{10}$/.test(x.href || x.src))), true);
 assert.ok(await f.isVisible('#splash img')); assert.ok(await f.evaluate(() => document.querySelector('#splash img').decode().then(() => true))); await shot(p, 'ouverture'); await p.waitForTimeout(1700); assert.equal(await f.isVisible('#splash'), false);
 await f.fill('#key', 'a'.repeat(32)); await f.click('[data-a=key]'); await f.waitForSelector('.hero'); await p.waitForTimeout(500); await shot(p, 'decouvrir');
 assert.ok(await f.evaluate(() => document.fonts.check('16px Manrope') && [...document.fonts].some((x) => x.status === 'loaded')));

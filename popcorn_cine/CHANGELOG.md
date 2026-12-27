@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.2.2
+
+- Après une mise à jour, le navigateur ne garde plus d’anciens fichiers.
+
 ## 0.2.1
 
 - Écran d’ouverture avec le logo, départ sur la page Découvrir.

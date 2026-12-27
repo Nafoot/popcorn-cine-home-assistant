@@ -1,4 +1,5 @@
 // Popcorn Ciné pour Home Assistant : sert l'appli par l'ingress et garde tout dans /data.
+import { createHash } from 'node:crypto';
 import http from 'node:http';
 import https from 'node:https';
 import dns from 'node:dns';
@@ -9,7 +10,12 @@ import { fileURLToPath } from 'node:url';
 import { Readable } from 'node:stream';
 import { DatabaseSync } from 'node:sqlite';
 
-registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(readFileSync(fileURLToPath(url), 'utf8'))}` } : next(url, context) });
+const text = (url) => {
+  const t = readFileSync(fileURLToPath(url), 'utf8'); if (!url.endsWith('/index.html.txt')) return t;
+  // chaque fichier porte sa version dans son adresse : après une mise à jour, le navigateur ne mélange jamais l'ancien et le nouveau
+  return t.replace(/(href|src)="([\w-]+\.(?:css|js))"/g, (_, k, f) => `${k}="${f}?v=${createHash('sha256').update(readFileSync(new URL(f + '.txt', url))).digest('hex').slice(0, 10)}"`);
+};
+registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text(url))}` } : next(url, context) });
 const { page, open } = await import('./src/worker.js');
 const { pairing } = await import('./pairing.mjs');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
