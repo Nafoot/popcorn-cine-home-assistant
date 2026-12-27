@@ -158,3 +158,5 @@ textarea.code{width:100%;padding:10px 12px;border:0;border-radius:12px;backgroun
 .opt{display:flex;align-items:center;gap:12px;min-height:48px}.opt b{font-size:14px}.opt small{display:block;font-size:12px}.opt i{flex:none;width:46px;height:28px;border-radius:14px;background:var(--card2);padding:3px;transition:background .15s}.opt i::after{content:"";display:block;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .15s}.opt[aria-checked=true] i{background:var(--violet)}.opt[aria-checked=true] i::after{transform:translateX(18px)}
 /* huit boutons en bas d'un téléphone étroit */
 @media (max-width:400px){#nav{padding-left:2px;padding-right:2px}#nav a{padding:0 1px;font-size:9px;letter-spacing:-.02em}#nav .dessin{width:28px;height:28px}}
+/* notification pas encore lue */
+.row.nonlue{background:var(--strong);box-shadow:inset 5px 0 0 var(--accent);padding-left:5px}.row.nonlue .muted{color:#e2d8f8}

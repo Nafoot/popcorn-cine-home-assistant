@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3
+
+- Unread notifications are highlighted, and the dot disappears once they are read. New "Mark all as read" button.
+- Les notifications non lues sont en couleur et le point disparaît une fois tout lu, avec un bouton « Tout marquer comme lu ». L'état lu est synchronisé avec l'appli en ligne.
+
 ## 0.6.2
 
 - Browse is now in the bottom bar on phones too.

@@ -74,6 +74,8 @@ function statement(DB, user, op) {
     case 'star': need(/^p\d{1,9}$/.test(a) && typeof b === 'string' && b && b.length <= 200 && typeof c === 'string' && /^(\/[\w-]{1,80}\.\w{3,4})?$/.test(c) && isDate(d)); // acteur ou réalisateur suivi
       return run('INSERT OR REPLACE INTO stars (user,id,name,pic,added) VALUES (?1,?2,?3,?4,?5)', a, b, c, d);
     case 'unstar': need(/^p\d{1,9}$/.test(a)); return run('DELETE FROM stars WHERE user=?1 AND id=?2', a);
+    case 'read': need(Array.isArray(a) && a.length <= 500 && a.every((x) => typeof x === 'string' && /^[sf]\d{1,9}\.\d{4}-\d\d-\d\d-?$/.test(x))); // notifications lues : titre, date, tiret si elle annonçait une sortie à venir
+      return b ? run('INSERT OR IGNORE INTO reads (user,id) SELECT ?1, value FROM json_each(?2)', JSON.stringify(a)) : run('DELETE FROM reads WHERE user=?1 AND id IN (SELECT value FROM json_each(?2))', JSON.stringify(a));
     case 'name': need(typeof a === 'string' && a.length < 60); return run("INSERT OR REPLACE INTO settings (user,key,value) VALUES (?1,'name',?2)", a);
     default: need(false);
   }
@@ -89,13 +91,14 @@ async function api(request, env, url, user) {
     const rev = mark[0]?.value || '', hasKey = !!key.length, who = { ...await self(DB, user), guest: !owner };
     if (rev && rev === url.searchParams.get('rev')) return json({ same: true, hasKey, ...who });
     // SQLite écrit lui-même le JSON : avec des milliers d'épisodes, le relire ici dépasserait le temps de calcul gratuit.
-    const [t, w, r, l, n, pics, sk, stars] = (await DB.batch([
+    const [t, w, r, l, n, pics, sk, stars, read] = (await DB.batch([
       q('SELECT json_array(id,st,fav,added,meta_at) AS j, CASE WHEN meta_at>?2 THEN meta END AS meta FROM tracks WHERE user=?1', Number(url.searchParams.get('since')) || 0),
       q('SELECT json_group_array(json_array(uid,title,s,e,at)) AS j FROM watches WHERE user=?1 GROUP BY title'), q('SELECT key,score FROM ratings WHERE user=?1'),
       q('SELECT id,name,items FROM lists WHERE user=?1'), q("SELECT value FROM settings WHERE user=?1 AND key='name'"),
       q("SELECT substr(key,6) AS k, value AS v FROM settings WHERE user=?1 AND key LIKE 'picv:%'"), q('SELECT id FROM skips WHERE user=?1'), q('SELECT id,name,pic,added FROM stars WHERE user=?1'),
+      q("SELECT id FROM reads WHERE user=?1 AND substr(id,instr(id,'.')+1,10)>date('now','-60 days')"),
     ])).map((x) => x.results);
-    const rest = JSON.stringify({ rev, hasKey, ...who, ratings: r, lists: l, name: n[0]?.value || '', skips: sk.map((x) => x.id), stars, pics: Object.fromEntries(pics.map((x) => [x.k, x.v])) });
+    const rest = JSON.stringify({ rev, hasKey, ...who, ratings: r, lists: l, name: n[0]?.value || '', skips: sk.map((x) => x.id), stars, read: read.map((x) => x.id), pics: Object.fromEntries(pics.map((x) => [x.k, x.v])) });
     return new Response(`{"tracks":[${t.map((x) => `[${x.j},${x.meta || 'null'}]`).join(',')}],"watches":[${w.map((x) => x.j.slice(1, -1)).join(',')}],${rest.slice(1)}`, { headers: { ...SECURITY, 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
   if (request.method === 'GET' && path === '/api/sync') return json({ ...await syncApi(null, env, user, catalogue(env)), port: await env.publicPort() });

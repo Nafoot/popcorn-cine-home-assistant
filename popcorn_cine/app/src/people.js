@@ -4,6 +4,8 @@ const MAX_PEOPLE = 50; // places de l'offre gratuite de Cloudflare Access
 const TITLE = /^[sf]\d{1,9}$/, POSTER = /^\/[\w-]{1,80}\.(jpg|png|webp|svg)$/, MAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const refuse = (m) => { throw new RangeError(m); };
 const whole = (v, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
+const LINK_DAYS = 7, MAX_LINKS = 20;
+const hashOf = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
 export const isMember = async (DB, email) => !!await DB.prepare('SELECT 1 AS ok FROM people WHERE user=?1').bind(email).first('ok');
@@ -38,10 +40,10 @@ const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS foll
 
 async function overview(DB, user, owner) {
   const q = (sql) => DB.prepare(sql).bind(user);
-  const [mine, all, guests] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
+  const [mine, all, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
     q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, CASE WHEN instr(p.show,'v') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.recent') END AS recent FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
-    ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`)] : [])])).map((x) => x.results);
-  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), recent: r.recent ? JSON.parse(r.recent).slice(0, 15) : [] })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })) }) };
+    ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`), DB.prepare('SELECT hash, until FROM invites WHERE until>?1 ORDER BY until').bind(new Date().toISOString())] : [])])).map((x) => x.results);
+  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), recent: r.recent ? JSON.parse(r.recent).slice(0, 15) : [] })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
 }
 
 export async function peopleApi(DB, user, owner, path, body) {

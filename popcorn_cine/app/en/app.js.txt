@@ -34,7 +34,7 @@ const idb = (mode, fn) => new Promise((ok, no) => {
   o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { ok(r.result); o.result.close(); }; t.onerror = () => no(t.error); };
 }).catch(() => undefined);
 
-const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, name: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
+const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, read: {}, name: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
 let S = blank(), Q = [], loaded = false, net = '', W = new Map(), saveTimer;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => idb('readwrite', (s) => { s.put(S, 'state'); return s.put(Q, 'queue'); }), 150); };
 function index() {
@@ -92,6 +92,7 @@ async function pull() {
     for (const l of v.lists) n.lists[l.id] = { name: l.name, items: JSON.parse(l.items) };
     for (const id of v.skips || []) n.skips[id] = 1;
     for (const p of v.stars || []) n.stars[p.id] = { name: p.name, pic: p.pic, added: p.added };
+    for (const k of v.read || []) n.read[k] = 1;
     S = n; net = ''; loaded = true; pulled = Date.now(); index(); save(); publish(); render(); refresh();
   } catch (e) { trouble(e); }
 }
@@ -109,6 +110,7 @@ function apply(op) {
   else if (n === 'skip') for (const id of a) { if (b) S.skips[id] = 1; else delete S.skips[id]; }
   else if (n === 'star') S.stars[a] = { name: b, pic: c, added: d };
   else if (n === 'unstar') delete S.stars[a];
+  else if (n === 'read') for (const k of a) { if (b) S.read[k] = 1; else delete S.read[k]; }
   else if (n === 'name') S.name = a;
 }
 function commit(ops, text, undo, more) {
@@ -577,11 +579,14 @@ function alerts() {
   const had = new Set(out.map((a) => a.id)), more = new Map(), month = ymd(new Date(Date.now() - 30 * 864e5));
   for (const [pid, p] of Object.entries(S.stars)) for (const [id, title, pic, d, role] of FOLK[pid]?.l || []) { if (d < month || until(d) > 30 || had.has(id) || W.has(id)) continue; const o = more.get(id) || { id, d, title, pic, a: [], r: [] }; o[role].push(p.name); more.set(id, o); }
   for (const o of more.values()) { const e = o.id[0] === 's' ? 'e' : '', by = [o.a.length && 'with ' + names(o.a), o.r.length && `directed by ${names(o.r)}`].filter(Boolean).join(', '); out.push({ id: o.id, d: o.d, pic: o.pic, text: until(o.d) > 0 ? `${o.title}, ${e ? 'a show' : 'a movie'} ${by}, coming soon` : `${e ? 'New show' : 'New movie'} ${by}: ${o.title}` }); }
+  // le tiret distingue « arrive bientôt » de la sortie : le jour venu, la notification redevient non lue
+  for (const a of out) a.k = `${a.id}.${a.d}${until(a.d) > 0 ? '-' : ''}`;
   return out.sort((a, b) => a.d < b.d ? 1 : -1);
 }
+const unread = () => [...new Set(alerts().map((a) => a.k).filter((k) => !S.read[k]))];
 const names = (l) => new Intl.ListFormat('en').format(l);
 const when = (d) => { const n = until(d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`; };
-pages.notifications = () => `<div><h1 style="margin-top:16px">Notifications</h1>${alerts().map((a) => `<div class="row"><a class="go" href="${link(a.id)}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || '<p class="empty">Nothing new from the titles and people you follow.</p>'}</div>`;
+pages.notifications = () => `<div><div class="bar" style="margin-top:16px;flex-wrap:wrap"><h1 class="grow">Notifications</h1>${unread().length ? '<button class="pill" data-a="readall">Mark all as read</button>' : ''}</div>${alerts().map((a) => `<div class="row${S.read[a.k] ? '' : ' nonlue'}"><a class="go" href="${link(a.id)}" data-a="read" data-k="${a.k}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${S.read[a.k] ? '' : 'Unread · '}${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || '<p class="empty">Nothing new from the titles and people you follow.</p>'}</div>`;
 
 const face = (slot) => /^[\w-]+$/.test(S.pics?.[slot] || '') ? ` style="background-image:url('api/pic/${slot}?v=${S.pics[slot]}'),var(--fond)"` : '';
 function numbers() {
@@ -700,8 +705,8 @@ function draw() {
   if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Your session has expired. <button class="btn y" data-a="login">Sign in again</button>' : net ? WHY[net]() + ' <button class="btn link" data-a="sync">Try again</button>' : 'Loading…'}</p>`; return; }
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
-  const here = p + '/' + (a || ''), same = here === shown, news = alerts().length;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news} notifications"></b>` : ''}</a>`).join('');
+  const here = p + '/' + (a || ''), same = here === shown, news = unread().length;
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
@@ -790,6 +795,7 @@ const A = {
   player: (d) => { U.player = d.v; render(); }, lang: async (d) => { if (d.v === document.documentElement.lang) return; try { await api('api/lang', { lang: d.v }); location.reload(); } catch (e) { snack(e.message); } }, syretry: () => { syErr = ''; sync(); }, synew: () => sync({ do: 'new' }), syoff: () => sync({ do: 'off' }), sywho: (d) => sync({ do: 'who', who: d.v, ok: !!d.l }), syagain: (d) => sync({ do: 'retry', id: d.v }),
   palink: () => { const url = $('#paurl').value.trim(); if (url) pairing({ do: 'link', url }); }, panow: () => pairing({ do: 'now' }), paoff: () => pairing({ do: 'off' }), paretry: () => { paErr = ''; render(); },
   sycopy: async (d) => { const t = $('#' + d.v); try { await navigator.clipboard.writeText(t.value); snack('Copied'); } catch { t.focus(); t.select(); snack('Text selected: copy it.'); } },
+  read: (d) => { if (!S.read[d.k]) commit([['read', [d.k], 1]]); }, readall: () => { const l = unread(); if (l.length) commit([['read', l, 1]], 'All marked as read', [['read', l, 0]]); },
   name: () => commit([['name', $('#name').value.trim()]], 'First name saved'),
   key: async (d, el) => { el.disabled = true; try { await api('api/key', { key: $('#key').value.trim() }); R.clear(); snack('Key saved'); if (!S.hasKey) { S.hasKey = true; save(); location.hash = '#/decouvrir'; render(); } else $('#key').value = ''; $('#keymsg') && ($('#keymsg').textContent = ''); refresh(); } catch (e) { $('#keymsg').textContent = e.message; } el.disabled = false; },
   export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars })], { type: 'application/json' })); a.download = `popcorn-cine-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); },

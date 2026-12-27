@@ -35,7 +35,6 @@ const RAW = {
     ["n >= 0 ? 'aujourd’hui' : n === -1 ? 'hier' : 'le ' + frDate(d)", "n >= 0 ? 'today' : n === -1 ? 'yesterday' : 'on ' + frDate(d)", 1],
     ["${code(s1, e1)} à ${code(s2, e2)}", "${code(s1, e1)} to ${code(s2, e2)}", 1], ["${code(r[5], r[6])} à ${code(r[7], r[8])}", "${code(r[5], r[6])} to ${code(r[7], r[8])}", 1],
     ["${x[3]} sur ${x[4]} épisodes", "${x[3]} of ${x[4]} episodes", 1], ["Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.", "${p.name}’s profile will appear the next time they open the app.", 1],
-    ["(d.l)} ?</h2>", "(d.l)}?</h2>", 1],
   ],
   'images.js': [["'trop lourde'", "'too large'", 0]],
   'ia.js': [
@@ -60,8 +59,8 @@ Today is \${new Date().toLocaleDateString('en-US', { timeZone: ZONE, weekday: 'l
 
 // La ponctuation française a des espaces que l'anglais n'a pas.
 const typo = (t) => /[<{]|--/.test(t) && !/ : | ; |« | »/.test(t) ? t : t.replace(/ ([:;])(?= |$|\\n)/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”');
-const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
-const names = new Set(['Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
+const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|lue?s?|non|tout|comme|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
+const names = new Set(['tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
 const suspects = [];
 function english(file, src, html) {
   for (const [a, b, n] of [...US.map((x) => [...x, 0]), ...(RAW[file] || [])]) {

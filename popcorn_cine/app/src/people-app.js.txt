@@ -60,7 +60,7 @@ function prochesView(q = '') {
   const part = (t, l) => l.length ? `<h2>${t}</h2><div class="rows">${l.map(person).join('')}</div>` : '';
   if (find) return part('Résultats', list) || '<p class="empty">Personne de ce nom dans ton cercle.</p>';
   const feed = mine2.flatMap((p) => p.recent.map((r) => [p, r])).sort((a, b) => a[1][3] < b[1][3] ? 1 : -1).slice(0, 30);
-  return `<div class="bar"><h2 class="grow">Mon cercle</h2>${PE.guests ? '<button class="btn y" data-a="peinvite">Inviter</button>' : ''}<a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}
+  return `<div class="bar"><h2 class="grow">Mon cercle</h2><a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}
     ${part('Tu suis', mine2)}${feed.length ? `<h2>Ce qu’ils regardent</h2><div class="rows">${feed.map(([p, r]) => `<div class="row"><a class="go" href="${link(r[0])}"><span class="thumb"${bg(r[2], 185)}></span><span class="info"><b>${esc(r[1])}</b><span class="small">${r[0][0] === 'f' ? 'Film' : r[4] > 1 ? `${r[4]} épisodes · ${code(r[5], r[6])} à ${code(r[7], r[8])}` : code(r[5], r[6])}</span><span class="muted small">${esc(p.name)}, ${dayName(r[3])}</span></span></a></div>`).join('')}</div>` : ''}${part('À suivre', rest)}
     ${list.length ? '' : `<p class="empty">${PE.guests ? 'Ton cercle est vide. Invite un proche : il aura son propre compte, et vous pourrez vous suivre.' : 'Personne d’autre n’a encore ouvert l’appli.'}</p>`}`;
 }
@@ -79,16 +79,10 @@ pages.proche = (id = '') => {
     ${c?.genres?.length ? `<h2>Ses genres</h2>${c.genres.map(([g, n]) => `<div class="genre"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / (c.genres[0][1] || 1) * 100}%"></i></span><b>${n}</b></div>`).join('')}` : ''}`}</div>`;
 };
 
-const PHONE = [['Android', 'Ouvre l’adresse dans Chrome, touche le menu ⋮, puis « Ajouter à l’écran d’accueil » ou « Installer l’application ».'], ['iPhone', 'Ouvre l’adresse dans Safari, touche Partager, puis « Sur l’écran d’accueil ».']];
-const invitation = (email) => `Salut ! Je t’invite sur Popcorn Ciné, mon appli pour suivre ses films et ses séries. Tu auras ton propre compte, et on pourra voir ce que l’autre regarde.\n\n1. Ouvre ${location.origin}\n2. Connecte-toi avec cette adresse e-mail : ${email}\n3. Dans l’appli : Profil, Réglages, indique ton prénom.\n\nPour l’installer sur ton téléphone :\n${PHONE.map(([l, t]) => `${l} : ${t}`).join('\n')}`;
-function inviteText(email) {
-  const text = invitation(email), url = `mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent('Invitation sur Popcorn Ciné')}&body=${encodeURIComponent(text.replace(/\n/g, '\r\n'))}`;
-  modal(`<h2>Invitation prête</h2><p class="muted small">L’appli n’envoie rien elle-même. Envoie ce message à ${esc(email)} comme tu veux.</p><textarea id="petext" class="code" style="word-break:normal" readonly rows="11" aria-label="Texte de l’invitation">${esc(text)}</textarea><a class="btn y lien" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">Partager par WhatsApp</a><button class="btn" data-a="sycopy" data-v="petext">Copier le lien et les explications</button><a class="btn lien" href="${esc(url)}">Envoyer par e-mail</a>`);
-}
 pages.cercle = () => {
   if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0);
   return `<div class="setup" style="padding-top:16px"><a href="#/proches">Personnes</a><h1>Mon cercle</h1>${PE ? `${nameBox()}${showBox()}
-    ${PE.guests ? `<div class="box"><b>Personnes invitées</b><p class="muted small">Seules ces adresses peuvent ouvrir l’appli, en plus de la tienne.</p>${PE.guests.map((g) => `<div class="bar"><span class="grow" style="overflow-wrap:anywhere">${esc(g.name || g.email)}<br><span class="muted small">${g.seen ? esc(g.name ? g.email : 'Prénom pas encore indiqué') : 'N’a pas encore ouvert l’appli'}</span></span>${g.seen ? '' : `<button class="btn link" data-a="petext" data-v="${esc(g.email)}">Partager</button>`}<button class="btn link" data-a="peremove" data-id="${esc(g.id)}" data-l="${esc(g.name || g.email)}">Retirer</button></div>`).join('')}<button class="btn y" data-a="peinvite">Inviter une personne</button></div>` : ''}` : peWait(peErr, 'peretry')}</div>`;
+    ` : peWait(peErr, 'peretry')}</div>`;
 };
 
 Object.assign(A, {
@@ -96,11 +90,6 @@ Object.assign(A, {
   pefollow: async (d) => { if (!await people({ do: 'follow', id: d.id, on: !!d.v })) return; if (ONE[d.id] || route()[0] === 'proche') loadOne(d.id); },
   peshow: (d) => { const cur = draft ?? (S.show || ''); draft = ['v', 's', 'n'].filter((k) => k === d.v ? !cur.includes(k) : cur.includes(k)).join(''); render(); },
   pesave: async () => { if (!await people({ do: 'show', show: draft ?? '' })) return; draft = null; pref.set('resume', ''); snack('Choix enregistré'); render(); sendCard(); },
-  peinvite: () => { modal('<h2>Inviter une personne</h2><p class="muted small">Elle aura son propre compte et son propre suivi. Elle ne pourra pas modifier le tien.</p><label class="small" for="pemail"><b>Son adresse e-mail</b></label><input id="pemail" type="text" inputmode="email" autocapitalize="none" autocomplete="off" spellcheck="false" maxlength="200"><p id="pemsg" class="small err" role="alert"></p><button class="btn y" data-a="pesend">Autoriser cette adresse</button>'); $('#pemail').focus(); },
-  pesend: async (d, el) => { const email = $('#pemail').value.trim().toLowerCase(); if (!email) return $('#pemail').focus(); el.disabled = true; try { PE = await api('api/people', { do: 'invite', email }); peAt = Date.now(); render(); inviteText(email); } catch (e) { if ($('#pemsg')) { $('#pemsg').textContent = e.message; el.disabled = false; } } },
-  petext: (d) => inviteText(d.v),
-  peremove: (d) => modal(`<h2>Retirer ${esc(d.l)} ?</h2><p class="muted small">Cette personne ne pourra plus ouvrir l’appli et disparaîtra du cercle. Son suivi est gardé : si tu l’invites à nouveau, elle le retrouve.</p><button class="btn y" data-a="pegone" data-id="${esc(d.id)}">Retirer</button>`),
-  pegone: async (d) => { close(); if (await people({ do: 'remove', id: d.id })) snack('Personne retirée'); },
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); });
 addEventListener('hashchange', () => { draft = null; });
