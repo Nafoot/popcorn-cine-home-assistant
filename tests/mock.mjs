@@ -25,7 +25,10 @@ globalThis.fetch = async (x, o) => {
   const u = new URL(x);
   if (u.host === 'api.themoviedb.org') { const [s, v] = mock(u); return Response.json(v, { status: s }); }
   if (u.host === 'enligne.test') return real('http://127.0.0.1:8790' + u.pathname, o);
-  if (u.host === 'supervisor') return Response.json({ result: 'ok', data: { network: { '8377/tcp': 9377 } } });
+  if (u.pathname === '/core/api/services') return Response.json([{ domain: 'notify', services: { mobile_app_telephone_d_ana: {}, mobile_app_tablette: {}, persistent_notification: {} } }]);
+  if (u.pathname === '/core/api/template') return Response.json([{ id: 'mobile_app_telephone_d_ana', name: 'Pixel', who: ['a'.repeat(32), 'c'.repeat(32)] }, { id: 'mobile_app_tablette', name: 'iPad', who: [] }]);
+  if (u.pathname.startsWith('/core/api/services/notify/')) { const b = JSON.parse(o.body); console.log('envoyé', u.pathname.slice(26), b.title, '|', b.message, '|', b.data.url); return Response.json([]); }
+  if (u.host === 'supervisor') return Response.json({ result: 'ok', data: { slug: 'x_popcorn_cine', network: { '8377/tcp': 9377 } } });
   if (u.host === 'ia.test') { const b = JSON.parse(o.body); if (b.model !== 'essai' || !b.tools.length) return Response.json({}, { status: 400 }); return Response.json({ choices: [{ message: step++ % 2 ? { content: '<think>bla</think>Regarde Vertige.' } : { content: '', tool_calls: [{ id: 'a', type: 'function', function: { name: 'a_voir', arguments: '{}' } }] } }] }); }
   throw new Error('réseau ' + u);
 };

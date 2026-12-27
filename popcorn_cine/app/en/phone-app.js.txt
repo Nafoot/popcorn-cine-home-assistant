@@ -1,0 +1,35 @@
+// Réglages, Notifications : ce que le téléphone reçoit quand l'appli est fermée (voir phone.js).
+let PH = null, phErr = '', phAsk = 0, phLine = Promise.resolve();
+function phone(body, done) {
+  phAsk++; if (body?.do === 'save' && PH) Object.assign(PH, body);
+  phLine = phLine.then(async () => {
+    try { const v = await api('api/phone', body); phErr = ''; if (phAsk === 1) PH = v; if (done) snack(done); }
+    catch (e) { if (body) { snack(e.message); if (phAsk === 1) PH = await api('api/phone').catch(() => PH); } else phErr = e.message; }
+    phAsk--; render();
+  });
+  render();
+}
+const phOpt = (k, on, label, more) => `<button class="opt" role="switch" data-a="phset" data-v="${esc(k)}" aria-checked="${!!on}"><span class="grow"><b>${esc(label)}</b>${more ? `<small class="muted">${more}</small>` : ''}</span><i aria-hidden="true"></i></button>`;
+pages.telephone = () => {
+  const head = '<a href="#/reglages">Settings</a><h1>Notifications</h1>';
+  if (!PH) { if (!phAsk && !phErr) setTimeout(phone, 0); return `<div class="setup" style="padding-top:16px">${head}<p class="empty">${phErr ? esc(phErr) + '. <button class="btn link" data-a="phretry">Try again</button>' : 'Loading…'}</p></div>`; }
+  const devices = PH.phones.map((x) => phOpt('to:' + x.id, PH.to.includes(x.id), x.name, x.own ? 'Yours' : '')).join('') + PH.gone.map((x) => phOpt('to:' + x.id, PH.to.includes(x.id), x.name, 'No longer in Home Assistant')).join('');
+  return `<div class="setup" style="padding-top:16px">${head}<p class="muted">One notification a day at most, with everything coming out, even when the app is closed. These settings only apply to your account.</p>
+    <div class="box">${phOpt('on', PH.on, 'Tell me about releases', 'Through the Home Assistant app on your phone')}</div>
+    ${PH.on ? `<div class="box"><b>Devices</b>${devices || '<p class="small">No device found. Install the Home Assistant app on your phone, sign in, then allow its notifications.</p>'}${devices && !PH.to.length ? '<p class="small err">Choose at least one device.</p>' : ''}</div>
+    <div class="box"><b>What I get</b>${phOpt('eps', PH.eps, 'New episodes', 'From shows you follow, except paused ones')}${phOpt('films', PH.films, 'Movie releases', 'From your list, not watched yet')}${phOpt('people', PH.people, 'People you follow', 'New movies and shows from your actors and directors')}${phOpt('eve', PH.eve, 'Reminder the day before', 'In addition to release day')}</div>
+    <div class="box"><label for="phhour"><b>Delivery time</b></label><select id="phhour">${Array.from({ length: 24 }, (_, i) => `<option value="${i}"${i === PH.hour ? ' selected' : ''}>${new Date(2000, 0, 1, i).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })}</option>`).join('')}</select><p class="muted small">Nothing is sent on days without releases.</p></div>
+    ${PH.lost.length ? `<p class="small err">Home Assistant could not reach: ${esc(names(PH.lost))}.</p>` : ''}${PH.last ? `<p class="muted small">Last sent ${esc(ago(PH.last))}.</p>` : ''}
+    ${PH.to.length ? `<button class="btn y" data-a="phtest"${phAsk ? ' disabled' : ''}>Send a test</button>` : ''}` : ''}</div>`;
+};
+Object.assign(A, {
+  phset: (d) => {
+    const v = d.v, id = v.startsWith('to:') && v.slice(3);
+    phone({ do: 'save', ...(id ? { to: PH.to.includes(id) ? PH.to.filter((x) => x !== id) : [...PH.to, id] } : { [v]: !PH[v] }) });
+  },
+  phtest: () => phone({ do: 'test' }, 'Test sent'),
+  phretry: () => { phErr = ''; render(); },
+});
+document.addEventListener('change', (ev) => { if (ev.target.id === 'phhour') phone({ do: 'save', hour: Number(ev.target.value) }); });
+addEventListener('hashchange', () => { if (route()[0] === 'telephone' && !phAsk) { PH = null; phErr = ''; render(); } });
+render();

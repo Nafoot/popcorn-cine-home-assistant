@@ -14,6 +14,12 @@ Each Home Assistant account has its own tracking. The language follows your brow
 
 In Profile, Settings, “Connect a player”, create your address and paste it into Plex (Plex Pass required), Jellyfin, Emby (Premiere required) or Tautulli. The player must be able to reach Home Assistant on port 8377.
 
+## Notifications on your phone
+
+In Profile, Settings, “Manage notifications”, turn on “Tell me about releases”, then choose the devices, what you get (new episodes, movie releases, people you follow, a reminder the day before) and the time. You get one notification a day at most, and nothing on days without releases. Devices are the ones that use the Home Assistant app with notifications allowed. Each account has its own settings, and can pick any device of the home.
+
+Popcorn Ciné uses the Home Assistant API only to list these devices and send the notifications.
+
 ## Assistant (optional)
 
 The assistant needs an OpenAI-compatible AI service with a model that supports tool calling. In the Configuration tab, enter its address, the model and, if needed, the key, then restart the app. Your questions and the relevant tracking data are sent to that service. With Ollama, they stay at home.
@@ -54,6 +60,12 @@ Chaque compte Home Assistant a son propre suivi.
 ### Lecteurs vidéo
 
 Dans Profil, Réglages, « Connecter un lecteur », crée ton adresse et colle-la dans Plex (Plex Pass nécessaire), Jellyfin, Emby (Premiere nécessaire) ou Tautulli. Le lecteur doit pouvoir joindre Home Assistant sur le port 8377.
+
+### Notifications sur le téléphone
+
+Dans Profil, Réglages, « Gérer les notifications », active « Me prévenir des sorties », puis choisis les appareils, ce que tu reçois (nouveaux épisodes, sorties de films, personnes suivies, rappel la veille) et l’heure. Tu reçois une notification par jour au plus, et rien les jours sans sortie. Les appareils proposés sont ceux qui ont l’application Home Assistant avec les notifications autorisées. Chaque compte a ses réglages et peut choisir n’importe quel appareil de la maison.
+
+Popcorn Ciné utilise l’API de Home Assistant seulement pour lister ces appareils et envoyer les notifications.
 
 ### Assistant (facultatif)
 

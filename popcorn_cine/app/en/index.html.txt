@@ -18,5 +18,6 @@
 <script src="ia-app.js"></script>
 <script src="images-app.js"></script>
 <script src="people-app.js"></script>
+<script src="phone-app.js"></script>
 </body>
 </html>

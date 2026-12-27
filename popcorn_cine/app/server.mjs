@@ -62,18 +62,26 @@ const fetchPublic = (href, { headers, signal }) => new Promise((ok, no) => {
 });
 
 // Port choisi pour le réseau local, connu du Supervisor seulement ; null s'il est coupé.
-let port, portAt = 0;
+let port, portAt = 0, slug = '';
+const supervisor = (path, body) => fetch('http://supervisor/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + process.env.SUPERVISOR_TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) });
 async function publicPort() {
   if (!process.env.SUPERVISOR_TOKEN) return OPEN_PORT;
   if (Date.now() - portAt > 6e4) {
     try {
-      const r = await fetch('http://supervisor/addons/self/info', { headers: { authorization: 'Bearer ' + process.env.SUPERVISOR_TOKEN }, signal: AbortSignal.timeout(5000) });
+      const r = await supervisor('addons/self/info');
       if (!r.ok) throw new Error('Supervisor ' + r.status);
-      port = (await r.json()).data?.network?.['8377/tcp'] ?? null; portAt = Date.now();
+      const { data } = await r.json(); port = data?.network?.['8377/tcp'] ?? null; slug = data?.slug || ''; portAt = Date.now();
     } catch (e) { console.error(e.message); if (port === undefined) return OPEN_PORT; }
   }
   return port;
 }
+
+// API de Home Assistant, pour les notifications seulement
+async function core(path, body) {
+  const r = await supervisor('core/api/' + path, body); if (!r.ok) throw new Error(`Home Assistant ${r.status} ${path}`);
+  return r.json();
+}
+const link = async () => { await publicPort(); return slug && '/app/' + slug; };
 
 // Service d'IA facultatif, au format d'OpenAI
 const options = existsSync(DATA + '/options.json') ? JSON.parse(readFileSync(DATA + '/options.json', 'utf8')) : {};
@@ -87,11 +95,11 @@ const AI = base && model ? {
   },
 } : null;
 
-const pair = pairing(DB), env = { DB, AI, fetchPublic, publicPort, pair };
+const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), env = { ...common, phone: PHONE.fr };
 
 // Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
 const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
-const ENV = { fr: env, en: { ...env, pair: { ...pair, status: async (u) => { const v = await pair.status(u); return v.err ? { ...v, err: said(v.err) } : v; }, change: async (u, b) => { try { const v = await pair.change(u, b); return v?.err ? { ...v, err: said(v.err) } : v; } catch (e) { e.message = said(e.message); throw e; } } } } };
+const ENV = { fr: env, en: { ...env, phone: PHONE.en, pair: { ...pair, status: async (u) => { const v = await pair.status(u); return v.err ? { ...v, err: said(v.err) } : v; }, change: async (u, b) => { try { const v = await pair.change(u, b); return v?.err ? { ...v, err: said(v.err) } : v; } catch (e) { e.message = said(e.message); throw e; } } } } };
 const chosen = (user) => { const l = user && prepared("SELECT key,value FROM settings WHERE user=? AND key IN ('lang','browser')").all(user) || []; return (l.find((x) => x.key === 'lang') || l[0])?.value; };
 const page = (request, q) => {
   const user = q.headers['x-remote-user-id'], wants = /^\s*(\w\w)/.exec(q.headers['accept-language'] || '')?.[1].toLowerCase(), auto = wants && (wants === 'fr' ? 'fr' : 'en');
@@ -123,5 +131,6 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
 
 const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 4e6)];
 pair.start();
+setInterval(async () => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } }, Number(process.env.POPCORN_TICK || 60000)).unref();
 if (!AI) console.log('Assistant non configuré : tout le reste fonctionne.');
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const x of servers) { x.close(); x.closeAllConnections(); } db.close(); process.exit(0); });

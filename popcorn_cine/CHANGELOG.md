@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- New: get releases on your phone through the Home Assistant app, even when Popcorn Ciné is closed. Off by default: turn it on in Profile, Settings, Notifications, then choose the devices, what you get and the time. For this, the app now asks for access to the Home Assistant API.
+- Reçois les sorties sur ton téléphone avec l’application Home Assistant, même quand Popcorn Ciné est fermé. Désactivé au départ : à régler dans Profil, Réglages, Notifications (appareils, contenu, heure). Pour cela, l’application demande maintenant l’accès à l’API de Home Assistant.
+
 ## 0.6.3
 
 - Unread notifications are highlighted, and the dot disappears once they are read. New "Mark all as read" button.

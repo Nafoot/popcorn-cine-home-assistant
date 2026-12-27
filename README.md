@@ -8,6 +8,7 @@ Track the movies and TV shows you watch, right from Home Assistant.
 
 - **Know what to watch next:** next episode of every show, upcoming releases, day streak.
 - **Check off automatically:** Plex, Jellyfin, Emby or Tautulli tell the app what you finished.
+- **Get releases on your phone:** one daily notification through the Home Assistant app, with the time and content you choose.
 - **Discover:** swipe through suggestions, browse by service, genre or country, follow actors and directors.
 - **Remember:** ratings, lists, history, statistics and badges.
 - **For the whole home:** each Home Assistant account has its own tracking, and can choose what others see.
@@ -36,7 +37,7 @@ Suis tes films et tes séries depuis Home Assistant : épisodes à voir, sorties
 
 ## Development
 
-`popcorn_cine/app/server.mjs` serves the app. `popcorn_cine/app/src/` holds the French sources, the only ones to edit. `node outils/anglais.mjs` rebuilds the English version in `popcorn_cine/app/en/` from `outils/en.txt`, and stops if a sentence is not translated (it needs [acorn](https://www.npmjs.com/package/acorn)). There is no other build step and no runtime dependency. Tests: `node tests/run.mjs` and `node tests/synchro.mjs` (Node.js 24 and Playwright).
+`popcorn_cine/app/server.mjs` serves the app. `popcorn_cine/app/src/` holds the French sources, the only ones to edit. `node outils/anglais.mjs` rebuilds the English version in `popcorn_cine/app/en/` from `outils/en.txt`, and stops if a sentence is not translated (it needs [acorn](https://www.npmjs.com/package/acorn)). There is no other build step and no runtime dependency. Tests: `node tests/run.mjs`, `node tests/telephone.mjs` and `node tests/synchro.mjs` (Node.js 24 and Playwright).
 
 ## Credits and license
 

@@ -36,6 +36,7 @@ const RAW = {
     ["${code(s1, e1)} à ${code(s2, e2)}", "${code(s1, e1)} to ${code(s2, e2)}", 1], ["${code(r[5], r[6])} à ${code(r[7], r[8])}", "${code(r[5], r[6])} to ${code(r[7], r[8])}", 1],
     ["${x[3]} sur ${x[4]} épisodes", "${x[3]} of ${x[4]} episodes", 1], ["Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.", "${p.name}’s profile will appear the next time they open the app.", 1],
   ],
+  'phone.js': [["iso_3166_1 === 'FR'", "iso_3166_1 === 'US'", 1], ["ListFormat('fr')", "ListFormat('en')", 1]],
   'images.js': [["'trop lourde'", "'too large'", 0]],
   'ia.js': [
     ["l[0].e)} à ${code(l[l.length", "l[0].e)} to ${code(l[l.length", 1],
@@ -60,7 +61,7 @@ Today is \${new Date().toLocaleDateString('en-US', { timeZone: ZONE, weekday: 'l
 // La ponctuation française a des espaces que l'anglais n'a pas.
 const typo = (t) => /[<{]|--/.test(t) && !/ : | ; |« | »/.test(t) ? t : t.replace(/ ([:;])(?= |$|\\n)/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”');
 const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|lue?s?|non|tout|comme|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
-const names = new Set(['tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
+const names = new Set(['téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
 const suspects = [];
 function english(file, src, html) {
   for (const [a, b, n] of [...US.map((x) => [...x, 0]), ...(RAW[file] || [])]) {
