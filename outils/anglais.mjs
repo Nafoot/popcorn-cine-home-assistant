@@ -37,6 +37,8 @@ const RAW = {
     ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 3], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
   ],
   'people-app.js.txt': [
+    ["n === 1 ? '1er' : n + 'e'", "n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th')", 1],
+    ["Les chiffres de ${esc(names(later))} arriveront à ${later.length > 1 ? 'leur' : 'sa'} prochaine ouverture de l’appli.", "Numbers for ${esc(names(later))} will show up the next time they open the app.", 1],
     ["n >= 0 ? 'aujourd’hui' : n === -1 ? 'hier' : 'le ' + frDate(d)", "n >= 0 ? 'today' : n === -1 ? 'yesterday' : 'on ' + frDate(d)", 1],
     ["${code(s1, e1)} à ${code(s2, e2)}", "${code(s1, e1)} to ${code(s2, e2)}", 1], ["${code(r[5], r[6])} à ${code(r[7], r[8])}", "${code(r[5], r[6])} to ${code(r[7], r[8])}", 1],
     ["${x[3]} sur ${x[4]} épisodes", "${x[3]} of ${x[4]} episodes", 1], ["Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.", "${p.name}’s profile will appear the next time they open the app.", 1],

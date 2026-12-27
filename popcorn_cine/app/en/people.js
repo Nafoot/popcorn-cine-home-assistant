@@ -27,7 +27,8 @@ export function clean(c, show) {
     out.shows = list(c?.shows, 60, (x) => [whole(x[3], 1e5), whole(x[4], 1e5)]); out.films = list(c?.films, 60, none);
   }
   if (show.includes('s')) {
-    out.stats = Object.fromEntries(['days', 'shows', 'eps', 'ms', 'films', 'seen', 'mf', 'yeps', 'yfilms', 'ymin'].map((k) => [k, whole(c?.stats?.[k])]));
+    out.stats = Object.fromEntries(['days', 'shows', 'eps', 'ms', 'films', 'seen', 'mf', 'yeps', 'yfilms', 'ymin', 'meps', 'mfilms', 'mmin'].map((k) => [k, whole(c?.stats?.[k])]));
+    if (/^\d{4}-\d\d$/.test(c?.stats?.month)) out.stats.month = c.stats.month; // mois compté par meps, mfilms et mmin
     out.genres = (Array.isArray(c?.genres) ? c.genres : []).filter((g) => Array.isArray(g) && typeof g[0] === 'string').slice(0, 7).map((g) => [g[0].slice(0, 60), whole(g[1])]);
   }
   if (show.includes('n')) { out.favs = list(c?.favs, 60, none); out.notes = list(c?.notes, 60, (x) => [whole(x[3], 10)]).filter((x) => x[3]); }
@@ -38,12 +39,15 @@ const NAME = "(SELECT value FROM settings WHERE user=p.user AND key='name')", PI
 const face = (r) => ({ id: r.id, name: r.name, pic: r.pic || '', follow: !!r.follow, back: !!r.back });
 const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS follow, EXISTS (SELECT 1 FROM follows WHERE user=p.user AND who=(SELECT id FROM people WHERE user=?1)) AS back';
 
+// Morceau du résumé d'un proche, lu seulement si on le suit et s'il le montre.
+const piece = (letter, key) => `CASE WHEN instr(p.show,'${letter}') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.${key}') END AS ${key}`;
 async function overview(DB, user, owner) {
   const q = (sql) => DB.prepare(sql).bind(user);
   const [mine, all, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
-    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, CASE WHEN instr(p.show,'v') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.recent') END AS recent FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
+    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.show, p.card_at, ${piece('v', 'recent')}, ${piece('v', 'shows')}, ${piece('v', 'films')}, ${piece('s', 'stats')} FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
     ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`), DB.prepare('SELECT hash, until FROM invites WHERE until>?1 ORDER BY until').bind(new Date().toISOString())] : [])])).map((x) => x.results);
-  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), recent: r.recent ? JSON.parse(r.recent).slice(0, 15) : [] })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
+  const list = (t, max) => t ? JSON.parse(t).slice(0, max) : [];
+  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), show: r.show || '', recent: list(r.recent, 20), ...(r.follow && { at: r.card_at, shows: list(r.shows, 15), films: list(r.films, 15), stats: r.stats ? JSON.parse(r.stats) : null }) })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
 }
 
 export async function peopleApi(DB, user, owner, path, body) {

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.11.0
+
+- New: the People tab in Discover becomes Community. A leaderboard compares you with the people you follow (time, episodes or movies, for this month, this year or all time), with what they just watched and their shows and movies, which you can add to yours in one tap. Only what each person chose to share is shown.
+- L’onglet Personnes de Découvrir devient Communauté : un podium te compare aux personnes que tu suis (temps, épisodes ou films, ce mois, cette année ou depuis le début), avec ce qu’elles viennent de voir et leurs séries et films, à ajouter aux tiens en un geste. Seul ce que chacun a choisi de montrer apparaît.
+
 ## 0.10.2
 
 - Cast now has a card to swipe too: right to follow an actor or director, left to skip.

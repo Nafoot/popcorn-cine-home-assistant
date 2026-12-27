@@ -251,6 +251,13 @@ svg.i{width:18px;height:18px}
 #pluie{position:fixed;inset:0;width:100%;height:100%;z-index:7;pointer-events:none}
 #main>.setup,#main>.ia{gap:12px;padding-top:14px}.fiche>.side:first-child{margin-top:12px}
 @media (min-width:761px){.film .still{width:44px}.film .info b:first-child{font-size:14px}}
+/* communauté */
+.pills+.pills,.bar+.box,.bar+.box+.box,.rows+.muted{margin-top:8px}.dec .seg{flex:1;min-width:0;overflow:auto hidden;scrollbar-width:none}.dec .seg button{margin-bottom:0}@media (max-width:374px){.dec .seg{gap:9px!important}.dec .seg button{font-size:13px!important}.dec .taille input{width:44px}}
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;width:100%;max-width:440px;margin:18px auto 8px;padding:0;list-style:none}.podium li{flex:1 1 0;min-width:0;max-width:140px;display:flex;flex-direction:column;gap:8px}
+.podium a{display:flex;flex-direction:column;align-items:center;gap:2px;color:inherit;text-align:center;text-decoration:none}.podium b{max-width:100%;font-size:14px;line-height:1.25;overflow-wrap:anywhere}.podium .ava{display:grid;place-items:center;width:54px;height:54px;margin-bottom:3px;border-radius:50%;background:var(--fond) center/cover;font-size:19px;font-weight:700}.podium .m1 .ava{width:68px;height:68px;font-size:24px;box-shadow:0 0 0 3px var(--accent)}.podium .m1 b{color:var(--accent)}
+.podium .m1{order:2}.podium .m2{order:1}.podium .m3{order:3}.marche{display:grid;place-items:center;border-top:2px dashed var(--accent);border-radius:0 0 12px 12px;background:var(--card);font-size:17px;font-weight:800}.m1 .marche{height:88px;background:var(--stub);color:var(--accent);font-size:22px}.m2 .marche{height:62px}.m3 .marche{height:44px}
+.rang2{flex:none;width:30px;font-size:13px;font-weight:700;color:var(--muted)}.pers .rang2+.ava{margin-left:0}.pers .meter{margin-top:6px}.pers>.small{flex:none}
+.prise{position:relative;flex:none}.ajout{position:absolute;top:0;right:0;width:44px;height:44px;display:grid;place-items:start end;padding:5px}.ajout span{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--accent);color:var(--ink);box-shadow:0 0 0 2px #08080a99}.ajout .i{width:15px;height:15px;stroke-width:3}
 /* menu */
 #nav .pot{width:44px;height:44px;margin:2px 0;border-radius:50%;background:var(--strong) url(logo.png) center/112%}#nav a[aria-current] .pot{box-shadow:0 0 0 2px var(--accent)}
 @media (max-width:760px){
