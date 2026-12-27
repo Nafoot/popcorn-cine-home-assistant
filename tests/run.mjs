@@ -9,11 +9,11 @@ import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/')('playwright');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url)), data = mkdtempSync('/tmp/popcorn-'), IMAGE = process.env.IMAGE, SHOTS = process.env.SHOTS;
 writeFileSync(data + '/options.json', JSON.stringify({ ia_adresse: 'http://ia.test/v1/', ia_modele: 'essai' }));
-const ENV = { POPCORN_INGRESS_IP: '127.0.0.1', SUPERVISOR_TOKEN: 'x' };
+const said = []; const ENV = { POPCORN_TICK: '200', POPCORN_INGRESS_IP: '127.0.0.1', SUPERVISOR_TOKEN: 'x' };
 let child;
 const start = async () => {
   child = IMAGE ? spawn('docker', ['run', '--rm', '--name', 'popcorn-test', '--network', 'host', '-v', data + ':/data', '-v', here('./mock.mjs') + ':/mock.mjs', '-e', 'NODE_OPTIONS=--import /mock.mjs', ...Object.entries(ENV).flatMap(([k, v]) => ['-e', `${k}=${v}`]), IMAGE], { stdio: 'inherit' })
-    : spawn(process.execPath, ['--import', here('./mock.mjs'), here('../popcorn_cine/app/server.mjs')], { env: { ...process.env, ...ENV, POPCORN_DATA: data }, stdio: 'inherit' });
+    : spawn(process.execPath, ['--import', here('./mock.mjs'), here('../popcorn_cine/app/server.mjs')], { env: { ...process.env, ...ENV, POPCORN_DATA: data }, stdio: ['ignore', 'pipe', 'inherit'] }); child.stdout?.on('data', (d) => { said.push(String(d)); process.stdout.write(d); });
   for (let i = 0; i < 100; i++) { try { await fetch('http://127.0.0.1:8377/'); return; } catch { await new Promise((ok) => setTimeout(ok, 100)); } } throw new Error('le serveur ne démarre pas');
 };
 const stop = async () => { const end = new Promise((ok) => child.on('exit', ok)); IMAGE ? execFileSync('docker', ['stop', 'popcorn-test']) : child.kill('SIGTERM'); await end; };
@@ -81,7 +81,7 @@ await go('assistant'); await f.fill('#iaq', 'Que regarder ?'); await f.press('#i
 for (const x of ['series', 'films', 'activite', 'profil', 'notifications', 'personne/1', 'reglages']) { await go(x); await shot(p, x.replace('/', '-')); assert.ok((await f.textContent('#main')).length > 20, x); }
 
 // notifications sur le téléphone : réglées dans Réglages, gardées, essai envoyé
-await go('reglages'); await f.click('a[href="#/telephone"]'); await f.click('[data-v=on]'); await f.waitForSelector('[data-v="to:mobile_app_telephone_d_ana"][aria-checked=true]'); await f.click('[data-v=eve]'); await f.selectOption('#phhour', '18'); await f.click('[data-a=phtest]'); await f.waitForSelector('text=Essai envoyé'); await shot(p, 'telephone');
+await go('reglages'); await f.click('a[href="#/telephone"]'); await f.click('[data-v=on]'); await f.waitForSelector('[data-v="to:mobile_app_telephone_d_ana"][aria-checked=true]'); await f.click('[data-v=eve]'); await f.selectOption('#phhour', '18'); await f.click('[data-a=phtest]'); await f.waitForSelector('text=Essai envoyé'); await p.waitForTimeout(400); if (!IMAGE) assert.match(said.join(''), /Le bouton « Vu » fonctionne/); await shot(p, 'telephone');
 { const v = await (await app('/api/phone')).json(); assert.deepEqual([v.on, v.eve, v.hour, v.to], [true, true, 18, ['mobile_app_telephone_d_ana']]); assert.equal((await (await app('/api/phone', {}, B)).json()).on, false); assert.equal((await send('/api/phone', { do: 'x' })).status, 400); }
 
 // un autre compte dans le même navigateur ne voit rien du premier

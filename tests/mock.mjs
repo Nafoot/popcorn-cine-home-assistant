@@ -20,6 +20,8 @@ function mock(u) {
   if (p.startsWith('/person')) return [200, { name: 'Actrice 1', biography: 'Bio.', combined_credits: { cast: [{ ...tv(1), media_type: 'tv' }, { ...mv(1), media_type: 'movie' }] } }];
   return [200, pageOf(/movie/.test(p) ? mv : tv)];
 }
+// faux Home Assistant : le bouton de l'essai est touché dès que l'appli écoute
+globalThis.WebSocket = class { readyState = 1; constructor(u) { this.u = u; globalThis.ear = this; setTimeout(() => this.say({ type: 'auth_required' }), 10); } say(m) { this.onmessage?.({ data: JSON.stringify(m) }); } close() { this.readyState = 3; this.onclose?.(); } send(t) { const m = JSON.parse(t); if (m.type === 'auth') this.say({ type: m.access_token === 'x' && this.u === 'ws://supervisor/core/websocket' ? 'auth_ok' : 'auth_invalid' }); else if (m.type === 'subscribe_events') { this.on = m.event_type; } else this.say({ id: m.id, type: 'pong' }); } };
 let step = 0; const real = globalThis.fetch;
 globalThis.fetch = async (x, o) => {
   const u = new URL(x);
@@ -27,7 +29,7 @@ globalThis.fetch = async (x, o) => {
   if (u.host === 'enligne.test') return real('http://127.0.0.1:8790' + u.pathname, o);
   if (u.pathname === '/core/api/services') return Response.json([{ domain: 'notify', services: { mobile_app_telephone_d_ana: {}, mobile_app_tablette: {}, persistent_notification: {} } }]);
   if (u.pathname === '/core/api/template') return Response.json([{ id: 'mobile_app_telephone_d_ana', name: 'Pixel', who: ['a'.repeat(32), 'c'.repeat(32)] }, { id: 'mobile_app_tablette', name: 'iPad', who: [] }]);
-  if (u.pathname.startsWith('/core/api/services/notify/')) { const b = JSON.parse(o.body); console.log('envoyé', u.pathname.slice(26), b.title, '|', b.message, '|', b.data.url); return Response.json([]); }
+  if (u.pathname.startsWith('/core/api/services/notify/')) { const b = JSON.parse(o.body); console.log('envoyé', u.pathname.slice(26), b.title, '|', b.message, '|', b.data.url); const a = b.data.actions?.[0]?.action; if (a) setTimeout(() => globalThis.ear?.on === 'mobile_app_notification_action' && globalThis.ear.say({ id: 1, type: 'event', event: { data: { action: a } } }), 50); return Response.json([]); }
   if (u.host === 'supervisor') return Response.json({ result: 'ok', data: { slug: 'x_popcorn_cine', network: { '8377/tcp': 9377 } } });
   if (u.host === 'ia.test') { const b = JSON.parse(o.body); if (b.model !== 'essai' || !b.tools.length) return Response.json({}, { status: 400 }); return Response.json({ choices: [{ message: step++ % 2 ? { content: '<think>bla</think>Regarde Vertige.' } : { content: '', tool_calls: [{ id: 'a', type: 'function', function: { name: 'a_voir', arguments: '{}' } }] } }] }); }
   throw new Error('réseau ' + u);

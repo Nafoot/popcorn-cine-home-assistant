@@ -25,7 +25,7 @@ const catalogue = () => async (path, q) => {
   if (k === 'movie') return { title: 'Dans la liste', poster_path: '/f.jpg', release_date: '2026-01-01', genres: [], release_dates: { results: [{ iso_3166_1: 'FR', release_dates: [{ type: 3, release_date: '2026-03-12T00:00:00Z' }] }] } };
   const [name, l] = SHOW[n]; return { name, poster_path: `/${n}.jpg`, genres: [], status: 'Returning Series', seasons: [{ season_number: 0 }, { season_number: 1 }], ...(q.append_to_response && { 'season/0': { episodes: [ep(1, '2026-03-11')] }, 'season/1': { episodes: l } }) };
 };
-const api = phoneApi({ DB, core, link: async () => '/app/x_popcorn' }, catalogue);
+let soon = 0; const api = phoneApi({ DB, core, soon: () => soon++, link: async () => '/app/x_popcorn' }, catalogue);
 const track = (id, s = 'on') => db.prepare("INSERT INTO tracks (user,id,st,fav,added,meta,meta_at) VALUES (?,?,?,0,'2026-01-01','{\"title\":\"?\"}',0)").run(U, id, s);
 for (const x of ['s1', 's2', 's4', 'f9']) track(x); track('s3', 'paused');
 db.prepare("INSERT INTO watches VALUES (?,'w1','s4',1,1,'2026-03-01T00:00:00Z')").run(U);
@@ -61,6 +61,19 @@ SHOW[2][1].push(ep(3, '2026-03-18')); db.prepare("INSERT INTO reads VALUES (?,'s
 // activé après l'heure : les sorties du jour ne partent pas ; coupé : plus rien
 SHOW[1][1].push(ep(5, '2026-03-19'), ep(6, '2026-03-20')); await api.change(U, { do: 'save', on: false }); at('2026-03-19T10:00:00Z'); await api.tick(U); await api.change(U, { do: 'save', on: true }); await api.tick(U); assert.equal(sent.length, 5);
 at('2026-03-20T08:01:00Z'); await api.tick(U); assert.equal(sent[5].message, 'Nouvel épisode : S01E06, Titre 6');
+// boutons : cocher, recevoir deux fois le même appui, annuler ; ni code inventé, ni autre compte
+{ const seen = (id) => db.prepare('SELECT s, e FROM watches WHERE user=? AND title=? ORDER BY e').all(U, id).map((x) => x.e), W = 'w'.repeat(32), last = () => sent.at(-1);
+  await api.change(U, { do: 'save', people: true, eve: true }); SHOW[1][1].push(ep(7, '2026-03-21')); SHOW[2][1].push(ep(4, '2026-03-21'), ep(5, '2026-03-21')); SHOW[4][1].push(ep(2, '2026-03-22'));
+  at('2026-03-21T08:01:00Z'); await api.tick(U); let n = last(); assert.equal(n.title, '3 sorties pour toi'); assert.deepEqual(n.data.actions.map((x) => x.title), ['Vu : Alpha', 'Vu : Beta']); assert.equal(n.data.push, undefined);
+  const [a, b] = n.data.actions.map((x) => x.action), k = sent.length, was = seen('s1'); assert.equal(await api.act(W, a), false); assert.equal(await api.act(U, a.replace(/_[0-9A-F]{16}_/, '_0000000000000000_')), false); assert.equal(await api.act(U, a.replace(/_0$/, '_2')), false); assert.equal(await api.act(U, 'POPCORN_X'), false); assert.equal(sent.length, k);
+  assert.equal(await api.act(U, a), true); await api.act(U, a); assert.deepEqual(seen('s1'), [...was, 7]); assert.ok(soon); assert.match(last().message, /^✓ Alpha : S01E07/); assert.deepEqual(last().data.actions.map((x) => x.title), ['Annuler : Alpha', 'Vu : Beta']); assert.equal(last().data.tag, n.data.tag); assert.equal(last().data.push['interruption-level'], 'passive');
+  await api.act(U, b); assert.deepEqual(seen('s2'), [4, 5]); await api.act(U, a.replace('_VU_', '_NON_')); assert.deepEqual(seen('s1'), was); assert.deepEqual(seen('s2'), [4, 5]);
+  // coché ailleurs : le bouton ne le décoche pas
+  db.prepare("INSERT INTO watches VALUES (?,'plex-1','s1',1,7,'2026-03-21T09:00:00Z')").run(U); await api.act(U, a.replace('_VU_', '_NON_')); assert.deepEqual(seen('s1'), [...was, 7]); assert.deepEqual(last().data.actions.map((x) => x.title), ['Annuler : Beta']);
+  // une seule sortie ; bouton coupé ; code oublié après une semaine
+  await api.change(U, { do: 'save', eve: false }); at('2026-03-22T08:01:00Z'); await api.tick(U); assert.deepEqual([last().title, last().data.actions[0].title], ['Vue', 'Vu']); await api.act(U, last().data.actions[0].action); assert.deepEqual(last().message, 'Nouvel épisode : S01E02, Titre 2\nCoché dans ton suivi'); assert.equal(last().data.actions[0].title, 'Annuler');
+  await api.change(U, { do: 'save', act: false }); SHOW[1][1].push(ep(8, '2026-03-30')); at('2026-03-30T08:01:00Z'); await api.tick(U); assert.equal(last().data.actions, undefined); assert.equal(await api.act(U, b), false); await api.change(U, { do: 'save', act: true });
+  await api.change(U, { do: 'test' }); assert.equal(await api.act(U, last().data.actions[0].action), true); assert.equal(last().message, 'Le bouton « Vu » fonctionne.'); }
 // appareil retiré de Home Assistant : signalé, et on peut l'enlever ; noms absents : un nom lisible quand même
 ids = ['mobile_app_autre']; names = null; s = await api.status(U); assert.deepEqual([s.gone[0].id, s.phones[0].name], ['mobile_app_mon_tel', 'autre']); assert.deepEqual((await api.change(U, { do: 'save', to: [] })).gone, []);
 // anglais

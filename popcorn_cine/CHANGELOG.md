@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- New: a “Watched” button in the phone notification checks off the episode or movie without opening the app, with “Undo” right after. It can be turned off in Settings, Notifications.
+- Un bouton « Vu » dans la notification du téléphone coche l’épisode ou le film sans ouvrir l’appli, avec « Annuler » juste après. Il se coupe dans Réglages, Notifications.
+
 ## 0.7.0
 
 - New: get releases on your phone through the Home Assistant app, even when Popcorn Ciné is closed. Off by default: turn it on in Profile, Settings, Notifications, then choose the devices, what you get and the time. For this, the app now asks for access to the Home Assistant API.

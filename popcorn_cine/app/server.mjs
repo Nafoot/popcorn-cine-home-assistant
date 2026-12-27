@@ -83,6 +83,23 @@ async function core(path, body) {
 }
 const link = async () => { await publicPort(); return slug && '/app/' + slug; };
 
+// Boutons des notifications : Home Assistant annonce ici chaque appui. Ouvert seulement si quelqu'un a activé les notifications.
+let ear, alive = 0;
+function listenButtons(done) {
+  if (!process.env.SUPERVISOR_TOKEN) return;
+  if (ear) { if (Date.now() - alive > 150000) { ear.close(); ear = null; } else { if (ear.readyState === 1 && ear.ready) ear.send(JSON.stringify({ id: ++ear.n, type: 'ping' })); return; } }
+  const ws = ear = new WebSocket('ws://supervisor/core/websocket'); ws.n = 1; alive = Date.now();
+  const lost = () => { if (ear === ws) ear = null; };
+  ws.onclose = lost; ws.onerror = lost;
+  ws.onmessage = ({ data }) => {
+    alive = Date.now(); let m; try { m = JSON.parse(data); } catch { return; }
+    if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: process.env.SUPERVISOR_TOKEN }));
+    else if (m.type === 'auth_ok') { ws.ready = true; ws.send(JSON.stringify({ id: 1, type: 'subscribe_events', event_type: 'mobile_app_notification_action' })); }
+    else if (m.type === 'auth_invalid') { console.error('boutons refusés par Home Assistant'); ws.close(); }
+    else if (m.type === 'event') { const a = m.event?.data?.action; if (typeof a === 'string' && a.startsWith('POPCORN_')) done(a); }
+  };
+}
+
 // Service d'IA facultatif, au format d'OpenAI
 const options = existsSync(DATA + '/options.json') ? JSON.parse(readFileSync(DATA + '/options.json', 'utf8')) : {};
 const base = String(options.ia_adresse || '').trim().replace(/\/+$/, ''), model = String(options.ia_modele || '').trim();
@@ -95,7 +112,7 @@ const AI = base && model ? {
   },
 } : null;
 
-const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), env = { ...common, phone: PHONE.fr };
+const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link, soon: () => pair.soon() }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), env = { ...common, phone: PHONE.fr };
 
 // Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
 const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
@@ -131,6 +148,9 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
 
 const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 4e6)];
 pair.start();
-setInterval(async () => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } }, Number(process.env.POPCORN_TICK || 60000)).unref();
+const wanting = () => prepared("SELECT user FROM settings WHERE key='push' AND value->>'on'").all().map((x) => x.user);
+const pressed = async (action) => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) if (await PHONE[chosen(user) || 'fr'].act(user, action)) return; } catch (e) { console.error('téléphone', e.message); } };
+const everyMinute = async () => { try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } };
+everyMinute(); setInterval(everyMinute, Number(process.env.POPCORN_TICK || 60000)).unref();
 if (!AI) console.log('Assistant non configuré : tout le reste fonctionne.');
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const x of servers) { x.close(); x.closeAllConnections(); } db.close(); process.exit(0); });

@@ -18,7 +18,9 @@ In Profile, Settings, “Connect a player”, create your address and paste it i
 
 In Profile, Settings, “Manage notifications”, turn on “Tell me about releases”, then choose the devices, what you get (new episodes, movie releases, people you follow, a reminder the day before) and the time. You get one notification a day at most, and nothing on days without releases. Devices are the ones that use the Home Assistant app with notifications allowed. Each account has its own settings, and can pick any device of the home.
 
-Popcorn Ciné uses the Home Assistant API only to list these devices and send the notifications.
+The “Watched” button in the notification checks off the episode or movie, then becomes “Undo”. A notification shows three buttons at most. The button works for seven days, while the app is running.
+
+Popcorn Ciné uses the Home Assistant API only to list these devices, send the notifications and receive their buttons.
 
 ## Assistant (optional)
 
@@ -65,7 +67,9 @@ Dans Profil, Réglages, « Connecter un lecteur », crée ton adresse et colle-l
 
 Dans Profil, Réglages, « Gérer les notifications », active « Me prévenir des sorties », puis choisis les appareils, ce que tu reçois (nouveaux épisodes, sorties de films, personnes suivies, rappel la veille) et l’heure. Tu reçois une notification par jour au plus, et rien les jours sans sortie. Les appareils proposés sont ceux qui ont l’application Home Assistant avec les notifications autorisées. Chaque compte a ses réglages et peut choisir n’importe quel appareil de la maison.
 
-Popcorn Ciné utilise l’API de Home Assistant seulement pour lister ces appareils et envoyer les notifications.
+Le bouton « Vu » de la notification coche l’épisode ou le film, puis devient « Annuler ». Une notification montre trois boutons au plus. Le bouton fonctionne pendant sept jours, tant que l’application est en marche.
+
+Popcorn Ciné utilise l’API de Home Assistant seulement pour lister ces appareils, envoyer les notifications et recevoir leurs boutons.
 
 ### Assistant (facultatif)
 
