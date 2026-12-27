@@ -127,7 +127,8 @@ textarea.code{width:100%;padding:10px 12px;border:0;border-radius:12px;backgroun
 .swipe .txt{position:absolute;inset:auto 0 0;padding:70px 14px 14px;display:flex;flex-direction:column;gap:3px;background:linear-gradient(transparent,rgba(8,8,10,.82) 35%,rgba(8,8,10,.96));font-size:13px}.swipe .txt b{font-size:20px;line-height:1.15}.swipe .txt small{font-size:12px;color:#d6d3e2}.swipe .txt small:first-child{color:var(--accent);font-weight:700}.swipe .txt .etat{display:inline-block;overflow:visible}.swipe .txt>span:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .swipe>i{position:absolute;z-index:1;top:18px;padding:6px 14px;border-radius:16px;font-style:normal;font-weight:800;pointer-events:none}.swipe .yes{left:14px;background:var(--accent);color:#0a0a0a;opacity:var(--yes,0)}.swipe .non{right:14px;background:#fff;color:#0a0a0a;opacity:var(--non,0)}
 .acts{display:flex;align-items:center;gap:12px}.acts .btn{display:flex;align-items:center;justify-content:center;gap:8px;min-width:122px}.acts :disabled{opacity:.4}.said{min-height:18px}
-@media (min-width:761px) and (max-height:660px){#nav{padding:8px 0;gap:3px}#nav .logo{margin-bottom:2px}#nav a{min-height:54px}#nav .dessin{width:33px;height:33px}#nav .mini{width:38px;height:38px}}
+@media (min-width:761px) and (max-height:740px){#nav{padding:8px 0;gap:3px}#nav .logo{margin-bottom:2px}#nav a{min-height:54px}#nav .dessin{width:33px;height:33px}#nav .mini{width:38px;height:38px}}
+@media (min-width:761px) and (max-height:610px){#nav .logo{display:none}}
 @media (max-width:760px){
 .banner.pic{aspect-ratio:2/1}
 #nav{left:0;right:0;top:auto;bottom:0;width:auto;overflow:visible;flex-direction:row;justify-content:space-around;gap:0;border-radius:18px 18px 0 0;padding:6px 4px calc(6px + env(safe-area-inset-bottom))}

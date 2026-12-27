@@ -1,7 +1,7 @@
 'use strict';
 // assistant et connexion d'une IA (chargé après app.js, dont il utilise les outils)
 PATHS.ia = 'M11 4l1.8 5.2L18 11l-5.2 1.8L11 18l-1.8-5.2L4 11l5.2-1.8zM19 16v5M16.5 18.5h5';
-NAV.splice(4, 0, ['assistant', 'ia', 'IA']);
+NAV.splice(5, 0, ['assistant', 'ia', 'IA']);
 STILL.assistant = 1;
 let chat = pref.get('chat', []), asking = false;
 const keepChat = () => { chat = chat.slice(-40); pref.set('chat', chat); };

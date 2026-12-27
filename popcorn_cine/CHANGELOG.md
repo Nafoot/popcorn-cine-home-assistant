@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.5.3
+
+- Explorer a son bouton dans la barre latérale.
+
 ## 0.5.2
 
 - Icônes du menu en couleurs et plus grandes.
