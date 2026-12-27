@@ -41,7 +41,26 @@ async function sendCard() {
   try { await api('api/people', { do: 'card', card }); pref.set('resume', mark); } catch {} // nouvel essai au prochain changement ou à la prochaine ouverture
   pubBusy = false;
 }
-publish = () => { if (!S.show) return; clearTimeout(pubTimer); pubTimer = setTimeout(sendCard, 8000); };
+// Les statistiques sont visibles par défaut. La personne en est prévenue d'abord : rien n'est déposé avant cet avis, et le fermer vaut accord. Tant qu'elle est seule, il n'y a rien à dire.
+let seekAt = 0;
+async function avis() {
+  if (!S.me || net) return;
+  if (Date.now() - Math.max(peAt, seekAt) > 6e5) { seekAt = Date.now(); await people(); } // demandes reçues et cercle, relus au plus toutes les dix minutes
+  if (S.show !== null || !S.me || !S.hasKey || net || $('#modal').innerHTML) return;
+  if (!PE?.people.length || $('#modal').innerHTML) return;
+  modal('<div data-avis></div><h2>Tes statistiques sont visibles</h2><p class="small">Les personnes qui te suivent dans la Communauté voient combien d’épisodes et de films tu as vus, ton temps passé et tes genres.</p><p class="muted small">Tes séries, tes films et tes derniers visionnages restent cachés, sauf si tu les montres. Tu peux changer d’avis dans Profil, Réglages, Mon cercle.</p><button class="btn y" data-a="peavis" data-v="s">D’accord</button><button class="btn" data-a="peavis" data-v="">Masquer mes statistiques</button>');
+}
+const tellShow = async (show) => { if (!await people({ do: 'show', show })) return; draft = null; pref.set('resume', ''); if (!show) snack('Tes statistiques sont masquées'); render(); sendCard(); };
+const shut = close;
+close = () => { const told = $('[data-avis]') && window.event?.type !== 'hashchange'; shut(); if (told) tellShow('s'); }; // changer de page ne vaut pas accord : l'avis reviendra
+A.close = () => close();
+publish = () => { setTimeout(avis, 0); if (!S.show) return; clearTimeout(pubTimer); pubTimer = setTimeout(sendCard, 8000); };
+
+// Demandes de partage : on demande à une personne suivie, elle répond dans ses notifications.
+const PARTS = { s: 'statistiques', v: 'séries et films' }, partsOf = (l, own) => names(['s', 'v'].filter((k) => l.includes(k)).map((k) => own + ' ' + PARTS[k])), hides = (p) => ['v', 's'].filter((k) => !p.show.includes(k)).join('');
+const askBtn = (p) => p.asked ? '<span class="muted small">Demande envoyée</span>' : `<button class="btn y" data-a="peask" data-id="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="Demander à ${esc(p.name)} de montrer ${partsOf(hides(p), 'ses')}">Demander</button>`;
+const askBox = (p) => p.follow && hides(p) ? `<div class="box"><b>Voir ${partsOf(hides(p), 'ses')}</b><p class="muted small">${p.asked ? `Demande envoyée. ${esc(p.name)} la verra dans ses notifications.` : `${esc(p.name)} recevra ta demande dans l’appli et choisira de les montrer ou non.`}</p>${p.asked ? '' : askBtn(p)}</div>` : '';
+demandes = () => (PE?.asks || []).map((p) => `<div class="box demande"><div class="bar">${who(p)}<span class="grow"><b>${esc(p.name)}</b><br><span class="small">aimerait voir ${partsOf(p.want, 'tes')}</span></span></div><p class="muted small">Si tu acceptes, toutes les personnes qui te suivent les verront. Tu peux changer d’avis dans Mon cercle.</p><div class="bar"><button class="btn y grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="${p.want}">Accepter</button><button class="btn grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="">Refuser</button></div></div>`);
 
 // morceaux d'écran
 const who = (p, big) => `<span class="ava${big ? ' big' : ''}"${/^[\w-]+$/.test(p.pic) ? ` style="background-image:url('api/people/pic/${encodeURIComponent(p.id)}?v=${p.pic}'),var(--fond)"` : ''} aria-hidden="true">${p.pic ? '' : esc(p.name[0].toUpperCase())}</span>`;
@@ -49,7 +68,7 @@ const dayName = (d) => { const n = until(d); return n >= 0 ? 'aujourd’hui' : n
 const what = ([id, title, , , n, s1, e1, s2, e2]) => `${title}${id[0] === 'f' ? '' : n > 1 ? ` · ${n} épisodes, ${code(s1, e1)} à ${code(s2, e2)}` : ' ' + code(s1, e1)}`;
 const followBtn = (p) => `<button class="btn ${p.follow ? 'suivi' : 'y'}" data-a="pefollow" data-id="${esc(p.id)}" data-v="${p.follow ? '' : 1}" aria-label="${p.follow ? 'Ne plus suivre' : 'Suivre'} ${esc(p.name)}">${p.follow ? FETE + 'Suivi' : 'Suivre'}</button>`;
 const person = (p) => `<div class="row pers"><a class="go" href="#/proche/${encodeURIComponent(p.id)}">${who(p)}<span class="info"><b>${esc(p.name)}</b><span class="muted small">${esc(p.follow && p.recent?.[0] ? what(p.recent[0]) : p.back ? 'Te suit' : 'Dans ton cercle')}</span></span></a>${followBtn(p)}</div>`;
-const showBox = () => { const cur = draft ?? (S.show || ''); return `<div class="box"><b>Ce que ton cercle peut voir</b><p class="muted small">Ton prénom et ta photo sont visibles des autres comptes Home Assistant qui ouvrent l’appli. Le reste ne l’est que si tu l’actives, et seulement pour celles qui te suivent.</p>${SHOWS.map(([k, l, d]) => `<button class="opt" role="switch" data-a="peshow" data-v="${k}" aria-checked="${cur.includes(k)}"><span class="grow"><b>${l}</b><small class="muted">${d}</small></span><i aria-hidden="true"></i></button>`).join('')}${S.show === null || draft !== null && draft !== (S.show || '') ? '<button class="btn y" data-a="pesave">Enregistrer</button>' : ''}</div>`; };
+const showBox = () => { const cur = draft ?? S.show ?? 's'; return `<div class="box"><b>Ce que ton cercle peut voir</b><p class="muted small">Ton prénom et ta photo sont visibles des autres comptes Home Assistant qui ouvrent l’appli. Tes statistiques le sont pour celles qui te suivent, sauf si tu les masques. Le reste ne l’est que si tu l’actives, et seulement pour elles.</p>${SHOWS.map(([k, l, d]) => `<button class="opt" role="switch" data-a="peshow" data-v="${k}" aria-checked="${cur.includes(k)}"><span class="grow"><b>${l}</b><small class="muted">${d}</small></span><i aria-hidden="true"></i></button>`).join('')}${S.show === null || draft !== null && draft !== (S.show || '') ? '<button class="btn y" data-a="pesave">Enregistrer</button>' : ''}</div>`; };
 const nameBox = () => S.name.trim() ? '' : '<div class="box"><b>Indique ton prénom</b><p class="muted small">Sans prénom, les autres ne peuvent pas te trouver.</p><a class="btn y lien" href="#/reglages">Ouvrir les réglages</a></div>';
 const peWait = (e, act) => `<p class="empty">${e ? `${esc(e)}. <button class="btn link" data-a="${act}">Réessayer</button>` : 'Chargement…'}</p>`;
 
@@ -66,13 +85,13 @@ const scoreText = (n) => podUnit === 'min' ? n >= 1440 ? h(n) : dur(n) || '0 min
 const myFace = () => `<span class="ava"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</span>`;
 function podium() {
   const l = [{ id: '', name: 'Toi', n: score(myStats(), new Date().toISOString()) }], later = [], hidden = [];
-  for (const p of PE.people) if (p.follow) { const n = p.stats && p.at ? score(p.stats, p.at) : null; if (n !== null) l.push({ ...p, n }); else (p.show.includes('s') ? later : hidden).push(p.name); }
+  for (const p of PE.people) if (p.follow) { const n = p.stats && p.at ? score(p.stats, p.at) : null; if (n !== null) l.push({ ...p, n }); else p.show.includes('s') ? later.push(p.name) : hidden.push(p); }
   l.sort((a, b) => b.n - a.n || a.name.localeCompare(b.name, 'fr')); for (const x of l) x.rank = 1 + l.filter((y) => y.n > x.n).length;
   const top = l.filter((x) => x.n).slice(0, 3), rest = l.filter((x) => !top.includes(x)), max = l[0].n || 1, to = (x) => x.id ? '#/proche/' + encodeURIComponent(x.id) : '#/profil', pic = (x) => x.id ? who(x) : myFace(), nth = (n) => n === 1 ? '1er' : n + 'e';
   return `<h2>Podium</h2><div class="pills">${SPANS.map(([v, t]) => pill('pespan', v, t, v === podSpan)).join('')}</div><div class="pills">${UNITS.map(([v, t]) => pill('peunit', v, t, v === podUnit)).join('')}</div>
     ${top.length ? `<ol class="podium">${top.map((x, i) => `<li class="m${i + 1}"><a href="${to(x)}">${pic(x)}<b>${esc(x.name)}</b><span class="small">${scoreText(x.n)}</span></a><span class="marche"><span>${nth(x.rank)}</span></span></li>`).join('')}</ol>` : `<p class="empty">${podSpan === 'm' ? 'Rien de vu ce mois-ci pour le moment.' : 'Rien de vu pour le moment.'}</p>`}
     ${top.length && rest.length ? `<div class="rows">${rest.map((x) => `<div class="row pers"><a class="go" href="${to(x)}"><span class="rang2">${nth(x.rank)}</span>${pic(x)}<span class="info"><b>${esc(x.name)}</b><span class="meter"><i style="width:${x.n / max * 100}%"></i></span></span></a><span class="small">${scoreText(x.n)}</span></div>`).join('')}</div>` : ''}
-    ${l.length < 2 && !later.length && !hidden.length ? '<p class="muted small">Suis une personne de ton cercle pour te comparer à elle.</p>' : ''}${hidden.length ? `<p class="muted small">${esc(names(hidden))} ${hidden.length > 1 ? 'ne montrent pas leurs' : 'ne montre pas ses'} statistiques.</p>` : ''}${later.length ? `<p class="muted small">Les chiffres de ${esc(names(later))} arriveront à ${later.length > 1 ? 'leur' : 'sa'} prochaine ouverture de l’appli.</p>` : ''}${(S.show || '').includes('s') ? '' : '<p class="muted small">Personne d’autre ne voit tes chiffres ici. <a href="#/cercle">Les montrer à ceux qui te suivent</a></p>'}`;
+    ${l.length < 2 && !later.length && !hidden.length ? '<p class="muted small">Suis une personne de ton cercle pour te comparer à elle.</p>' : ''}${hidden.length ? `<div class="rows">${hidden.map((p) => `<div class="row pers"><a class="go" href="${to(p)}">${who(p)}<span class="info"><b>${esc(p.name)}</b><span class="muted small">Ne montre pas ses statistiques</span></span></a>${askBtn(p)}</div>`).join('')}</div>` : ''}${later.length ? `<p class="muted small">Les chiffres de ${esc(names(later))} arriveront à ${later.length > 1 ? 'leur' : 'sa'} prochaine ouverture de l’appli.</p>` : ''}${(S.show || '').includes('s') ? '' : '<p class="muted small">Personne d’autre ne voit tes chiffres ici. <a href="#/cercle">Les montrer à ceux qui te suivent</a></p>'}`;
 }
 // Ajouter à son propre suivi le titre d'un proche. Le talon se déchire, comme partout ailleurs.
 const mineToo = (id) => !!S.tracks[id] && S.tracks[id].st !== 'off';
@@ -93,7 +112,7 @@ function prochesView(q = '') {
   const part = (t, l) => l.length ? `<h2>${t}</h2><div class="rows">${l.map(person).join('')}</div>` : '';
   if (find) return part('Résultats', list) || '<p class="empty">Personne de ce nom dans ton cercle.</p>';
   const feed = mine2.flatMap((p) => p.recent.map((r) => [p, r])).sort((a, b) => a[1][3] < b[1][3] ? 1 : -1), series = together(mine2, 'shows'), films = together(mine2, 'films');
-  return `<div class="bar"><h2 class="grow">Mon cercle</h2><a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}
+  return `${demandes().join('')}<div class="bar"><h2 class="grow">Mon cercle</h2><a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}
     ${podium()}${part('À suivre', rest)}
     ${feed.length ? `<h2>Ils viennent de voir</h2><div class="rows">${feed.slice(0, feedAll ? 60 : 8).map(recentRow).join('')}</div>${feed.length > 8 && !feedAll ? '<button class="btn" data-a="pemore">Voir la suite</button>' : ''}` : ''}
     ${series.length ? `<h2>Leurs séries</h2>${addRail('cseries', series)}` : ''}${films.length ? `<h2>Leurs films</h2>${addRail('cfilms', films)}` : ''}${part('Tu suis', mine2)}
@@ -108,7 +127,7 @@ pages.proche = (id = '') => {
   const p = o.v, c = p.card, posters = (t, l, sub) => l?.length ? `<h2>${t}</h2>${addRail(t, l.map((x) => ({ id: x[0], title: x[1], poster: x[2], sub: sub?.(x) })))}` : '', s = c?.stats;
   const none = !p.follow ? `Suis ${p.name} pour voir ce qu’il y a dans son profil.` : !p.show ? `${p.name} n’a pas choisi de montrer son suivi.` : !p.at ? `Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.` : '';
   return `<div><div class="me pers2">${who(p, true)}<h1>${esc(p.name)}</h1>${p.back ? '<span class="muted small">Te suit</span>' : ''}${followBtn(p)}</div>
-    ${none ? `<p class="empty">${esc(none)}</p>` : `<p class="muted small" style="text-align:center">Mis à jour ${esc(ago(p.at))}</p>
+    ${askBox(p)}${none ? `<p class="empty">${esc(none)}</p>` : `<p class="muted small" style="text-align:center">Mis à jour ${esc(ago(p.at))}</p>
     ${s ? `<h2>Statistiques</h2>${stat([[s.shows, 'Séries'], [s.eps, 'Épisodes vus'], [h(s.ms), 'Temps séries'], [s.films, 'Films'], [s.seen, 'Films vus'], [h(s.mf), 'Temps films']])}<h2>Cette année</h2>${stat([[s.yeps, 'Épisodes vus'], [s.yfilms, 'Films vus'], [h(s.ymin), 'Temps de visionnage']])}` : ''}
     ${posters('Vu récemment', [...new Map((c?.recent || []).map((r) => [r[0], r])).values()], (r) => dayName(r[3]))}${posters('Ses séries', c?.shows, (x) => `${x[3]} sur ${x[4]} épisodes`)}${posters('Ses films', c?.films)}${posters('Ses favoris', c?.favs)}${posters('Ses notes', c?.notes, (x) => x[3] + ' sur 10')}
     ${c?.genres?.length ? `<h2>Ses genres</h2>${c.genres.map(([g, n]) => `<div class="genre"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / (c.genres[0][1] || 1) * 100}%"></i></span><b>${n}</b></div>`).join('')}` : ''}`}</div>`;
@@ -125,8 +144,11 @@ Object.assign(A, {
   peadd: (d, el) => withMeta(d.id, () => { if (mineToo(d.id)) return; const ops = ensure(d.id); tear(el, '', 700); commit(ops, meta(d.id).title + ' : ajouté', [trackOp(d.id, { st: 'off' })]); }),
   peretry: () => { peErr = ''; people(); }, peone: () => loadOne(route()[1]),
   pefollow: async (d) => { if (!await people({ do: 'follow', id: d.id, on: !!d.v })) return; if (ONE[d.id] || route()[0] === 'proche') loadOne(d.id); },
-  peshow: (d) => { const cur = draft ?? (S.show || ''); draft = ['v', 's', 'n'].filter((k) => k === d.v ? !cur.includes(k) : cur.includes(k)).join(''); render(); },
-  pesave: async () => { if (!await people({ do: 'show', show: draft ?? '' })) return; draft = null; pref.set('resume', ''); snack('Choix enregistré'); render(); sendCard(); },
+  peshow: (d) => { const cur = draft ?? S.show ?? 's'; draft = ['v', 's', 'n'].filter((k) => k === d.v ? !cur.includes(k) : cur.includes(k)).join(''); render(); },
+  pesave: async () => { if (!await people({ do: 'show', show: draft ?? S.show ?? 's' })) return; draft = null; pref.set('resume', ''); snack('Choix enregistré'); render(); sendCard(); },
+  peask: async (d) => { if (!await people({ do: 'ask', id: d.id })) return; snack(`Demande envoyée à ${d.n}`); if (ONE[d.id]) loadOne(d.id); },
+  peanswer: async (d) => { if (!await people({ do: 'answer', id: d.id, add: d.v })) return; if (d.v) { draft = null; pref.set('resume', ''); sendCard(); } snack(d.v ? `Tu montres maintenant ${partsOf(d.v, 'tes')}` : 'Demande refusée. La personne n’en est pas prévenue.'); },
+  peavis: (d) => { shut(); tellShow(d.v); },
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); });
 addEventListener('hashchange', () => { draft = null; });

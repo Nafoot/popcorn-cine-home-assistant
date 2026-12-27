@@ -4,13 +4,14 @@ const MAX_PEOPLE = 50; // places de l'offre gratuite de Cloudflare Access
 const TITLE = /^[sf]\d{1,9}$/, POSTER = /^\/[\w-]{1,80}\.(jpg|png|webp|svg)$/, MAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const refuse = (m) => { throw new RangeError(m); };
 const whole = (v, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
+const ASK_DAYS = 30; // délai avant de pouvoir redemander à la même personne
 const LINK_DAYS = 7, MAX_LINKS = 20;
 const hashOf = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
 
 export const isMember = async (DB, email) => !!await DB.prepare('SELECT 1 AS ok FROM people WHERE user=?1').bind(email).first('ok');
 
-// Fiche de la personne connectée, créée à sa première visite. `show` : null tant qu'elle n'a pas choisi, sinon les lettres v (visionnages), s (statistiques), n (notes et favoris).
+// Fiche de la personne connectée, créée à sa première visite. `show` : null tant que l'appli ne l'a pas prévenue que ses statistiques sont visibles (rien n'est déposé d'ici là), sinon les lettres v (visionnages), s (statistiques), n (notes et favoris).
 export async function self(DB, user) {
   const at = new Date().toISOString(), read = () => DB.prepare('SELECT id, show, seen FROM people WHERE user=?1').bind(user).first();
   let p = await read();
@@ -37,17 +38,21 @@ export function clean(c, show) {
 
 const NAME = "(SELECT value FROM settings WHERE user=p.user AND key='name')", PIC = "(SELECT value FROM settings WHERE user=p.user AND key='picv:avatar')";
 const face = (r) => ({ id: r.id, name: r.name, pic: r.pic || '', follow: !!r.follow, back: !!r.back });
-const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS follow, EXISTS (SELECT 1 FROM follows WHERE user=p.user AND who=(SELECT id FROM people WHERE user=?1)) AS back';
+const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS follow, EXISTS (SELECT 1 FROM follows WHERE user=p.user AND who=(SELECT id FROM people WHERE user=?1)) AS back, (SELECT at FROM asks WHERE user=?1 AND who=p.id) AS asked';
+// Une demande reste affichée « envoyée » même refusée : celui qui demande n'apprend pas le refus.
+const asked = (r) => r.follow && r.asked > new Date(Date.now() - ASK_DAYS * 864e5).toISOString() ? r.asked : '';
 
 // Morceau du résumé d'un proche, lu seulement si on le suit et s'il le montre.
 const piece = (letter, key) => `CASE WHEN instr(p.show,'${letter}') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.${key}') END AS ${key}`;
 async function overview(DB, user, owner) {
   const q = (sql) => DB.prepare(sql).bind(user);
-  const [mine, all, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
+  const [mine, all, wants, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
     q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.show, p.card_at, ${piece('v', 'recent')}, ${piece('v', 'shows')}, ${piece('v', 'films')}, ${piece('s', 'stats')} FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
+    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic FROM asks a JOIN people p ON p.user=a.user JOIN follows f ON f.user=a.user AND f.who=a.who WHERE a.who=(SELECT id FROM people WHERE user=?1) AND a.done=0 ORDER BY a.at`),
     ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`), DB.prepare('SELECT hash, until FROM invites WHERE until>?1 ORDER BY until').bind(new Date().toISOString())] : [])])).map((x) => x.results);
   const list = (t, max) => t ? JSON.parse(t).slice(0, max) : [];
-  return { show: mine[0]?.show ?? null, name: mine[0]?.name || '', people: all.filter((r) => r.name).map((r) => ({ ...face(r), show: r.show || '', recent: list(r.recent, 20), ...(r.follow && { at: r.card_at, shows: list(r.shows, 15), films: list(r.films, 15), stats: r.stats ? JSON.parse(r.stats) : null }) })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
+  const show = mine[0]?.show ?? null, hides = ['v', 's'].filter((k) => !(show || '').includes(k)).join('');
+  return { show, name: mine[0]?.name || '', asks: hides ? wants.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, pic: r.pic || '', want: hides })) : [], people: all.filter((r) => r.name).map((r) => ({ ...face(r), show: r.show ?? 's', recent: list(r.recent, 20), ...(r.follow && { asked: asked(r), at: r.card_at, shows: list(r.shows, 15), films: list(r.films, 15), stats: r.stats ? JSON.parse(r.stats) : null }) })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
 }
 
 export async function peopleApi(DB, user, owner, path, body) {
@@ -56,7 +61,7 @@ export async function peopleApi(DB, user, owner, path, body) {
     if (!path) return overview(DB, user, owner);
     const r = await q(`SELECT p.id, p.show, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.card, p.card_at FROM people p WHERE p.id=?2 AND p.seen IS NOT NULL`, path).first();
     if (!r?.name) return null;
-    return { ...face(r), show: r.show || '', at: r.card_at, card: r.follow && r.card ? clean(JSON.parse(r.card), r.show || '') : null };
+    return { ...face(r), show: r.show ?? 's', asked: asked(r), at: r.card_at, card: r.follow && r.card ? clean(JSON.parse(r.card), r.show || '') : null };
   }
   if (body.do === 'show') {
     if (typeof body.show !== 'string' || !/^v?s?n?$/.test(body.show)) refuse('Choix refusé.');
@@ -70,6 +75,15 @@ export async function peopleApi(DB, user, owner, path, body) {
   } else if (body.do === 'follow') {
     if (body.on) await q('INSERT OR IGNORE INTO follows (user,who) SELECT ?1, id FROM people WHERE id=?2 AND user<>?1 AND seen IS NOT NULL', String(body.id)).run();
     else await q('DELETE FROM follows WHERE user=?1 AND who=?2', String(body.id)).run();
+  } else if (body.do === 'ask') { // seulement à une personne suivie, qui cache quelque chose, et pas deux fois en trente jours
+    const now = Date.now(), r = await q(`SELECT p.show, ${NAME} AS name FROM people p WHERE p.user=?1`).first();
+    if (!r?.name) refuse('Indique d’abord ton prénom dans les réglages.');
+    await q("INSERT INTO asks (user,who,at) SELECT ?1, p.id, ?3 FROM people p JOIN follows f ON f.user=?1 AND f.who=p.id WHERE p.id=?2 AND p.seen IS NOT NULL AND NOT (instr(coalesce(p.show,''),'v') AND instr(coalesce(p.show,''),'s')) ON CONFLICT (user,who) DO UPDATE SET at=excluded.at, done=0 WHERE asks.at<=?4", String(body.id), new Date(now).toISOString(), new Date(now - ASK_DAYS * 864e5).toISOString()).run();
+  } else if (body.do === 'answer') { // `add` : ce que la personne a lu et accepté de montrer ; vide si elle refuse
+    if (typeof body.add !== 'string' || !/^v?s?$/.test(body.add)) refuse('Demande refusée.');
+    const me = await q('SELECT id, show FROM people WHERE user=?1').first(), from = await q('SELECT a.user FROM asks a JOIN people p ON p.user=a.user WHERE a.who=(SELECT id FROM people WHERE user=?1) AND a.done=0 AND p.id=?2', String(body.id)).first('user');
+    if (from && body.add) await DB.batch([q('UPDATE people SET show=?2, card=NULL, card_at=NULL WHERE user=?1', ['v', 's', 'n'].filter((k) => (me.show || '').includes(k) || body.add.includes(k)).join('')), DB.prepare('DELETE FROM asks WHERE user=?1 AND who=?2').bind(from, me.id)]);
+    else if (from) await DB.prepare('UPDATE asks SET done=1 WHERE user=?1 AND who=?2').bind(from, me.id).run();
   } else if (owner && body.do === 'invite') {
     const email = String(body.email || '').trim().toLowerCase();
     if (email.length > 200 || !MAIL.test(email)) refuse('Cette adresse e-mail n’a pas la bonne forme.');
@@ -79,7 +93,7 @@ export async function peopleApi(DB, user, owner, path, body) {
   } else if (owner && body.do === 'remove') {
     const who = await q('SELECT user FROM people WHERE id=?2 AND user<>?1', String(body.id)).first('user');
     // L'accès s'arrête tout de suite, adresses secrètes comprises. Le suivi reste en base, pour une nouvelle invitation.
-    if (who) await DB.batch([DB.prepare('DELETE FROM follows WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare("DELETE FROM settings WHERE user=?1 AND key IN ('hook','pair','mcp')").bind(who), DB.prepare('DELETE FROM people WHERE user=?1').bind(who)]);
+    if (who) await DB.batch([DB.prepare('DELETE FROM follows WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare('DELETE FROM asks WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare("DELETE FROM settings WHERE user=?1 AND key IN ('hook','pair','mcp')").bind(who), DB.prepare('DELETE FROM people WHERE user=?1').bind(who)]);
   } else refuse('Demande refusée.');
   return overview(DB, user, owner);
 }

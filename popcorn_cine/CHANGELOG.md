@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.0
+
+- Community: your statistics are now visible by default to the people who follow you. The app tells you first and lets you hide them right away. Choices already made are kept, and shows, movies and history stay hidden unless you share them.
+- You can ask someone you follow to share their statistics, shows and movies. They accept or decline in their notifications.
+- Communauté : tes statistiques sont maintenant visibles par défaut de ceux qui te suivent. L’appli te prévient d’abord et te laisse les masquer aussitôt. Les choix déjà faits sont gardés ; séries, films et historique restent cachés tant que tu ne les montres pas.
+- Tu peux demander à une personne suivie de montrer ses statistiques, ses séries et ses films. Elle accepte ou refuse dans ses notifications.
+
 ## 0.11.0
 
 - New: the People tab in Discover becomes Community. A leaderboard compares you with the people you follow (time, episodes or movies, for this month, this year or all time), with what they just watched and their shows and movies, which you can add to yours in one tap. Only what each person chose to share is shown.

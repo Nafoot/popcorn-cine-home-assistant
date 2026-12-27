@@ -37,6 +37,7 @@ const RAW = {
     ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 3], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
   ],
   'people-app.js.txt': [
+    ["{ s: 'statistiques',", "{ s: 'statistics',", 1], // pas dans en.txt : c'est aussi le nom d'un outil de l'IA
     ["n === 1 ? '1er' : n + 'e'", "n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th')", 1],
     ["Les chiffres de ${esc(names(later))} arriveront à ${later.length > 1 ? 'leur' : 'sa'} prochaine ouverture de l’appli.", "Numbers for ${esc(names(later))} will show up the next time they open the app.", 1],
     ["n >= 0 ? 'aujourd’hui' : n === -1 ? 'hier' : 'le ' + frDate(d)", "n >= 0 ? 'today' : n === -1 ? 'yesterday' : 'on ' + frDate(d)", 1],

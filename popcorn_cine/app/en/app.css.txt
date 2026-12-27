@@ -252,6 +252,7 @@ svg.i{width:18px;height:18px}
 #main>.setup,#main>.ia{gap:12px;padding-top:14px}.fiche>.side:first-child{margin-top:12px}
 @media (min-width:761px){.film .still{width:44px}.film .info b:first-child{font-size:14px}}
 /* communauté */
+.demande{margin:10px 0}.demande .ava{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--fond) center/cover;font-size:16px;font-weight:700}
 .pills+.pills,.bar+.box,.bar+.box+.box,.rows+.muted{margin-top:8px}.dec .seg{flex:1;min-width:0;overflow:auto hidden;scrollbar-width:none}.dec .seg button{margin-bottom:0}@media (max-width:374px){.dec .seg{gap:9px!important}.dec .seg button{font-size:13px!important}.dec .taille input{width:44px}}
 .podium{display:flex;align-items:flex-end;justify-content:center;gap:8px;width:100%;max-width:440px;margin:18px auto 8px;padding:0;list-style:none}.podium li{flex:1 1 0;min-width:0;max-width:140px;display:flex;flex-direction:column;gap:8px}
 .podium a{display:flex;flex-direction:column;align-items:center;gap:2px;color:inherit;text-align:center;text-decoration:none}.podium b{max-width:100%;font-size:14px;line-height:1.25;overflow-wrap:anywhere}.podium .ava{display:grid;place-items:center;width:54px;height:54px;margin-bottom:3px;border-radius:50%;background:var(--fond) center/cover;font-size:19px;font-weight:700}.podium .m1 .ava{width:68px;height:68px;font-size:24px;box-shadow:0 0 0 3px var(--accent)}.podium .m1 b{color:var(--accent)}

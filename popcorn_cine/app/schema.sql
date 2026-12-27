@@ -34,3 +34,6 @@ CREATE TABLE IF NOT EXISTS invites (hash TEXT PRIMARY KEY, until TEXT NOT NULL) 
 CREATE TABLE IF NOT EXISTS reads (user TEXT NOT NULL, id TEXT NOT NULL, PRIMARY KEY (user, id)) WITHOUT ROWID;
 CREATE TRIGGER IF NOT EXISTS reads_add AFTER INSERT ON reads BEGIN INSERT INTO changes (user,t,k,n,at) VALUES (new.user,'n',new.id,(SELECT coalesce(max(n),0)+1 FROM changes WHERE user=new.user),CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) ON CONFLICT (user,t,k) DO UPDATE SET n=excluded.n, at=excluded.at; END;
 CREATE TRIGGER IF NOT EXISTS reads_del AFTER DELETE ON reads BEGIN INSERT INTO changes (user,t,k,n,at) VALUES (old.user,'n',old.id,(SELECT coalesce(max(n),0)+1 FROM changes WHERE user=old.user),CAST((julianday('now')-2440587.5)*86400000 AS INTEGER)) ON CONFLICT (user,t,k) DO UPDATE SET n=excluded.n, at=excluded.at; END;
+-- demandes de partage : `user` (compte) demande à `who` (identifiant du cercle) de montrer son suivi ; done = 1 si la personne a refusé
+CREATE TABLE IF NOT EXISTS asks (user TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, who)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS asks_who ON asks (who, done);

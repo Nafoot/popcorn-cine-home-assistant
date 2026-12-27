@@ -45,6 +45,7 @@ const seen = (id, s = 0, e = 0) => W.get(id)?.get(s + '.' + e);
 
 // un autre compte s'est connecté dans ce navigateur : on oublie la copie et les envois du précédent
 function forget() { S = blank(); Q = []; loaded = false; index(); save(); render(); }
+let demandes = () => []; // redéfini par people-app.js : demandes de partage reçues, affichées avec les notifications
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
 
 // serveur
@@ -207,7 +208,7 @@ const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button 
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
 // barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
 const HAUT = [['explorer', 'Browse'], ['assistant', 'AI assistant'], ['notifications', 'Notifications']];
-const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && unread().length ? '<b></b>' : ''}</a>`).join('')}</header>`;
+const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
 const size = () => { const z = +pref.get('taille', 120); return z >= 90 && z <= 170 ? z : 120; };
 const setSize = () => document.documentElement.style.setProperty('--p', size() / 120);
 const sizer = () => `<label class="taille"><span aria-hidden="true">A</span><input id="taille" type="range" min="90" max="170" step="5" value="${size()}" aria-label="Page size" aria-valuetext="${size()} %"><b aria-hidden="true">A</b></label>`;
@@ -631,10 +632,11 @@ function alerts() {
   for (const a of out) a.k = `${a.id}.${a.d}${until(a.d) > 0 ? '-' : ''}`;
   return out.sort((a, b) => a.d < b.d ? 1 : -1);
 }
+const enAttente = () => unread().length + demandes().length;
 const unread = () => [...new Set(alerts().map((a) => a.k).filter((k) => !S.read[k]))];
 const names = (l) => new Intl.ListFormat('en').format(l);
 const when = (d) => { const n = until(d); return n === 0 ? 'today' : n === 1 ? 'tomorrow' : n === -1 ? 'yesterday' : n > 0 ? `in ${n} days` : `${-n} days ago`; };
-pages.notifications = () => `<div><div class="bar" style="margin-top:16px;flex-wrap:wrap"><h1 class="grow" style="min-width:max-content">Notifications</h1>${unread().length ? '<button class="pill" data-a="readall">Mark all as read</button>' : ''}<a class="pill" style="display:inline-flex;align-items:center;color:inherit;text-decoration:none" href="#/telephone">On my phone</a></div>${alerts().map((a) => `<div class="row${S.read[a.k] ? '' : ' nonlue'}"><a class="go" href="${link(a.id)}" data-a="read" data-k="${a.k}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${S.read[a.k] ? '' : 'Unread · '}${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || '<p class="empty">Nothing new from the titles and people you follow.</p>'}</div>`;
+pages.notifications = () => `<div><div class="bar" style="margin-top:16px;flex-wrap:wrap"><h1 class="grow" style="min-width:max-content">Notifications</h1>${unread().length ? '<button class="pill" data-a="readall">Mark all as read</button>' : ''}<a class="pill" style="display:inline-flex;align-items:center;color:inherit;text-decoration:none" href="#/telephone">On my phone</a></div>${demandes().join('')}${alerts().map((a) => `<div class="row${S.read[a.k] ? '' : ' nonlue'}"><a class="go" href="${link(a.id)}" data-a="read" data-k="${a.k}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${S.read[a.k] ? '' : 'Unread · '}${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || demandes().length && ' ' || '<p class="empty">Nothing new from the titles and people you follow.</p>'}</div>`;
 
 const face = (slot) => /^[\w-]+$/.test(S.pics?.[slot] || '') ? ` style="background-image:url('api/pic/${slot}?v=${S.pics[slot]}'),var(--fond)"` : '';
 function numbers() {
@@ -756,7 +758,7 @@ function draw() {
   if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Your session has expired. <button class="btn y" data-a="login">Sign in again</button>' : net ? WHY[net]() + ' <button class="btn link" data-a="sync">Try again</button>' : 'Loading…'}</p>`; return; }
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
-  const here = p + '/' + (a || ''), same = here === shown, news = unread().length;
+  const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
   $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
