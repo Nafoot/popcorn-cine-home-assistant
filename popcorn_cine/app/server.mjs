@@ -29,10 +29,12 @@ const [APP_PORT, OPEN_PORT] = [Number(process.env.POPCORN_APP_PORT || 8099), Num
 const db = new DatabaseSync(DATA + '/popcorn.db');
 db.exec('PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA busy_timeout=5000');
 db.exec(readFileSync(here('./schema.sql'), 'utf8'));
-if (!db.prepare('PRAGMA user_version').get().user_version) { // suivi commencé avant l'arrivée de la synchro : tout est noté une fois
+const seen = db.prepare('PRAGMA user_version').get().user_version, note = (t, key, from) => db.exec(`INSERT OR IGNORE INTO changes (user,t,k,n,at) SELECT user,'${t}',${key},(SELECT coalesce(max(n),0) FROM changes)+row_number() OVER (),0 FROM ${from}`);
+if (seen < 2) { // ce qui a été enregistré avant l'arrivée de la synchro (1), puis de celle des images (2), est noté une fois
   db.exec('BEGIN');
-  for (const [t, table, key] of [['t', 'tracks', 'id'], ['w', 'watches', 'uid'], ['r', 'ratings', 'key'], ['l', 'lists', 'id'], ['k', 'skips', 'id']]) db.exec(`INSERT OR IGNORE INTO changes (user,t,k,n,at) SELECT user,'${t}',${key},(SELECT coalesce(max(n),0) FROM changes)+row_number() OVER (),0 FROM ${table}`);
-  db.exec('PRAGMA user_version=1; COMMIT');
+  if (seen < 1) for (const [t, table, key] of [['t', 'tracks', 'id'], ['w', 'watches', 'uid'], ['r', 'ratings', 'key'], ['l', 'lists', 'id'], ['k', 'skips', 'id']]) note(t, key, table);
+  note('p', 'substr(key,6)', "settings WHERE key IN ('picv:banner','picv:avatar') AND value<>''");
+  db.exec('PRAGMA user_version=2; COMMIT');
 }
 const ready = new Map(), prepared = (sql) => { let s = ready.get(sql); if (!s) { if (ready.size > 300) ready.clear(); ready.set(sql, s = db.prepare(sql)); } return s; };
 const statement = (sql, v = []) => {

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.4.0
+
+- La synchronisation comprend les images du profil.
+
 ## 0.3.2
 
 - Image de profil plus grande dans le menu.

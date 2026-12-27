@@ -22,7 +22,7 @@ Dans Profil, Réglages, « Connecter une IA », crée ton adresse. Elle fonction
 
 ## Synchroniser avec une version en ligne
 
-Si tu utilises aussi Popcorn Ciné en ligne, crée une adresse dans cette version (Profil, Réglages, Synchroniser), puis colle-la au même endroit ici. Les deux gardent alors le même suivi. Les images de profil et le prénom ne sont pas synchronisés.
+Si tu utilises aussi Popcorn Ciné en ligne, crée une adresse dans cette version (Profil, Réglages, Synchroniser), puis colle-la au même endroit ici. Les deux gardent alors le même suivi. Le prénom et le cercle ne sont pas synchronisés.
 
 ## Réseau et sécurité
 
