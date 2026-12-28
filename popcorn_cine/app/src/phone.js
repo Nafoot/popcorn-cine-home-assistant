@@ -134,6 +134,7 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
 
   return {
     status,
+    refresh: (user) => refresh(user, catalogue()), // sert aussi à la carte du tableau de bord (cards.mjs)
     async change(user, body) {
       if (body.do === 'test') {
         const p = await load(user); if (!p.to.length) say('Choisis d’abord un appareil');

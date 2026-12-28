@@ -19,6 +19,7 @@ const text = (url) => {
 registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text(url))}` } : next(url, context) });
 const APPS = { fr: await import('./src/worker.js'), en: await import('./en/worker.js') };
 const { pairing } = await import('./pairing.mjs');
+const { cards } = await import('./cards.mjs');
 const { copiesTick } = await import('./src/copies.js');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 
@@ -64,7 +65,7 @@ const fetchPublic = (href, { headers, signal }) => new Promise((ok, no) => {
 
 // Port choisi pour le réseau local, connu du Supervisor seulement ; null s'il est coupé.
 let port, portAt = 0, slug = '';
-const supervisor = (path, body) => fetch('http://supervisor/' + path, { method: body ? 'POST' : 'GET', headers: { authorization: 'Bearer ' + process.env.SUPERVISOR_TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) });
+const supervisor = (path, body, method = body ? 'POST' : 'GET') => fetch('http://supervisor/' + path, { method, headers: { authorization: 'Bearer ' + process.env.SUPERVISOR_TOKEN, 'content-type': 'application/json' }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20000) });
 async function publicPort() {
   if (!process.env.SUPERVISOR_TOKEN) return OPEN_PORT;
   if (Date.now() - portAt > 6e4) {
@@ -77,10 +78,10 @@ async function publicPort() {
   return port;
 }
 
-// API de Home Assistant, pour les notifications seulement
-async function core(path, body) {
-  const r = await supervisor('core/api/' + path, body); if (!r.ok) throw new Error(`Home Assistant ${r.status} ${path}`);
-  return r.json();
+// API de Home Assistant, pour les notifications et la carte du tableau de bord seulement
+async function core(path, body, method, plain) {
+  const r = await supervisor('core/api/' + path, body, method); if (!r.ok) throw new Error(`Home Assistant ${r.status} ${path}`);
+  return plain ? r.text() : r.json();
 }
 const link = async () => { await publicPort(); return slug && '/app/' + slug; };
 
@@ -101,6 +102,21 @@ function listenButtons(done) {
   };
 }
 
+// Quelques commandes WebSocket à la suite, puis on raccroche : `work` reçoit `ask`, qui envoie une commande et rend sa réponse.
+const command = (work) => new Promise((ok, no) => {
+  const ws = new WebSocket('ws://supervisor/core/websocket'), wait = new Map(); let n = 0;
+  const end = (done, v) => { clearTimeout(late); ws.onclose = null; try { ws.close(); } catch {} done(v); }, late = setTimeout(() => end(no, new Error('Home Assistant ne répond pas')), 20000);
+  const ask = (m) => new Promise((yes, bad) => { wait.set(++n, [yes, bad]); ws.send(JSON.stringify({ id: n, ...m })); });
+  ws.onerror = ws.onclose = () => end(no, new Error('Home Assistant a raccroché'));
+  ws.onmessage = ({ data }) => {
+    let m; try { m = JSON.parse(data); } catch { return; }
+    if (m.type === 'auth_required') ws.send(JSON.stringify({ type: 'auth', access_token: process.env.SUPERVISOR_TOKEN }));
+    else if (m.type === 'auth_invalid') end(no, new Error('commande refusée par Home Assistant'));
+    else if (m.type === 'auth_ok') work(ask).then((v) => end(ok, v), (e) => end(no, e));
+    else if (m.type === 'result' && wait.has(m.id)) { const [yes, bad] = wait.get(m.id); wait.delete(m.id); m.success ? yes(m.result) : bad(Object.assign(new Error(m.error?.message || 'refus'), { code: m.error?.code })); }
+  };
+});
+
 // Service d'IA facultatif, au format d'OpenAI
 const options = existsSync(DATA + '/options.json') ? JSON.parse(readFileSync(DATA + '/options.json', 'utf8')) : {};
 const base = String(options.ia_adresse || '').trim().replace(/\/+$/, ''), model = String(options.ia_modele || '').trim();
@@ -113,7 +129,7 @@ const AI = base && model ? {
   },
 } : null;
 
-const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link, soon: () => pair.soon() }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), env = { ...common, phone: PHONE.fr };
+const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link, soon: () => pair.soon() }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), CARDS = cards({ DB, core, ws: command, link, refresh: (user) => PHONE[chosen(user) || 'fr'].refresh(user) }, readFileSync(here('./card.js.txt'), 'utf8')), env = { ...common, phone: PHONE.fr, cards: CARDS };
 
 // Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
 const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
@@ -140,7 +156,7 @@ const listen = (handler, number, limit, allowed) => http.createServer(async (q, 
     const url = new URL('http://popcorn.invalid' + (q.url.startsWith('/') ? q.url : '/'));
     const headers = new Headers(); for (const k of ['content-type', 'content-length', 'sec-fetch-site', ...(allowed ? ['x-remote-user-id'] : [])]) if (q.headers[k]) headers.set(k, q.headers[k]);
     const w = await handler(new Request(url, { method: q.method, headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) }), q);
-    if (q.method === 'POST' && !q.url.startsWith('/api/pair')) pair.soon();
+    if (q.method === 'POST') { CARDS.soon(); if (!q.url.startsWith('/api/pair')) pair.soon(); }
     r.writeHead(w.status, Object.fromEntries(w.headers));
     if (!w.body || q.method === 'HEAD') return r.end();
     Readable.fromWeb(w.body).on('error', () => r.destroy()).pipe(r);
@@ -151,7 +167,7 @@ const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 
 pair.start();
 const wanting = () => prepared("SELECT user FROM settings WHERE key='push' AND value->>'on'").all().map((x) => x.user);
 const pressed = async (action) => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) if (await PHONE[chosen(user) || 'fr'].act(user, action)) return; } catch (e) { console.error('téléphone', e.message); } };
-const everyMinute = async () => { for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } };
+const everyMinute = async () => { for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } if (process.env.SUPERVISOR_TOKEN) await CARDS.tick(); };
 everyMinute(); setInterval(everyMinute, Number(process.env.POPCORN_TICK || 60000)).unref();
 // Copies automatiques du suivi : chaque heure, celles qui sont dues.
 const copies = async () => { try { for (let i = 0; i < 20 && await copiesTick(DB); i++); } catch (e) { console.error('copies', e.message); } };

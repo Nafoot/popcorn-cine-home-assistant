@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.22.0
+
+- New card for your Home Assistant dashboard: your next episodes, to watch and upcoming, without opening the app. Turn it on in Profile, Settings, “Dashboard card”. It is off by default, because every account on your Home Assistant can see what it shows.
+- Nouvelle carte pour ton tableau de bord Home Assistant : tes prochains épisodes, à voir et à venir, sans ouvrir l’appli. Active-la dans Profil, Réglages, « Carte pour le tableau de bord ». Elle est coupée au départ, car tous les comptes de ton Home Assistant voient ce qu’elle montre.
+
 ## 0.21.0
 
 - Countdown: tap the star next to an upcoming movie or season, or on its page, and a card shows how many days are left, in Discover and in Upcoming. Once you star a title, release day posters only fall for the titles you’re waiting for.

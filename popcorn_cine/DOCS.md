@@ -20,7 +20,23 @@ In Profile, Settings, “Manage notifications”, turn on “Tell me about relea
 
 The “Watched” button in the notification checks off the episode or movie, then becomes “Undo”. A notification shows three buttons at most. The button works for seven days, while the app is running.
 
-Popcorn Ciné uses the Home Assistant API only to list these devices, send the notifications and receive their buttons.
+Popcorn Ciné uses the Home Assistant API only to list these devices, send the notifications and receive their buttons, and for the dashboard card.
+
+## Dashboard card
+
+In Profile, Settings, “Dashboard card”, turn on “Show my next episodes”. Reload Home Assistant, edit your dashboard, add a card and search for “Popcorn”. The card shows the episodes to watch and the upcoming ones; its editor lets you choose the title, what it shows and how many shows. Touching it opens the app.
+
+It is off by default: your episodes go into a sensor, `sensor.popcorn_cine_` followed by your first name, which every account on your Home Assistant can see. Each person who turns it on gets a sensor, and the card shows the episodes of whoever is signed in. You can also use the sensor in your own cards and automations: its state is the number of shows with an episode to watch, and the lists are in its `to_watch` and `upcoming` attributes.
+
+The app adds the card to your dashboard resources by itself, and removes it when nobody uses it anymore. Turn the card off before uninstalling the app. If your resources are managed in YAML, use a Markdown card instead:
+
+```yaml
+type: markdown
+content: |
+  {% for x in state_attr('sensor.popcorn_cine_NAME', 'to_watch') or [] %}
+  **{{ x.title }}** S{{ x.season }} E{{ x.episode }}: {{ x.name }}
+  {% endfor %}
+```
 
 ## Assistant (optional)
 
@@ -69,7 +85,23 @@ Dans Profil, Réglages, « Gérer les notifications », active « Me prévenir d
 
 Le bouton « Vu » de la notification coche l’épisode ou le film, puis devient « Annuler ». Une notification montre trois boutons au plus. Le bouton fonctionne pendant sept jours, tant que l’application est en marche.
 
-Popcorn Ciné utilise l’API de Home Assistant seulement pour lister ces appareils, envoyer les notifications et recevoir leurs boutons.
+Popcorn Ciné utilise l’API de Home Assistant seulement pour lister ces appareils, envoyer les notifications et recevoir leurs boutons, et pour la carte du tableau de bord.
+
+### Carte pour le tableau de bord
+
+Dans Profil, Réglages, « Carte pour le tableau de bord », active « Montrer mes prochains épisodes ». Recharge Home Assistant, modifie ton tableau de bord, ajoute une carte et cherche « Popcorn ». La carte montre les épisodes à voir et à venir ; son éditeur permet de choisir le titre, ce qu’elle montre et le nombre de séries. La toucher ouvre l’appli.
+
+Elle est coupée au départ : tes épisodes sont placés dans un capteur, `sensor.popcorn_cine_` suivi de ton prénom, que tous les comptes de ton Home Assistant peuvent voir. Chaque personne qui l’active a son capteur, et la carte montre les épisodes de la personne connectée. Tu peux aussi utiliser ce capteur dans tes propres cartes et automatisations : son état est le nombre de séries avec un épisode à voir, et les listes sont dans ses attributs `to_watch` et `upcoming`.
+
+L’application ajoute elle-même la carte aux ressources de tes tableaux de bord, et l’enlève quand plus personne ne s’en sert. Coupe la carte avant de désinstaller l’application. Si tes ressources sont gérées en YAML, utilise plutôt une carte Markdown :
+
+```yaml
+type: markdown
+content: |
+  {% for x in state_attr('sensor.popcorn_cine_NAME', 'to_watch') or [] %}
+  **{{ x.title }}** S{{ x.season }} E{{ x.episode }}: {{ x.name }}
+  {% endfor %}
+```
 
 ### Assistant (facultatif)
 

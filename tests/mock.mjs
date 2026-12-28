@@ -22,13 +22,15 @@ function mock(u) {
   return [200, pageOf(/movie/.test(p) ? mv : tv)];
 }
 // faux Home Assistant : le bouton de l'essai est touché dès que l'appli écoute
-globalThis.WebSocket = class { readyState = 1; constructor(u) { this.u = u; globalThis.ear = this; setTimeout(() => this.say({ type: 'auth_required' }), 10); } say(m) { this.onmessage?.({ data: JSON.stringify(m) }); } close() { this.readyState = 3; this.onclose?.(); } send(t) { const m = JSON.parse(t); if (m.type === 'auth') this.say({ type: m.access_token === 'x' && this.u === 'ws://supervisor/core/websocket' ? 'auth_ok' : 'auth_invalid' }); else if (m.type === 'subscribe_events') { this.on = m.event_type; } else this.say({ id: m.id, type: 'pong' }); } };
+globalThis.WebSocket = class { readyState = 1; constructor(u) { this.u = u; globalThis.ear = this; setTimeout(() => this.say({ type: 'auth_required' }), 10); } say(m) { this.onmessage?.({ data: JSON.stringify(m) }); } close() { this.readyState = 3; this.onclose?.(); } send(t) { const m = JSON.parse(t); if (m.type === 'auth') this.say({ type: m.access_token === 'x' && this.u === 'ws://supervisor/core/websocket' ? 'auth_ok' : 'auth_invalid' }); else if (m.type.startsWith('lovelace/')) { if (m.type.endsWith('create')) globalThis.mod = [{ id: 'm', url: m.url }]; if (m.type.endsWith('delete')) globalThis.mod = []; console.log('tableau', m.type); this.say({ id: m.id, type: 'result', success: true, result: globalThis.mod || [] }); } else if (m.type === 'subscribe_events') { this.on = m.event_type; } else this.say({ id: m.id, type: 'pong' }); } };
 let step = 0; const real = globalThis.fetch;
 globalThis.fetch = async (x, o) => {
   const u = new URL(x);
   if (u.host === 'api.themoviedb.org') { const [s, v] = mock(u); return Response.json(v, { status: s }); }
   if (u.host === 'enligne.test') return real('http://127.0.0.1:8790' + u.pathname, o);
   if (u.pathname === '/core/api/services') return Response.json([{ domain: 'notify', services: { mobile_app_telephone_d_ana: {}, mobile_app_tablette: {}, persistent_notification: {} } }]);
+  if (u.pathname.startsWith('/core/api/states/')) { const k = u.pathname.slice(17), all = globalThis.capteurs ||= {}; if (o.method === 'DELETE') { delete all[k]; return Response.json({}); } if (o.body) { all[k] = JSON.parse(o.body); console.log('capteur', k, all[k].state); } return Response.json(all[k] || {}, { status: all[k] ? 200 : 404 }); }
+  if (u.pathname === '/core/api/template' && o.body.includes('states.person |')) return new Response('Ana');
   if (u.pathname === '/core/api/template') return Response.json([{ id: 'mobile_app_telephone_d_ana', name: 'Pixel', who: ['a'.repeat(32), 'c'.repeat(32)] }, { id: 'mobile_app_tablette', name: 'iPad', who: [] }]);
   if (u.pathname.startsWith('/core/api/services/notify/')) { const b = JSON.parse(o.body); console.log('envoyé', u.pathname.slice(26), b.title, '|', b.message, '|', b.data.url); const a = b.data.actions?.[0]?.action; if (a) setTimeout(() => globalThis.ear?.on === 'mobile_app_notification_action' && globalThis.ear.say({ id: 1, type: 'event', event: { data: { action: a } } }), 50); return Response.json([]); }
   if (u.host === 'supervisor') return Response.json({ result: 'ok', data: { slug: 'x_popcorn_cine', network: { '8377/tcp': 9377 } } });

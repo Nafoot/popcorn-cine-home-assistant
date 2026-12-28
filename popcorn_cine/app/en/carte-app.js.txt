@@ -1,0 +1,19 @@
+// Réglages, Carte pour le tableau de bord : montre les prochains épisodes sur Home Assistant (voir cards.mjs).
+let CA = null, caErr = '', caAsk = false;
+async function carte(body) {
+  if (caAsk) return; caAsk = true; render();
+  try { CA = await api('api/carte', body); caErr = ''; } catch (e) { if (body) snack(e.message); else caErr = e.message; }
+  caAsk = false; render();
+}
+pages.carte = () => {
+  const head = '<a href="#/reglages">Settings</a><h1>Dashboard card</h1>';
+  if (!CA) { if (!caAsk && !caErr) setTimeout(carte, 0); return `<div class="setup" style="padding-top:16px">${head}<p class="empty">${caErr ? esc(caErr) + '. <button class="btn link" data-a="caretry">Try again</button>' : 'Loading…'}</p></div>`; }
+  return `<div class="setup" style="padding-top:16px">${head}<p class="muted">Your next episodes, to watch and upcoming, on your Home Assistant dashboard, without opening the app.</p>
+    <div class="box"><button class="opt" role="switch" data-a="caset" aria-checked="${CA.on}"${caAsk ? ' disabled' : ''}><span class="grow"><b>Show my next episodes</b><small class="muted">Every account on this Home Assistant will be able to see them.</small></span><i aria-hidden="true"></i></button></div>
+    ${!CA.on ? '' : CA.problem === 'yaml' ? `<div class="box"><b>Write the card yourself</b><p class="small">Your dashboards are managed in YAML, so the card can’t be added automatically. The app’s documentation has a Markdown card that uses ${esc(CA.entity)}.</p></div>`
+    : CA.problem ? '<p class="small err">Home Assistant didn’t accept the card. Trying again in ten minutes.</p>'
+    : `<div class="box"><b>Add the card</b><p class="small">1. Reload the Home Assistant page, or close and reopen its app.</p><p class="small">2. Open your dashboard, tap the pencil, then “Add card”.</p><p class="small">3. Search for “Popcorn”, then pick the Popcorn Ciné card. If an entity shows up first, tap the one with your name.</p><p class="muted small">Everyone sees their own episodes there if they turned the card on. The data is in ${esc(CA.entity)}.</p></div>`}</div>`;
+};
+Object.assign(A, { caset: () => carte({ on: !CA.on }), caretry: () => { caErr = ''; render(); } });
+addEventListener('hashchange', () => { if (route()[0] === 'carte' && !caAsk) { CA = null; caErr = ''; render(); } });
+render();
