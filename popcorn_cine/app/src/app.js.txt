@@ -49,6 +49,7 @@ let demandes = () => []; // redéfini par people-app.js : demandes de partage re
 let soiree = () => '', duo = null; // redéfinis par duo-app.js : encadré ou bouton « Soirée à deux », et réponse à un film de la soirée
 let conseil = () => ''; // redéfini par people-app.js : bouton d'une fiche pour conseiller ce titre à un proche
 let calBtn = () => ''; // redéfini par calendrier-app.js : bouton en haut de « À venir »
+let triBtn = () => '', tri = () => {}, repris = () => ''; // redéfinis par tri-app.js : bouton du tri des séries oubliées, réponse à une carte, jour où une série a été reprise
 let souvBtn = () => '', souvenir = () => null; // redéfinis par bilan-app.js : ticket d'un film ou d'une saison terminés, à partager
 let emois = () => '', reactions = () => ''; // redéfinis par people-app.js : réactions des proches sur le ticket et sur la fiche d'un épisode
 let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
@@ -243,7 +244,7 @@ function listPage(film) {
     else { const u = todo.filter((id) => !out(id)).sort((a, b) => (meta(a).date || '9') < (meta(b).date || '9') ? -1 : 1), d = (id) => meta(id).date ? until(meta(id).date) : 1e6; groups = byDelay(u, d); }
   } else {
     const p = Object.fromEntries(ready.map((id) => [id, progress(id)])), old = new Date(Date.now() - 30 * 864e5).toISOString();
-    const last = Object.fromEntries(ready.map((id) => [id, lastWatch(id)]));
+    const last = Object.fromEntries(ready.map((id) => { const w = lastWatch(id), r = repris(id); return [id, w && r > w ? r : w]; }));
     if (U.time === 'see') {
       const todo = ready.filter((id) => p[id].next).sort((a, b) => (last[b] || S.tracks[b].added) > (last[a] || S.tracks[a].added) ? 1 : -1), on = todo.filter((id) => S.tracks[id].st === 'on');
       groups = [['À voir', on.filter((id) => last[id] >= old)], ['Pas regardées depuis un moment', on.filter((id) => last[id] && last[id] < old)], ['Pas commencées', on.filter((id) => !last[id])], ['En pause', todo.filter((id) => S.tracks[id].st === 'paused')]];
@@ -266,7 +267,7 @@ function listPage(film) {
   const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`;
   return `<div>${haut(seg('time', [['see', 'À voir'], ['soon', 'À venir']], U.time))}
     <div class="prem">${groups.length ? head(groups[0]) : '<span class="group"></span>'}${days > 1 && U.time === 'see' ? `<span class="muted small jrs">${days} jours d’affilée</span>` : ''}${sizer()}${U.time === 'see' ? `<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Choisir au hasard">${ico('dice')}</button>` : ''}<button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Afficher en grille">${ico('grid')}</button></div>
-    <div class="zone">${U.time === 'soon' ? calBtn() + compteur(film ? 'f' : 's') : ''}${groups.map((g, i) => (i ? head(g) : '') + list(g)).join('')}
+    <div class="zone">${U.time === 'soon' ? calBtn() + compteur(film ? 'f' : 's') : ''}${groups.map((g, i) => (i ? head(g) : '') + (g[0] === 'Pas regardées depuis un moment' ? triBtn() : '') + list(g)).join('')}
     ${done.length ? `<h2>Vus aujourd’hui</h2><div class="rows">${done.map(torn).join('')}</div>` : ''}
     ${wait ? `<p class="muted small">${pl(wait, 'titre')} en cours de chargement…</p>` : ''}
     ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'Tu es à jour, bravo.' : 'Rien ici pour le moment.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Ajouter des titres</a>${Object.keys(S.tracks).length ? '' : '<p class="empty small">Tu viens de TV Time ou de Suite TV ? <a href="#/reglages">Importe ton suivi</a>.</p>'}`}</div></div>`;
@@ -492,7 +493,7 @@ function toss(c, p, dx, way) { // 1 : froisse et jette ; -1 : la boule revient e
 }
 let swiping = false, late = false; // pendant un geste, l'écran n'est pas redessiné
 // Casting : mêmes gestes, pour suivre une personne. Celles passées restent sur l'appareil : la synchro avec Home Assistant n'accepte que des titres passés.
-const PASS = pref.get('passes', {}), deckKind = () => route()[0] === 'soiree' ? 'd' : U.disc === 'f' || U.disc === 'p' ? U.disc : 's';
+const PASS = pref.get('passes', {}), deckKind = () => route()[0] === 'soiree' ? 'd' : route()[0] === 'tri' ? 't' : U.disc === 'f' || U.disc === 'p' ? U.disc : 's';
 const taken = (id) => id[0] === 'p' ? S.stars[id] || PASS[id] : S.tracks[id] || S.skips[id];
 const JOBS = { Acting: 'À l’écran', Directing: 'Réalisation', Writing: 'Scénario' };
 const pass = (ids, on) => { for (const id of ids) if (on) PASS[id] = 1; else delete PASS[id]; pref.set('passes', PASS); render(); };
@@ -535,6 +536,7 @@ function deckView(k, genres) {
 }
 function decide(k, add) {
   if (k === 'd') return duo.vote(add); // soirée à deux
+  if (k === 't') return tri(add); // tri des séries oubliées
   const d = deckOf(k), x = deckLeft(d)[0];
   if (!x) return;
   d.back.delete(x.id); d.done.push({ id: x.id, title: x.title, add });
@@ -920,7 +922,7 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Explorer</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
   $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }

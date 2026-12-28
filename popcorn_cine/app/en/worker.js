@@ -9,6 +9,7 @@ import carteApp from './carte-app.js.txt';
 import bilanApp from './bilan-app.js.txt';
 import duoApp from './duo-app.js.txt';
 import calendrierApp from './calendrier-app.js.txt';
+import triApp from './tri-app.js.txt';
 import { toolbox, mcp, assistant, access } from './ia.js';
 import { hook, syncApi } from './sync.js';
 import { relay, picture, setPicture } from './images.js';
@@ -29,7 +30,7 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><ima
 const MANIFEST = JSON.stringify({ name: 'Popcorn Ciné', short_name: 'Popcorn Ciné', lang: 'en', start_url: '/', scope: '/', display: 'standalone', background_color: '#08080a', theme_color: '#08080a', icons: [{ src: '/icon.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-plein.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
 const STATIC = {
   '/': [html, 'text/html; charset=utf-8'], '/app.css': [css, 'text/css; charset=utf-8'], '/app.js': [app, 'text/javascript; charset=utf-8'], '/ia-app.js': [iaApp, 'text/javascript; charset=utf-8'], '/images-app.js': [imagesApp, 'text/javascript; charset=utf-8'],
-  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/carte-app.js': [carteApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'], '/duo-app.js': [duoApp, 'text/javascript; charset=utf-8'],
+  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/carte-app.js': [carteApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'], '/tri-app.js': [triApp, 'text/javascript; charset=utf-8'], '/duo-app.js': [duoApp, 'text/javascript; charset=utf-8'],
   '/icon.svg': [ICON, 'image/svg+xml'], '/icon.png': [ICON_PNG, 'image/png'], '/icon-plein.png': [ICON_FULL, 'image/png'], '/logo.png': [LOGO, 'image/png'], '/manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
 };
 const SECURITY = {

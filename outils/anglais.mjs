@@ -54,6 +54,11 @@ const RAW = {
     ["Vos réponses seront effacées, pour ${esc(DU?.v?.name)} aussi.", "Your answers will be deleted, for ${esc(DU?.v?.name)} too.", 1],
     ["last[1] ? 'te tente' : 'passé'", "last[1] ? 'tempting' : 'skipped'", 1], ["${esc(f[1])} me tente", "${esc(f[1])}: I’m in", 1], ["Regarder ${esc(x[1])} ce soir", "Watch ${esc(x[1])} tonight", 1], ["</i>Me tente", "</i>I’m in", 1],
   ],
+  'tri-app.js.txt': [
+    ["'an')", "'year')", 1], ["' mois'", "' months'", 1], ["864e5), 'jour')", "864e5), 'day')", 1],
+    ["['reprise', 'reprises']", "['resumed', 'resumed']", 1], ["['gardée', 'gardées']", "['kept', 'kept']", 1], ["['mise en pause', 'mises en pause']", "['paused', 'paused']", 1], ["['retirée', 'retirées']", "['removed', 'removed']", 1],
+    ["'Garder' : 'Reprendre'", "'Keep' : 'Resume'", 1], ["`Encore ${l.length}`", "`${l.length} to go`", 1], ["'épisode vu', 'épisodes vus')}, encore ${x.p.left.length} à voir", "'episode watched', 'episodes watched')}, ${x.p.left.length} left", 1],
+  ],
   'people-app.js.txt': [
     ["[['😍', 'J’adore'], ['😂', 'Drôle'], ['😢', 'Triste'], ['😱', 'Effrayant'], ['🤯', 'Incroyable'], ['😴', 'Ennuyeux']]", "[['😍', 'Love it'], ['😂', 'Funny'], ['😢', 'Sad'], ['😱', 'Scary'], ['🤯', 'Mind-blowing'], ['😴', 'Boring']]", 1],
     ["${pl(r.n, 'réaction')} de tes proches. Tu pourras ${r.n > 1 ? 'les' : 'la'} lire une fois l’épisode vu.", "${pl(r.n, 'reaction')} from people you follow. You can read ${r.n > 1 ? 'them' : 'it'} once you’ve watched the episode.", 1],

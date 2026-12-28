@@ -1,0 +1,64 @@
+// Tri des séries oubliées : les séries laissées en plan passent une par une. À droite on reprend, à gauche on retire, vers le haut on met en pause.
+// « Reprise le » se garde avec les notifications lues, déjà partagées entre appareils et avec Home Assistant : même forme, titre et date, avec l'année décalée de 7000 pour ne jamais ressembler à une vraie sortie.
+const TRI = { done: [], first: '', neuf: false }, TRI_J = 60;
+const triCle = (id, day) => `${id}.${+day.slice(0, 4) + 7000}${day.slice(4)}`;
+const triCles = (id) => Object.keys(S.read).filter((k) => k.startsWith(id + '.9'));
+repris = (id) => triCles(id).reduce((m, k) => { const d = k.slice(k.indexOf('.') + 1); return d > m ? d : m; }, '').replace(/^\d{4}/, (y) => y - 7000);
+// Le temps se compte depuis le dernier épisode coché, ou depuis la sortie du suivant si tout était vu ; une série en pause a déjà été triée.
+function triListe(neuf) {
+  const old = ymd(new Date(Date.now() - TRI_J * 864e5)), out = [];
+  for (const id of tracked('s')) {
+    if (S.tracks[id].st !== 'on' || !meta(id)) continue;
+    const p = progress(id), last = lastWatch(id); if (!p.next || !last !== neuf || repris(id) > old) continue;
+    const at = neuf ? S.tracks[id].added.slice(0, 10) : [dayOf(last), p.next.air].sort()[1];
+    if (neuf || at <= old) out.push({ id, p, last, at });
+  }
+  return out.sort((a, b) => (b.id === TRI.first) - (a.id === TRI.first) || (a.at < b.at ? -1 : a.at > b.at ? 1 : a.p.next.air < b.p.next.air ? -1 : 1));
+}
+const triAge = (iso) => { const n = Math.floor((Date.now() - Date.parse(iso)) / 2629800000); return n >= 12 ? pl(Math.floor(n / 12), 'an') : n > 1 ? n + ' mois' : pl(Math.floor((Date.now() - Date.parse(iso)) / 864e5), 'jour'); };
+triBtn = () => { const n = triListe(false).length; return n ? `<a class="btn vers orga cal" href="#/tri" data-a="trigo">${ico('shows')}Trier les séries oubliées · ${n}</a>` : ''; };
+const TRI_MOT = { on: ['reprise', 'reprises'], garde: ['gardée', 'gardées'], paused: ['mise en pause', 'mises en pause'], off: ['retirée', 'retirées'] };
+pages.tri = () => {
+  const neuf = TRI.neuf, l = triListe(neuf), autres = triListe(!neuf).length, x = l[0], m = x && meta(x.id), n = x?.p.next, last = TRI.done[TRI.done.length - 1], oui = neuf ? 'Garder' : 'Reprendre', attente = tracked('s').filter((id) => !meta(id)).length;
+  for (const y of l.slice(1, 4)) { const p = meta(y.id).poster; if (p && !AHEAD.has(p)) { AHEAD.add(p); new Image().src = img(p, 342); } }
+  const bilanTri = Object.entries(TRI_MOT).map(([k, w]) => [TRI.done.filter((d) => d.st === k).length, w]).filter(([k]) => k).map(([k, w]) => pl(k, ...w));
+  return `<div class="tri"><a href="#/series">Séries</a><div class="bar"><h1 class="grow">${neuf ? 'Séries pas commencées' : 'Séries oubliées'}</h1>${x ? `<span class="muted small">${l.length > 1 ? `Encore ${l.length}` : 'La dernière'}</span>` : ''}</div>
+    ${x ? `<section class="deck"><div class="pioche"><button class="fleche" data-a="swipe" data-v=""><i>${ico('left')}</i>Retirer</button><div class="swipe billet carte" id="swipe" data-id="${x.id}"><a class="go" draggable="false" href="${link(x.id)}">${m.poster ? `<img src="${esc(img(m.poster, 342))}" alt="" draggable="false">` : ''}<span class="info"><small>${neuf ? 'Jamais commencée' : `Rien coché depuis ${triAge(x.last)}`}</small><b>${esc(m.title)}</b><small class="ligne">${chip(m.status)}${code(n.s, n.e)}</small><small>${neuf ? esc([m.year, ...(m.genres || []).slice(0, 2)].filter(Boolean).join(', ')) : `${pl(x.p.out.length - x.p.left.length, 'épisode vu', 'épisodes vus')}, encore ${x.p.left.length} à voir`}</small></span></a><button class="souche" data-a="swipe" data-v="1" aria-label="${oui} ${esc(m.title)}"><span class="case plus">${ico(neuf ? 'ok' : 'play')}${ico('case')}</span>${oui}</button>${CREASES}<span class="motpause" aria-hidden="true">${ico('pause')}En pause</span></div><button class="fleche oui" data-a="swipe" data-v="1"><i>${ico('right')}</i>${oui}</button>${l.slice(1, 3).map((y) => `<span class="apres"${bg(meta(y.id).poster, 342)}></span>`).join('')}</div>
+    <button class="btn tripause" data-a="tripause">${ico('pause')}Mettre en pause</button></section>` : `<p class="empty">${attente ? 'Chargement…' : TRI.done.length ? 'C’est trié.' : neuf ? 'Aucune série en attente.' : 'Aucune série oubliée.'}${bilanTri.length ? ' ' + names(bilanTri) + '.' : ''}</p>${autres ? `<button class="btn y" data-a="trineuf">${neuf ? 'Trier les séries oubliées' : 'Trier aussi les séries pas commencées'} · ${autres}</button>` : ''}<a class="btn lien" href="#/series">Revenir à mes séries</a>`}
+    <div class="acts"><button data-a="triundo"${last ? '' : ' disabled'}>Annuler le dernier</button><span class="muted small said">${last ? `${esc(last.title)} : ${TRI_MOT[last.st][0]}` : x ? 'Glisse à droite, à gauche ou vers le haut.' : ''}</span></div></div>`;
+};
+// `ops` garde de quoi annuler exactement ce geste-là.
+function trier(id, st) {
+  if (!S.tracks[id]) return;
+  const vieux = triCles(id), cle = triCle(id, today()), garde = st === 'on';
+  const undo = garde ? [['read', [cle], 0], ...(vieux.length ? [['read', vieux, 1]] : [])] : [trackOp(id)];
+  TRI.done.push({ id, st: garde && TRI.neuf ? 'garde' : st, title: meta(id).title, undo, neuf: TRI.neuf }); TRI.first = '';
+  commit(garde ? [...(vieux.length ? [['read', vieux, 0]] : []), ['read', [cle], 1]] : [trackOp(id, { st })]);
+}
+tri = (oui) => { const id = $('#swipe')?.dataset.id; if (id) trier(id, oui ? 'on' : 'off'); };
+function triMonte(dy = 0) { // la carte part vers le haut
+  const el = $('#swipe'); if (!el?.dataset.id || el.dataset.out || swiping && !dy) return;
+  const id = el.dataset.id, end = () => { swiping = late = false; render(); };
+  swiping = true; el.dataset.out = 1; trier(id, 'paused'); if (still()) return end();
+  const mot = el.querySelector('.motpause'); mot.style.opacity = 1; el.style.transition = 'none';
+  el.animate([{ transform: `translateY(${dy}px)`, opacity: 1 }, { transform: `translateY(${Math.min(dy, -46)}px) scale(.94)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: 'translateY(-420px) scale(.7)', opacity: 0 }], { duration: 620, fill: 'forwards' }).onfinish = end;
+}
+Object.assign(A, {
+  trigo: () => { TRI.done = []; TRI.first = ''; TRI.neuf = false; }, trineuf: () => { TRI.neuf = !TRI.neuf; TRI.done = []; TRI.first = ''; render(); scrollTo(0, 0); },
+  tripause: () => triMonte(),
+  triundo: () => { if (swiping) return; const x = TRI.done.pop(); if (!x) return; TRI.first = x.id; unfold = x.st === 'off'; commit(x.undo); },
+});
+// Vers le haut : le geste horizontal est suivi par app.js ; celui-ci ne prend la main que si le doigt monte franchement.
+let monte = null;
+document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; monte = null; const el = ev.target.closest?.('.tri #swipe'); if (el && !ev.button && !el.dataset.out && !swiping) monte = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, pris: 0 }; });
+document.addEventListener('pointermove', (ev) => {
+  if (!monte || ev.pointerId !== monte.id) return;
+  const { el } = monte, x = ev.clientX - monte.x, y = ev.clientY - monte.y;
+  if (!monte.pris) { if (moved || !el.isConnected) { monte = null; return; } if (y > -5 || -y < Math.abs(x) * 1.5) return; hold = null; moved = swiping = true; monte.pris = y; el.setPointerCapture(ev.pointerId); el.style.transition = 'none'; }
+  const dy = Math.min(0, y - monte.pris); monte.dy = dy; el.style.transform = `translateY(${dy}px)`; el.querySelector('.motpause').style.opacity = Math.min(1, -dy / 75);
+});
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (ev) => {
+  if (!monte || ev.pointerId !== monte.id) return; const { el, pris, dy = 0, y, t } = monte; monte = null; if (!pris) return;
+  if (n === 'pointerup' && ev.clientY < y && dy < 0 && lance(ev.clientY - y, ev.timeStamp - t)) return triMonte(dy);
+  el.style.transition = 'transform .18s'; el.style.transform = ''; el.querySelector('.motpause').style.opacity = 0; setTimeout(endSwipe, 180);
+});

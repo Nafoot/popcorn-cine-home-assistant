@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.0
+
+- Sort forgotten shows: in Shows, a button goes through the shows you have not watched for two months, one card at a time. Swipe right to resume, left to remove, up to pause.
+- Tri des séries oubliées : dans Séries, un bouton fait défiler celles que tu n’as pas regardées depuis deux mois. Glisse à droite pour reprendre, à gauche pour retirer, vers le haut pour mettre en pause.
+
 ## 0.22.0
 
 - New card for your Home Assistant dashboard: your next episodes, to watch and upcoming, without opening the app. Turn it on in Profile, Settings, “Dashboard card”. It is off by default, because every account on your Home Assistant can see what it shows.

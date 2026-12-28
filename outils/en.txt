@@ -1042,3 +1042,17 @@ Chacun y voit ses propres épisodes s’il a activé la carte. Les données sont
 Tes prochains épisodes, à voir et à venir, sur ton tableau de bord Home Assistant, sans ouvrir l’appli. => Your next episodes, to watch and upcoming, on your Home Assistant dashboard, without opening the app.
 Montrer mes prochains épisodes => Show my next episodes
 Tous les comptes de ce Home Assistant pourront les voir. => Every account on this Home Assistant will be able to see them.
+Trier les séries oubliées · => Sort forgotten shows ·
+Trier les séries oubliées => Sort forgotten shows
+Trier aussi les séries pas commencées => Sort shows not started too
+Séries pas commencées => Shows not started
+Séries oubliées => Forgotten shows
+La dernière => Last one
+Jamais commencée => Never started
+Rien coché depuis => Nothing checked off for
+C’est trié. => All sorted.
+Aucune série en attente. => No show waiting.
+Aucune série oubliée. => No forgotten show.
+Revenir à mes séries => Back to my shows
+Glisse à droite, à gauche ou vers le haut. => Swipe right, left or up.
+Mettre en pause => Pause

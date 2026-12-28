@@ -315,3 +315,7 @@ svg.i{width:18px;height:18px}
 /* titres attendus : compte à rebours */
 .comptes{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;margin-bottom:8px}.comptes::-webkit-scrollbar{display:none}.compte{flex:none;display:flex;gap:12px;align-items:center;width:230px;min-width:0;padding:8px 12px 8px 8px;border-radius:14px;background:#33215e80;text-decoration:none;color:inherit}.compte:only-child{width:100%}.compte .thumb{flex:none;width:48px;height:72px;border-radius:8px}.compte>span:last-child{min-width:0;display:flex;flex-direction:column;gap:2px}.compte b{font-size:22px;line-height:1.1;color:var(--accent)}.compte b.flou{font-size:15px}.compte strong{font-size:14px;line-height:1.25;overflow-wrap:anywhere}.compte small{color:var(--muted);font-size:12.5px}
 .etoile[aria-pressed=true],.attendre[aria-pressed=true]{color:var(--accent)}.seance .etoile{background:none}.attendre{width:100%}
+/* tri des séries oubliées */
+.tri .fleche{width:58px}.tri .swipe.billet{width:clamp(190px,calc((100dvh - 430px)/1.5),288px);touch-action:none}.tri .pioche{justify-content:center}.tri .apres{display:none}
+.tri .deck{align-items:center;gap:14px}.tripause{display:flex;align-items:center;gap:8px}.tri .acts{justify-content:center;flex-wrap:wrap}.tri .said{text-align:center}
+.motpause{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;background:#4c1d95b8;font-size:20px;font-weight:700;opacity:0;pointer-events:none}
