@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.1
+
+- The long press menu can also recommend the title to a friend.
+- Le menu de l'appui long permet aussi de conseiller le titre à un ami.
+
 ## 0.26.0
 
 - The poster you tap grows into the title's page, and returns to its place when you go back. Rows stay where you left them.

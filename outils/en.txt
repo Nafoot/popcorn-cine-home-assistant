@@ -1074,3 +1074,4 @@ Enlever des favoris => Remove from favorites
 Mettre en favori => Add to favorites
 Mettre dans une liste => Add to a list
 Ouvrir la fiche => Open the page
+Conseiller à un ami => Recommend to a friend
