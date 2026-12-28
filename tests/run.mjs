@@ -62,7 +62,7 @@ const state = async (u) => (await app('/api/state', {}, u)).json();
 assert.equal((await state()).watches.length, 3); assert.equal((await state(B)).watches.length, 0); assert.equal((await state(B)).hasKey, true);
 
 // casting : la carte à glisser suit une personne, puis l'annulation l'enlève
-await go('decouvrir'); await f.click('[data-a=disc][data-v=p]'); await f.click('.fleche.oui'); await p.waitForTimeout(1300); assert.equal((await state()).stars[0].name, 'Vedette 1'); await shot(p, 'visages'); await f.click('[data-a=deckundo]'); await p.waitForTimeout(600); assert.equal((await state()).stars.length, 0); await f.click('[data-a=disc][data-v=s]');
+await go('decouvrir'); await f.click('[data-a=disc][data-v=p]'); await f.click('.fleche.oui'); await p.waitForTimeout(1700); assert.equal((await state()).stars[0].name, 'Vedette 1'); await shot(p, 'visages'); await f.click('[data-a=deckundo]'); await p.waitForTimeout(600); assert.equal((await state()).stars.length, 0); await f.click('[data-a=disc][data-v=s]');
 
 // lecteur : adresse affichée, puis lecture Plex
 await go('lecteurs'); await f.click('[data-a=synew]'); await f.waitForSelector('#syurl'); const hook = await f.inputValue('#syurl'); assert.match(hook, /^http:\/\/homeassistant\.local:9377\/hook\/[0-9a-f]{48}$/); await f.click('[data-a=sycopy]'); await shot(p, 'lecteurs');

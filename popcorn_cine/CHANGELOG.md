@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.2
+
+- Tickets now tear much more visibly, on the swipe cards and in the lists.
+- Tap the logo at the top left to knock the snow down.
+- Less snow on tickets that follow each other in a list.
+- Les tickets se déchirent de façon bien plus visible, sur les cartes à glisser et dans les listes.
+- Touche le logo en haut à gauche pour faire tomber la neige.
+- Moins de neige sur les tickets qui se suivent dans une liste.
+
 ## 0.15.1
 
 - Shake your phone to knock the piles of snow down. On iPhone, allow it first in Settings, under “Winter snow”. Phones only share their movements when Home Assistant is opened over HTTPS.

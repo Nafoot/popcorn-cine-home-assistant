@@ -210,7 +210,7 @@ const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button 
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
 // barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
 const HAUT = [['explorer', 'Browse'], ['assistant', 'AI assistant'], ['notifications', 'Notifications']];
-const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
+const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné" data-a="tombe" style="cursor:pointer"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
 const size = () => { const z = +pref.get('taille', 120); return z >= 90 && z <= 170 ? z : 120; };
 const setSize = () => document.documentElement.style.setProperty('--p', size() / 120);
 const sizer = () => `<label class="taille"><span aria-hidden="true">A</span><input id="taille" type="range" min="90" max="170" step="5" value="${size()}" aria-label="Page size" aria-valuetext="${size()} %"><b aria-hidden="true">A</b></label>`;
@@ -438,26 +438,30 @@ const BUMPS = [1, .86, 1.04, .9, 1.06, .84, 1, .93, 1.07, .87, 1.02, .9, 1.05, .
 const outline = (c, p) => { const w = c.offsetWidth || 320, hh = c.offsetHeight || 140, R = Math.min(w, hh) * .46; return `polygon(${BUMPS.map((b, i) => { const a = i / 24 * 2 * Math.PI, X = Math.cos(a), Y = Math.sin(a), k = Math.min(w / 2 / Math.abs(X || 1e-6), hh / 2 / Math.abs(Y || 1e-6)), l = (k * (1 - p) + R * b * p) * (1 - p * (i % 2 ? .16 : .03) * (1 - p)) * (p < .02 ? 1.3 : 1); return `${(w / 2 + X * l).toFixed(1)}px ${(hh / 2 + Y * l).toFixed(1)}px`; }).join(',')})`; };
 const crumple = (c, p) => { c.querySelector('.plis').style.opacity = Math.min(1, p * 1.7); c.style.clipPath = p > .02 ? outline(c, p) : ''; };
 // Ticket déchiré : `p` va de 0 à 1. La déchirure avance de gauche à droite le long des pointillés, et le talon s'écarte.
-const JAG = [9, 4, 12, 6, 14, 5, 10, 3, 13, 7, 11, 4, 14, 6, 9, 3, 12, 5, 13, 8, 4, 11, 6, 14, 5, 10, 3, 12, 7];
+const JAG = [12, 4, 17, 7, 19, 5, 14, 3, 18, 9, 15, 4, 19, 7, 12, 3, 17, 6, 18, 10, 4, 15, 7, 19, 5, 14, 3, 17, 9];
 function rip(c, p) {
   const top = c.querySelector('.go'), stub = c.querySelector('.souche'), n = JAG.length - 1, far = Math.min(1, p * 1.6), cut = (i) => i / n <= far ? JAG[i] : 0;
   c.style.setProperty('--r', far * 100 + '%');
   if (!p) { top.style.clipPath = stub.style.clipPath = stub.style.transform = ''; return; }
   top.style.clipPath = `polygon(0 0,100% 0,${JAG.map((_, i) => `${((n - i) / n * 100).toFixed(1)}% calc(100% - ${cut(n - i)}px)`).join(',')})`;
-  stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && 15 - cut(i)}px`).join(',')},100% 100%,0 100%)`;
-  stub.style.transform = `rotate(${(-9 * p * p).toFixed(2)}deg)`;
+  stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && 20 - cut(i)}px`).join(',')},100% 100%,0 100%)`;
+  stub.style.transform = `rotate(${(-12 * p * p).toFixed(2)}deg)`;
 }
 function ripTo(c, from, to, ms, then) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / ms); rip(c, from + (to - from) * q); if (q < 1) requestAnimationFrame(step); else then?.(); }; step(); }
-// Le talon se détache d'un coup sec et tombe, le ticket part, des bouts de papier volent.
-function snap(c) {
-  const top = c.querySelector('.go'), stub = c.querySelector('.souche'), o = { duration: 640, fill: 'forwards' };
-  stub.animate([{ transform: 'rotate(-9deg)' }, { transform: 'translate(-8px,30px) rotate(-13deg)', offset: .18, easing: 'linear' }, { transform: 'translate(-10px,38px) rotate(-14deg)', opacity: 1, offset: .6, easing: 'ease-in' }, { transform: 'translate(-30px,150px) rotate(-32deg)', opacity: 0 }], o);
-  const go = [{ transform: 'none' }, { transform: 'translateY(-14px) rotate(2deg)', offset: .18 }, { transform: 'translateY(-12px) rotate(1.5deg)', opacity: 1, offset: .6, easing: 'ease-in' }, { transform: 'translate(45%,-34px) rotate(10deg)', opacity: 0 }];
-  top.animate(go, o); const tas = c.querySelector('.tas'); if (tas) { tas.style.transformOrigin = `50% ${top.offsetHeight / 2}px`; tas.animate(go, { ...o, composite: 'add' }); } // la neige posée dessus suit le haut du ticket
-  for (let i = 0; i < 10; i++) {
-    const b = document.createElement('i'), x = (Math.random() - .5) * 120, y = 50 + Math.random() * 90; b.className = 'bout'; b.style.left = 4 + i * 9 + '%'; b.style.top = top.offsetHeight + 'px'; c.append(b);
-    b.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * .6}px,${-20 - Math.random() * 45}px) rotate(${x * 3}deg)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${x}px,${y}px) rotate(${x * 8}deg)`, opacity: 0 }], o);
+// Bouts de papier le long de la déchirure : `at(i)` donne la place du bout i.
+function scraps(c, n, at, ms, far = 1) {
+  for (let i = 0; i < n; i++) {
+    const b = document.createElement('i'), x = (Math.random() - .5) * 170 * far, y = (70 + Math.random() * 120) * far; b.className = 'bout'; [b.style.left, b.style.top] = at(i); c.append(b);
+    b.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * .6}px,${(-25 - Math.random() * 60) * far}px) rotate(${x * 3}deg)`, opacity: 1, offset: .3, easing: 'ease-in' }, { transform: `translate(${x}px,${y}px) rotate(${x * 8}deg)`, opacity: 0 }], { duration: ms, fill: 'forwards' });
   }
+}
+// Le talon se détache d'un coup sec, reste un instant bien séparé, puis tombe pendant que le ticket part.
+function snap(c) {
+  const top = c.querySelector('.go'), stub = c.querySelector('.souche'), o = { duration: 950, fill: 'forwards' };
+  stub.animate([{ transform: 'rotate(-12deg)' }, { transform: 'translate(-10px,34px) rotate(-17deg) scale(1.04)', offset: .14, easing: 'linear' }, { transform: 'translate(-12px,42px) rotate(-18deg) scale(1.04)', opacity: 1, offset: .68, easing: 'ease-in' }, { transform: 'translate(-40px,190px) rotate(-42deg)', opacity: 0 }], o);
+  const go = [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(3.5deg)', offset: .14 }, { transform: 'translateY(-30px) rotate(3deg)', opacity: 1, offset: .68, easing: 'ease-in' }, { transform: 'translate(55%,-60px) rotate(14deg)', opacity: 0 }];
+  top.animate(go, o); const tas = c.querySelector('.tas'); if (tas) { tas.style.transformOrigin = `50% ${top.offsetHeight / 2}px`; tas.animate(go, { ...o, composite: 'add' }); } // la neige posée dessus suit le haut du ticket
+  scraps(c, 14, (i) => [3 + i * 6.8 + '%', top.offsetHeight + 'px'], 950);
 }
 let unfold = false; // la prochaine carte affichée revient en boule et se déplie
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
@@ -523,11 +527,11 @@ const endSwipe = () => { swiping = false; if (late) { late = false; render(); } 
 function fly(add, p = 0, dx = 0) {
   const el = $('#swipe'), k = deckKind();
   if (!el || el.dataset.out || swiping && !dx) return;
-  const end = () => { swiping = false; late = false; decide(k, add); render(); };
-  if (still()) return end();
-  swiping = true; el.dataset.out = 1;
-  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu'); ripTo(el, p, 1, 300, () => snap(el)); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
-  setTimeout(end, add ? 960 : 720);
+  const end = () => { swiping = false; late = false; if (!add) decide(k, add); render(); };
+  if (still()) { if (add) decide(k, add); return end(); }
+  swiping = true; el.dataset.out = 1; if (add) decide(k, add); // enregistré tout de suite, redessiné après la déchirure
+  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu'); ripTo(el, p, 1, 420, () => snap(el)); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
+  setTimeout(end, add ? 1380 : 720);
 }
 let hold = null, moved = false;
 document.addEventListener('pointerdown', (ev) => { moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
@@ -721,7 +725,7 @@ const keyForm = '<label class="small" for="key"><b>TMDB key</b></label><input id
 const credit = '<img class="tmdb" alt="TMDB" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgMjczLjQyIDM1LjUyIj48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6dXJsKCNsaW5lYXItZ3JhZGllbnQpO308L3N0eWxlPjxsaW5lYXJHcmFkaWVudCBpZD0ibGluZWFyLWdyYWRpZW50IiB5MT0iMTcuNzYiIHgyPSIyNzMuNDIiIHkyPSIxNy43NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzkwY2VhMSIvPjxzdG9wIG9mZnNldD0iMC41NiIgc3RvcC1jb2xvcj0iIzNjYmVjOSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzAwYjNlNSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5Bc3NldCAzPC90aXRsZT48ZyBpZD0iTGF5ZXJfMiIgZGF0YS1uYW1lPSJMYXllciAyIj48ZyBpZD0iTGF5ZXJfMS0yIiBkYXRhLW5hbWU9IkxheWVyIDEiPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTE5MS44NSwzNS4zN2g2My45QTE3LjY3LDE3LjY3LDAsMCwwLDI3My40MiwxNy43aDBBMTcuNjcsMTcuNjcsMCwwLDAsMjU1Ljc1LDBoLTYzLjlBMTcuNjcsMTcuNjcsMCwwLDAsMTc0LjE4LDE3LjdoMEExNy42NywxNy42NywwLDAsMCwxOTEuODUsMzUuMzdaTTEwLjEsMzUuNDJoNy44VjYuOTJIMjhWMEgwdjYuOUgxMC4xWm0yOC4xLDBINDZWOC4yNWguMUw1NS4wNSwzNS40aDZMNzAuMyw4LjI1aC4xVjM1LjRoNy44VjBINjYuNDVsLTguMiwyMy4xaC0uMUw1MCwwSDM4LjJaTTg5LjE0LjEyaDExLjdhMzMuNTYsMzMuNTYsMCwwLDEsOC4wOCwxLDE4LjUyLDE4LjUyLDAsMCwxLDYuNjcsMy4wOCwxNS4wOSwxNS4wOSwwLDAsMSw0LjUzLDUuNTIsMTguNSwxOC41LDAsMCwxLDEuNjcsOC4yNSwxNi45MSwxNi45MSwwLDAsMS0xLjYyLDcuNTgsMTYuMywxNi4zLDAsMCwxLTQuMzgsNS41LDE5LjI0LDE5LjI0LDAsMCwxLTYuMzUsMy4zNywyNC41MywyNC41MywwLDAsMS03LjU1LDEuMTVIODkuMTRabTcuOCwyOC4yaDRhMjEuNjYsMjEuNjYsMCwwLDAsNS0uNTVBMTAuNTgsMTAuNTgsMCwwLDAsMTEwLDI2YTguNzMsOC43MywwLDAsMCwyLjY4LTMuMzUsMTEuOSwxMS45LDAsMCwwLDEtNS4wOCw5Ljg3LDkuODcsMCwwLDAtMS00LjUyLDkuMTcsOS4xNywwLDAsMC0yLjYzLTMuMThBMTEuNjEsMTEuNjEsMCwwLDAsMTA2LjIyLDhhMTcuMDYsMTcuMDYsMCwwLDAtNC42OC0uNjNoLTQuNlpNMTMzLjA5LjEyaDEzLjJhMzIuODcsMzIuODcsMCwwLDEsNC42My4zMywxMi42NiwxMi42NiwwLDAsMSw0LjE3LDEuMyw3Ljk0LDcuOTQsMCwwLDEsMywyLjcyLDguMzQsOC4zNCwwLDAsMSwxLjE1LDQuNjUsNy40OCw3LjQ4LDAsMCwxLTEuNjcsNSw5LjEzLDkuMTMsMCwwLDEtNC40MywyLjgyVjE3YTEwLjI4LDEwLjI4LDAsMCwxLDMuMTgsMSw4LjUxLDguNTEsMCwwLDEsMi40NSwxLjg1LDcuNzksNy43OSwwLDAsMSwxLjU3LDIuNjIsOS4xNiw5LjE2LDAsMCwxLC41NSwzLjIsOC41Miw4LjUyLDAsMCwxLTEuMiw0LjY4LDkuMzIsOS4zMiwwLDAsMS0zLjEsM0ExMy4zOCwxMy4zOCwwLDAsMSwxNTIuMzIsMzVhMjIuNSwyMi41LDAsMCwxLTQuNzMuNWgtMTQuNVptNy44LDE0LjE1aDUuNjVhNy42NSw3LjY1LDAsMCwwLDEuNzgtLjIsNC43OCw0Ljc4LDAsMCwwLDEuNTctLjY1LDMuNDMsMy40MywwLDAsMCwxLjEzLTEuMiwzLjYzLDMuNjMsMCwwLDAsLjQyLTEuOEEzLjMsMy4zLDAsMCwwLDE1MSw4LjZhMy40MiwzLjQyLDAsMCwwLTEuMjMtMS4xM0E2LjA3LDYuMDcsMCwwLDAsMTQ4LDYuOWE5LjksOS45LDAsMCwwLTEuODUtLjE4aC01LjNabTAsMTQuNjVoN2E4LjI3LDguMjcsMCwwLDAsMS44My0uMiw0LjY3LDQuNjcsMCwwLDAsMS42Ny0uNywzLjkzLDMuOTMsMCwwLDAsMS4yMy0xLjMsMy44LDMuOCwwLDAsMCwuNDctMS45NSwzLjE2LDMuMTYsMCwwLDAtLjYyLTIsNCw0LDAsMCwwLTEuNTgtMS4xOCw4LjIzLDguMjMsMCwwLDAtMi0uNTUsMTUuMTIsMTUuMTIsMCwwLDAtMi4wNS0uMTVoLTUuOVoiLz48L2c+PC9nPjwvc3ZnPg=="><p class="muted small">This product uses the TMDB API but is not endorsed or certified by TMDB. Titles and images: <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Streaming availability: JustWatch.</p>';
 pages.reglages = () => `<div class="setup"><h1>Settings</h1><div class="box"><label class="small" for="name"><b>Your first name</b></label><input id="name" type="text" maxlength="50" value="${esc(S.name)}"><button class="btn" data-a="name">Save</button></div>
   <div class="box"><b>Notifications</b><p class="muted small">Get new episodes and releases on your phone, even when the app is closed.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/telephone">Manage notifications</a><button class="btn" data-a="xplats">Choose my services</button></div>
-  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Winter snow</b><small class="muted">From December 15 to January 15, snow falls and piles up in the app. Shake your phone to knock the piles down. This choice applies to this device.</small></span><i aria-hidden="true"></i></button>${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Allow shaking on this iPhone</button>' : ''}</div>
+  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Winter snow</b><small class="muted">From December 15 to January 15, snow falls and piles up in the app. Shake your phone or tap the logo at the top left to knock the piles down. This choice applies to this device.</small></span><i aria-hidden="true"></i></button>${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Allow shaking on this iPhone</button>' : ''}</div>
   <div class="box"><b>Language</b><p class="muted small">Also changes the language of titles and the country used for streaming services.</p><div class="pills">${[['fr', 'Français (France)'], ['en', 'English (US)']].map(([v, l]) => `<button class="pill" data-a="lang" data-v="${v}" aria-pressed="${v === document.documentElement.lang}">${l}</button>`).join('')}</div></div>
   <div class="box"><b>Backup</b><p class="muted small">The file contains your titles, dated viewings, ratings, lists and the people you follow.</p><button class="btn" data-a="export">Download a backup</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restore a backup<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="small"><b>Automatic copies</b></p><p class="muted small">The app makes one every week and keeps the last four.</p><div id="copies">${coView()}</div></div>
   <div class="box"><b>Media players</b><p class="muted small">Plex, Jellyfin or Emby can check off what you finish watching.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/lecteurs">Connect a player</a></div>
@@ -802,7 +806,7 @@ function draw() {
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
   shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
@@ -852,7 +856,7 @@ async function withMeta(id, fn) { try { await needMeta(id); } catch (e) { snack(
 let tears = 0;
 function tear(el, id, ms) {
   const b = el?.closest('.billet'); if (!b || still()) return;
-  tears++; swiping = true; b.classList.add('vu', 'tire'); setTimeout(() => { if (!--tears) { fresh = id; endSwipe(); } }, ms);
+  tears++; swiping = true; b.classList.add('vu', 'tire'); if (b.querySelector(':scope>.souche')) scraps(b, 7, (i) => [b.querySelector('.souche').offsetLeft + 'px', 5 + i * 13 + '%'], 850, .45); setTimeout(() => { if (!--tears) { fresh = id; endSwipe(); } }, ms);
 }
 // saison dont ces épisodes étaient les derniers à voir
 const lastOf = (id, rows) => { for (const n of new Set(rows.map((x) => x.s))) { const l = n && meta(id).seasons.find((x) => x[0] === n)?.[1]; if (l && l.every((e) => seen(id, n, e[0]) || rows.some((x) => x.s === n && x.e === e[0]))) return n; } return 0; };
@@ -892,9 +896,9 @@ const neige = (() => {
     for (let j = -4; j <= 4; j++) { const i = m + j; if (i >= 0 && i < k.h.length && k.h[i] < k.max[i]) { k.h[i] = Math.min(k.max[i], k.h[i] + v * Math.exp(-j * j / 6)); pris = true; } }
     return pris && (k.neuf = true);
   }
-  function creer(l, plafond, rayon) {
-    const n = Math.floor(l / PAS) + 1, a = h() * 7, b = h() * 7, part = .12 + .78 * Math.min(1, duree / PLEIN), k = { l, plafond, rayon, c: toile(l, HAUT + BAS), neuf: true };
-    k.max = Array.from({ length: n }, (_, i) => { const x = i * PAS, bord = Math.min(x, l - x); return plafond * Math.sqrt(Math.max(0, Math.min(1, (bord - 3) / 16))) * (.74 + .16 * Math.sin(x / 31 + a) + .1 * Math.sin(x / 13 + b)); });
+  function creer(l, plafond, rayon, abri) {
+    const n = Math.floor(l / PAS) + 1, a = h() * 7, b = h() * 7, part = .12 + .78 * Math.min(1, duree / PLEIN), k = { l, plafond, rayon, abri, c: toile(l, HAUT + BAS), neuf: true };
+    k.max = Array.from({ length: n }, (_, i) => { const x = i * PAS, bord = Math.min(x, l - x); return (abri ? Math.max(0, Math.sin(x / 42 + b * 3) - .35) * .8 : 1) * plafond * Math.sqrt(Math.max(0, Math.min(1, (bord - 3) / 16))) * (.74 + .16 * Math.sin(x / 31 + a) + .1 * Math.sin(x / 13 + b)); });
     k.h = k.max.map((m) => m * part); k.c.className = 'tas'; k.c.setAttribute('aria-hidden', 'true'); return k;
   }
   function peindre(k) {
@@ -907,11 +911,13 @@ const neige = (() => {
   }
   // replace les tas sur la page : appelé quand elle est redessinée, et deux fois par seconde
   function poser() {
-    if (!actif) return; const fois = {}; vus = [];
+    if (!actif) return; const fois = {}, dessus = []; vus = [];
     document.querySelectorAll(POSE).forEach((e, i) => {
-      if (e.closest('[data-rail],.rail,.carrousel')) return; const r = e.getBoundingClientRect(); if (r.width < 40 || r.bottom < -H || r.top > 2 * H) return;
+      if (e.closest('[data-rail],.rail,.carrousel')) return;
+      // un autre élément juste au-dessus abrite celui-ci : il ne reçoit qu'un peu de neige
+      const r = e.getBoundingClientRect(), abri = dessus.some((q) => Math.abs(r.top - q.bottom) < 16 && r.left < q.right && r.right > q.left); dessus.push(r); if (r.width < 40 || r.bottom < -H || r.top > 2 * H) return;
       const d = e.querySelector('[data-id]')?.dataset, s = e.id || (d ? [d.id, d.s, d.e].join('.') : 'n' + i), rang = fois[s] = (fois[s] || 0) + 1, nom = (e.id === 'nav' ? '' : shown) + '|' + s + '|' + rang, carte = e.id === 'swipe', l = Math.round(carte ? e.offsetWidth : r.width);
-      let k = tas.get(nom); if (!k || k.l !== l) { k?.c.remove(); tas.set(nom, k = creer(l, e.id === 'nav' ? 11 : e.matches('.poster') ? 7 : 9, e.matches('.billet') ? (carte ? 16 : 13) : parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)); }
+      let k = tas.get(nom); if (!k || k.l !== l || k.abri !== abri) { k?.c.remove(); tas.set(nom, k = creer(l, e.id === 'nav' ? 11 : e.matches('.poster') ? 7 : 9, e.matches('.billet') ? (carte ? 16 : 13) : parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, abri)); }
       const hote = carte ? e : couche; if (k.c.parentNode !== hote) hote.append(k.c);
       k.x = r.left; k.y = r.top; k.w = r.width; k.fixe = e.id === 'nav'; k.dy = scrollY; vus.push(k);
       const st = k.c.style; st.position = k.fixe ? 'fixed' : 'absolute'; st.width = carte ? '100%' : l + 'px'; st.left = carte ? 0 : r.left + (k.fixe ? 0 : scrollX) + 'px'; st.top = carte ? -HAUT + 'px' : r.top - HAUT + (k.fixe ? 0 : scrollY) + 'px';
@@ -934,7 +940,7 @@ const neige = (() => {
     });
     if (mottes.length) tomberMottes(dt);
   }
-  // téléphone secoué : les tas se cassent en mottes qui tombent, puis la neige recommence à zéro
+  // téléphone secoué ou logo touché : les tas se cassent en mottes qui tombent, puis la neige recommence à zéro
   function secouer() {
     if (!actif || still()) return; mottes = [];
     for (const k of vus) {
@@ -967,10 +973,11 @@ const neige = (() => {
     addEventListener('resize', taille); addEventListener('devicemotion', bouge); page.observe($('#main'), { childList: true, subtree: true }); cadre.observe($('#main')); minuteur = setInterval(battre, 500); taille(); relance();
   }
   document.addEventListener('visibilitychange', relance);
-  return { regler };
+  return { regler, secouer };
 })();
 const A = {
   neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); },
+  tombe: () => neige.secouer(),
   secousse: () => DeviceMotionEvent.requestPermission().then((r) => snack(r === 'granted' ? 'Allowed: shake your phone.' : 'Your phone refused. You can try again after reopening the app.'), () => snack('Your phone did not answer.')),
   time: (d) => { U.time = d.v; render(); }, grid: () => { U.grid = !U.grid; pref.set('grid', U.grid); render(); }, shut: (d) => { U.shut[d.v] = !U.shut[d.v]; render(); },
   disc: (d) => { U.disc = d.v; U.filter = null; U.more = 0; pref.set('disc', d.v); render(); }, more: () => { U.more++; render(); }, act: (d) => { U.act = d.v; U.more = 0; render(); }, actF: (d) => { U.actF = d.v; U.more = 0; render(); },
@@ -996,7 +1003,7 @@ const A = {
     if (el.closest('.tire')) return; if (el.closest('.fiche') && id[0] === 's') U.open = { n: s }; if (w) { stopRain(); return unmark(id, w, name + ': unchecked'); }
     const end = s ? lastOf(id, [{ s, e }]) : 0;
     const ops = ensure(id), before = trackOp(id, S.tracks[id] ? {} : { st: 'off' }), row = nowRow(id, s, e), prev = s ? eps(m).filter((x) => aired(x) && (x.s < s || x.s === s && x.e < e) && !seen(id, x.s, x.e)) : [];
-    if (d.k !== 'siege') tear(el, id, el.closest('.rows') ? 900 : 450);
+    if (d.k !== 'siege') tear(el, id, el.closest('.rows') ? 1050 : 800);
     if (end || !s) setTimeout(() => { if (seen(id, s, e)) pluie(motif()); }, 300);
     commit([...ops, ['watch', [row]]], end ? `${m.title}: saison ${end} finished!` : name + ': watched', [['unwatch', [row[0]]], ...(ops.length ? [before] : [])], prev.length ? [`Also check off ${prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'}`, () => markMany(id, prev)] : null);
   }),
