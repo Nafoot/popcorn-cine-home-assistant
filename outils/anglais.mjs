@@ -34,7 +34,12 @@ const RAW = {
     ["past > 1 ? `les ${past} personnes passées` : 'la personne passée'", "past > 1 ? `the ${past} skipped people` : 'the skipped person'", 1], ["'Dans ' + sub", "'In ' + sub", 1],
     ["prev.length > 1 ? `les ${prev.length} précédents` : 'le précédent'", "prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'", 1],
     ["` et ${miss.length - 12} autres`", "` and ${miss.length - 12} more`", 1],
-    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 3], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
+    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 4], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
+  ],
+  'bilan-app.js.txt': [
+    ["+ ' h' :", "+ 'h' :", 2], ["'film', 'films'", "'movie', 'movies'", 1], ["'films' : 'film'", "'movies' : 'movie'", 2], ["'journée')", "'day')", 1], ["'jour')", "'day')", 1],
+    ["Voir mon bilan ${yearNow()}", "See my ${yearNow()} in review", 1], ["Ton année ${year}", "Your ${year}", 1],
+    ["`Mon année ${o.year}`", "`My ${o.year}`", 1], ["`Mes titres de ${o.year}`", "`My titles of ${o.year}`", 1], ["`Mes genres de ${o.year}`", "`My genres of ${o.year}`", 1],
   ],
   'people-app.js.txt': [
     ["{ s: 'statistiques',", "{ s: 'statistics',", 1], // pas dans en.txt : c'est aussi le nom d'un outil de l'IA
@@ -70,7 +75,7 @@ Today is \${new Date().toLocaleDateString('en-US', { timeZone: ZONE, weekday: 'l
 // La ponctuation française a des espaces que l'anglais n'a pas.
 const typo = (t) => /[<{]|--/.test(t) && !/ : | ; |« | »/.test(t) ? t : t.replace(/ ([:;])(?= |$|\\n)/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”');
 const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|lue?s?|non|tout|comme|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
-const names = new Set(['vu', 'vu fini', 'Noël', 'Pâques', 'Été', 'téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
+const names = new Set(['vu', 'vu fini', 'Noël', 'Pâques', 'Été', 'téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', '{"format":"suivi-1","date":"', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
 const suspects = [];
 function english(file, src, html) {
   for (const [a, b, n] of [...US.map((x) => [...x, 0]), ...(RAW[file] || [])]) {

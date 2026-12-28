@@ -81,7 +81,13 @@ await f.click('[data-a=iakey][data-v=off]'); await p.waitForTimeout(300); assert
 await go('assistant'); await f.fill('#iaq', 'Que regarder ?'); await f.press('#iaq', 'Enter'); await f.waitForSelector('text=Regarde Vertige.'); assert.equal(await f.locator('text=bla').count(), 0); await shot(p, 'assistant');
 
 // chaque page s'ouvre, et rien ne part vers un site inattendu
-for (const x of ['series', 'films', 'activite', 'profil', 'notifications', 'personne/1', 'reglages']) { await go(x); await shot(p, x.replace('/', '-')); assert.ok((await f.textContent('#main')).length > 20, x); }
+for (const x of ['series', 'films', 'activite', 'profil', 'bilan', 'notifications', 'personne/1', 'reglages']) { await go(x); await shot(p, x.replace('/', '-')); assert.ok((await f.textContent('#main')).length > 20, x); }
+
+// bilan de l'année : les trois images sont dessinées et s'enregistrent
+await go('bilan'); for (const k of ['annee', 'titres', 'genres']) await f.waitForSelector(`[data-vue=${k}] canvas`); { const [d] = await Promise.all([p.waitForEvent('download'), f.click('[data-a=bilsave][data-v=annee]')]); assert.match(d.suggestedFilename(), /^popcorn-cine-\d{4}-annee\.png$/); if (SHOTS) await d.saveAs(SHOTS + '/bilan-annee.png'); }
+
+// neige d'hiver : tombe et s'entasse en saison, se coupe dans Réglages
+{ const on = await f.evaluate(() => hiver()); await go('series'); await p.waitForTimeout(3000); assert.equal(await f.locator('#neige').count(), on ? 1 : 0); if (on) assert.ok(await f.locator('.tas').count()); await shot(p, 'neige'); await go('reglages'); await f.click('[data-a=neige]'); assert.equal(await f.locator('#neige,.tas').count(), 0); await f.click('[data-a=neige]'); await p.waitForTimeout(200); assert.equal(await f.locator('#neige').count(), on ? 1 : 0); }
 
 // notifications sur le téléphone : réglées dans Réglages, gardées, essai envoyé
 await go('reglages'); await f.click('a[href="#/telephone"]'); await f.click('[data-v=on]'); await f.waitForSelector('[data-v="to:mobile_app_telephone_d_ana"][aria-checked=true]'); await f.click('[data-v=eve]'); await f.selectOption('#phhour', '18'); await f.click('[data-a=phtest]'); await f.waitForSelector('text=Essai envoyé'); await p.waitForTimeout(400); if (!IMAGE) assert.match(said.join(''), /Le bouton « Vu » fonctionne/); await shot(p, 'telephone');
@@ -108,14 +114,14 @@ user = 'd'.repeat(32); { const c4 = await ctx(390, 844), [q, e] = await visit(c4
 
 // téléphone
 const c2 = await ctx(390, 844), [m, g] = await visit(c2); await m.waitForTimeout(500);
-for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'connexion', 'lecteurs', 'synchro', 'cercle', 'communaute', 'casting', 'telephone', 'notifications']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
+for (const x of ['series', 'serie/5', 'decouvrir', 'profil', 'bilan', 'connexion', 'lecteurs', 'synchro', 'cercle', 'communaute', 'casting', 'telephone', 'notifications']) { await g.evaluate((h) => { location.hash = h; }, '#/' + x); await m.waitForTimeout(450); const w = await g.evaluate(() => document.documentElement.scrollWidth); assert.ok(w <= 390, x + ' déborde : ' + w); await shot(m, 'm-' + x.replace('/', '-')); }
 
 // en anglais : la langue du navigateur, puis celle choisie dans Réglages ; aucun mot français ne doit rester
 user = 'c'.repeat(32); { const c3 = await ctx(1280, 860, 'en-US'), [q, e] = await visit(c3), to = async (h) => { await e.evaluate((x) => { location.hash = x; }, '#/' + h); await q.waitForTimeout(450); };
   assert.equal(await e.evaluate(() => document.documentElement.lang), 'en'); await q.waitForTimeout(1700); assert.match(await e.textContent('.dialog'), /Your statistics are visible/); await shot(q, 'en-avis'); await e.click('text=Hide my statistics'); await q.waitForTimeout(300); await to('serie/5'); await e.click('[data-a=follow]'); await e.waitForSelector('.suivi:text("Following")'); await e.click('[data-a=ftab][data-v=eps]'); await e.click('.check[data-s="1"][data-e="3"]'); await e.click('text=Check off the 2 earlier ones'); await e.click('text=On their air dates'); await q.waitForTimeout(400);
   await to('film/3'); await e.click('[data-a=follow]'); await to('film/2'); await e.click('[data-a=tick]'); await q.waitForTimeout(300);
   const mock = /Drame|Mystère|(Film )?(Le Phare|Ligne de nuit|Orbite basse|Sel et Fer|Vertige|L’Herbier|La Reine|Marais|Cendres)|Actrice \d|Un résumé[^.]*\.|Résumé du film\.|Titre \d-\d|La saga|Français \(France\)|Popcorn Ciné|Léa Drucker|Timothée|César/g, french = /[àâçéèêëîïôûùœ«»]|(^|[\s(])([ldnscj]|qu)’|\b(le|les|des|du|une|et|ou|dans|avec|pour|ton|tes|pas|est|aucune?|jours?|vu|vus|Films|Séries|sur|il y a)\b| [:;?!]/, left = [];
-  for (const x of ['series', 'films', 'activite', 'profil', 'notifications', 'personne/1', 'reglages', 'decouvrir', 'explorer', 'casting', 'serie/5', 'film/2', 'lecteurs', 'connexion', 'synchro', 'cercle', 'communaute', 'assistant', 'telephone']) { await to(x); if (x === 'telephone') await e.click('[data-v=on]'); await q.waitForTimeout(250); await shot(q, 'en-' + x.replace('/', '-')); const t = await e.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('[aria-label],[placeholder]')].flatMap((n) => [n.getAttribute('aria-label') || '', n.placeholder || ''])].join('\n')); for (const l of t.replace(mock, '').split('\n')) if (french.test(l)) left.push(x + ' : ' + l); }
+  for (const x of ['series', 'films', 'activite', 'profil', 'bilan', 'notifications', 'personne/1', 'reglages', 'decouvrir', 'explorer', 'casting', 'serie/5', 'film/2', 'lecteurs', 'connexion', 'synchro', 'cercle', 'communaute', 'assistant', 'telephone']) { await to(x); if (x === 'telephone') await e.click('[data-v=on]'); await q.waitForTimeout(250); await shot(q, 'en-' + x.replace('/', '-')); const t = await e.evaluate(() => [document.body.innerText, ...[...document.querySelectorAll('[aria-label],[placeholder]')].flatMap((n) => [n.getAttribute('aria-label') || '', n.placeholder || ''])].join('\n')); for (const l of t.replace(mock, '').split('\n')) if (french.test(l)) left.push(x + ' : ' + l); }
   assert.deepEqual([...new Set(left)], []); assert.match((await (await app('/api/tmdb/genre/tv/list', {}, user)).text()), /Drama/); assert.equal((await (await send('/api/key', { key: 'x' }, user)).json()).error, 'This key doesn’t look right.');
   await to('connexion'); await e.click('[data-a=iakey]'); await e.waitForSelector('#iaurl'); const path = new URL(await e.inputValue('#iaurl')).pathname, ask = async (name) => (await (await lan(path, { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: {} } })).json()).result.content[0].text;
   for (const n of ['a_voir', 'a_venir', 'mes_titres', 'historique', 'statistiques']) { const t = (await ask(n)).replace(mock, ''); assert.doesNotMatch(t, french, n + ' ' + t); } assert.equal((await send('/api/lang', { lang: 'xx' }, user)).status, 400);
@@ -123,6 +129,9 @@ user = 'c'.repeat(32); { const c3 = await ctx(1280, 860, 'en-US'), [q, e] = awai
 
 // redémarrage : tout est encore là
 await stop(); await start(); assert.equal((await state()).watches.length, 4); assert.equal((await state()).hasKey, true);
+// copies automatiques : faites au démarrage, une par compte
+for (let i = 0; i < 20 && !(await (await app('/api/copies')).json()).length; i++) await new Promise((ok) => setTimeout(ok, 100));
+{ const [c, ...rest] = await (await app('/api/copies')).json(); assert.equal(rest.length, 0); assert.equal(c.views, 4); const v = await (await app('/api/copies/' + c.day)).json(); assert.equal(v.format, 'suivi-1'); assert.deepEqual(v.watches.map((w) => w[0]).sort(), (await state()).watches.map((w) => w[0]).sort()); assert.equal((await app('/api/copies/2001-01-01')).status, 404); }
 await br.close(); ha.close(); await stop();
 assert.deepEqual(errors, []); assert.deepEqual(outside, []);
 console.log('tout est ok'); process.exit(0);

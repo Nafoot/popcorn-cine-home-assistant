@@ -47,6 +47,7 @@ const seen = (id, s = 0, e = 0) => W.get(id)?.get(s + '.' + e);
 function forget() { OF = { at: 0, l: [] }; pref.set('dispo', OF); pref.set('plats', []); S = blank(); Q = []; loaded = false; index(); save(); render(); }
 let demandes = () => []; // redéfini par people-app.js : demandes de partage reçues, affichées avec les notifications
 let conseil = () => ''; // redéfini par people-app.js : bouton d'une fiche pour conseiller ce titre à un proche
+let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
 
 // serveur
@@ -436,6 +437,28 @@ const CREASES = (()=>{let g=7;const al=()=>(g=g*16807%2147483647)/2147483647,X=9
 const BUMPS = [1, .86, 1.04, .9, 1.06, .84, 1, .93, 1.07, .87, 1.02, .9, 1.05, .85, .98, .92, 1.06, .88, 1.03, .86, 1, .94, 1.05, .89];
 const outline = (c, p) => { const w = c.offsetWidth || 320, hh = c.offsetHeight || 140, R = Math.min(w, hh) * .46; return `polygon(${BUMPS.map((b, i) => { const a = i / 24 * 2 * Math.PI, X = Math.cos(a), Y = Math.sin(a), k = Math.min(w / 2 / Math.abs(X || 1e-6), hh / 2 / Math.abs(Y || 1e-6)), l = (k * (1 - p) + R * b * p) * (1 - p * (i % 2 ? .16 : .03) * (1 - p)) * (p < .02 ? 1.3 : 1); return `${(w / 2 + X * l).toFixed(1)}px ${(hh / 2 + Y * l).toFixed(1)}px`; }).join(',')})`; };
 const crumple = (c, p) => { c.querySelector('.plis').style.opacity = Math.min(1, p * 1.7); c.style.clipPath = p > .02 ? outline(c, p) : ''; };
+// Ticket déchiré : `p` va de 0 à 1. La déchirure avance de gauche à droite le long des pointillés, et le talon s'écarte.
+const JAG = [9, 4, 12, 6, 14, 5, 10, 3, 13, 7, 11, 4, 14, 6, 9, 3, 12, 5, 13, 8, 4, 11, 6, 14, 5, 10, 3, 12, 7];
+function rip(c, p) {
+  const top = c.querySelector('.go'), stub = c.querySelector('.souche'), n = JAG.length - 1, far = Math.min(1, p * 1.6), cut = (i) => i / n <= far ? JAG[i] : 0;
+  c.style.setProperty('--r', far * 100 + '%');
+  if (!p) { top.style.clipPath = stub.style.clipPath = stub.style.transform = ''; return; }
+  top.style.clipPath = `polygon(0 0,100% 0,${JAG.map((_, i) => `${((n - i) / n * 100).toFixed(1)}% calc(100% - ${cut(n - i)}px)`).join(',')})`;
+  stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && 15 - cut(i)}px`).join(',')},100% 100%,0 100%)`;
+  stub.style.transform = `rotate(${(-9 * p * p).toFixed(2)}deg)`;
+}
+function ripTo(c, from, to, ms, then) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / ms); rip(c, from + (to - from) * q); if (q < 1) requestAnimationFrame(step); else then?.(); }; step(); }
+// Le talon se détache d'un coup sec et tombe, le ticket part, des bouts de papier volent.
+function snap(c) {
+  const top = c.querySelector('.go'), stub = c.querySelector('.souche'), o = { duration: 640, fill: 'forwards' };
+  stub.animate([{ transform: 'rotate(-9deg)' }, { transform: 'translate(-8px,30px) rotate(-13deg)', offset: .18, easing: 'linear' }, { transform: 'translate(-10px,38px) rotate(-14deg)', opacity: 1, offset: .6, easing: 'ease-in' }, { transform: 'translate(-30px,150px) rotate(-32deg)', opacity: 0 }], o);
+  const go = [{ transform: 'none' }, { transform: 'translateY(-14px) rotate(2deg)', offset: .18 }, { transform: 'translateY(-12px) rotate(1.5deg)', opacity: 1, offset: .6, easing: 'ease-in' }, { transform: 'translate(45%,-34px) rotate(10deg)', opacity: 0 }];
+  top.animate(go, o); const tas = c.querySelector('.tas'); if (tas) { tas.style.transformOrigin = `50% ${top.offsetHeight / 2}px`; tas.animate(go, { ...o, composite: 'add' }); } // la neige posée dessus suit le haut du ticket
+  for (let i = 0; i < 10; i++) {
+    const b = document.createElement('i'), x = (Math.random() - .5) * 120, y = 50 + Math.random() * 90; b.className = 'bout'; b.style.left = 4 + i * 9 + '%'; b.style.top = top.offsetHeight + 'px'; c.append(b);
+    b.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${x * .6}px,${-20 - Math.random() * 45}px) rotate(${x * 3}deg)`, opacity: 1, offset: .35, easing: 'ease-in' }, { transform: `translate(${x}px,${y}px) rotate(${x * 8}deg)`, opacity: 0 }], o);
+  }
+}
 let unfold = false; // la prochaine carte affichée revient en boule et se déplie
 const still = () => matchMedia('(prefers-reduced-motion:reduce)').matches;
 function toss(c, p, dx, way) { // 1 : froisse et jette ; -1 : la boule revient et se déplie
@@ -503,8 +526,8 @@ function fly(add, p = 0, dx = 0) {
   const end = () => { swiping = false; late = false; decide(k, add); render(); };
   if (still()) return end();
   swiping = true; el.dataset.out = 1;
-  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu', 'tire'); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
-  setTimeout(end, add ? 700 : 720);
+  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu'); ripTo(el, p, 1, 300, () => snap(el)); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
+  setTimeout(end, add ? 960 : 720);
 }
 let hold = null, moved = false;
 document.addEventListener('pointerdown', (ev) => { moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
@@ -512,14 +535,14 @@ document.addEventListener('pointermove', (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
   const { el } = hold, dx = hold.dx = ev.clientX - hold.x;
   if (!moved) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(ev.clientY - hold.y)) return; if (!el.isConnected) { hold = null; return; } moved = swiping = true; el.setPointerCapture(ev.pointerId); el.style.transition = 'none'; }
-  el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; crumple(el, hold.p = dx < 0 ? Math.min(.6, -dx / 260) : 0);
+  el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; crumple(el, dx < 0 ? hold.p = Math.min(.6, -dx / 260) : 0); rip(el, dx > 0 ? hold.p = Math.min(.7, dx / 200) : 0);
 });
 const letGo = (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
   const { el, dx, t, p = 0 } = hold; hold = null;
   if (!moved) return;
   if (ev.type === 'pointerup' && (Math.abs(dx) > 90 || Math.abs(dx) > 30 && Math.abs(dx) / (ev.timeStamp - t) > 0.5)) return fly(dx > 0, p, dx);
-  el.style.transition = 'transform .18s'; el.style.transform = ''; crumple(el, 0); setTimeout(endSwipe, 180);
+  el.style.transition = 'transform .18s'; el.style.transform = ''; crumple(el, 0); if (dx > 0) ripTo(el, p, 0, 150); setTimeout(endSwipe, 180);
 };
 document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
 document.addEventListener('click', (ev) => { if (moved && ev.target.closest?.('.swipe')) { ev.preventDefault(); ev.stopPropagation(); } moved = false; }, true);
@@ -683,11 +706,11 @@ const MEDALS = {
 const SCALLOP = Array.from({ length: 73 }, (_, i) => { const a = i * Math.PI / 36, r = 45.5 + 2.5 * Math.cos(a * 12); return `${i ? 'L' : 'M'}${(50 + r * Math.sin(a)).toFixed(1)} ${(50 - r * Math.cos(a)).toFixed(1)}`; }).join('') + 'z';
 const medal = ([l, n, goal, how], i) => { const [c1, c2] = MEDALS[l][0].split(','), ok = n >= goal; return `<li class="medal${ok ? '' : ' no'}"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="mr${i}" x2="1" y2="1"><stop stop-color="#fff3a6"/><stop offset=".45" stop-color="#ffd400"/><stop offset="1" stop-color="#d98200"/></linearGradient><radialGradient id="mf${i}" cx=".35" cy=".25" r=".9"><stop stop-color="${c1}"/><stop offset="1" stop-color="${c2}"/></radialGradient></defs><path fill="url(#mr${i})" d="${SCALLOP}"/><circle cx="50" cy="50" r="39" fill="url(#mf${i})" stroke="#0004" stroke-width="2"/>${MEDALS[l][1]}<path fill="#fff" opacity=".13" d="M13 44a37.5 37.5 0 0 1 74 0C68 34 34 34 13 44z"/></svg><b>${l}</b><span>${how}</span>${ok ? '' : `<i role="img" aria-label="${n} sur ${goal}"><u style="width:${Math.round(100 * n / goal)}%"></u></i><small>${n} / ${goal}</small>`}</li>`; };
 pages.profil = () => {
-  const { all, yr, shows, films, genres, perDay, top, jours } = numbers();
+  const { all, yr: brut, shows, films, genres, perDay, top, jours } = numbers(), yr = bilan(today().slice(0, 4)) || { ...brut, min: brut.ms + brut.mf };
   const badges = [['Premiers pas', all.eps.size + all.films.size, 1, '1 titre vu'], ['Curiosité', shows.length, 5, '5 séries suivies'], ['Accro', all.eps.size, 100, '100 épisodes vus'], ['Marathon', Math.max(0, ...Object.values(perDay)), 10, '10 épisodes en un jour'], ['Cinéphile', all.films.size, 25, '25 films vus'], ['Collection', shows.length + films.length, 50, '50 titres suivis'], ['Une semaine', jours, 7, '7 jours d’affilée'], ['Éclectique', Object.keys(genres).length, 8, '8 genres']];
   const part = (t, l, none) => `<h2>${t}</h2>${l.length ? rail(t, l.map(mine)) : `<p class="muted">${none}</p>`}`, recent = (l) => l.slice().sort((a, b) => S.tracks[a].added < S.tracks[b].added ? 1 : -1), fav = (l) => l.filter((id) => S.tracks[id].fav), name = S.name || 'Moi';
   return `<div>${haut('<span class="grow"></span>', ' tel')}<button class="banner${S.pics?.banner ? ' pic' : ''}"${face('banner')} data-a="pic" data-v="banner" aria-label="Changer l’image du cadre"><i>${ico('cam')}</i></button><div class="me"><button class="ava"${face('avatar')} data-a="pic" data-v="avatar" aria-label="Changer l’image du rond">${S.pics?.avatar ? '' : esc(name[0].toUpperCase())}<i>${ico('cam')}</i></button><h1>${esc(name)}</h1><a class="btn y set" href="#/reglages">${ico('gear')}Réglages</a></div>
-    <div class="prem"><h2>Cette année</h2>${sizer()}</div><div class="zone"><div class="billet an"><div>${[[yr.eps.size.toLocaleString('fr-FR'), 'épisodes'], [yr.films.size, 'films'], [h(yr.ms + yr.mf), 'devant l’écran']].map(([v, k]) => `<span class="chif"><b>${v}</b>${k}</span>`).join('')}</div><span class="souche">${new Date().getFullYear()}</span></div>
+    <div class="prem"><h2>Cette année</h2>${sizer()}</div><div class="zone"><div class="billet an"><div>${[[yr.eps.size.toLocaleString('fr-FR'), 'épisodes'], [yr.films.size, 'films'], [h(yr.min), 'devant l’écran']].map(([v, k]) => `<span class="chif"><b>${v}</b>${k}</span>`).join('')}</div><span class="souche">${new Date().getFullYear()}</span></div>${bilanBtn()}
     <h2>Statistiques</h2>${stat([[jours, 'Jours d’affilée'], [shows.length, 'Séries'], [all.eps.size, 'Épisodes vus'], [h(all.ms), 'Temps séries'], [films.length, 'Films'], [all.films.size, 'Films vus'], [h(all.mf), 'Temps films']])}
     <h2>Badges · ${badges.filter((b) => b[1] >= b[2]).length} sur ${badges.length}</h2><ul class="medals">${badges.map(medal).join('')}</ul>
     ${top.length ? `<h2>Tes genres</h2>${top.map(([g, n]) => `<div class="genre"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / top[0][1] * 100}%"></i></span><b>${n}</b></div>`).join('')}` : ''}
@@ -698,8 +721,9 @@ const keyForm = '<label class="small" for="key"><b>Clé TMDB</b></label><input i
 const credit = '<img class="tmdb" alt="TMDB" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgMjczLjQyIDM1LjUyIj48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6dXJsKCNsaW5lYXItZ3JhZGllbnQpO308L3N0eWxlPjxsaW5lYXJHcmFkaWVudCBpZD0ibGluZWFyLWdyYWRpZW50IiB5MT0iMTcuNzYiIHgyPSIyNzMuNDIiIHkyPSIxNy43NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzkwY2VhMSIvPjxzdG9wIG9mZnNldD0iMC41NiIgc3RvcC1jb2xvcj0iIzNjYmVjOSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzAwYjNlNSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5Bc3NldCAzPC90aXRsZT48ZyBpZD0iTGF5ZXJfMiIgZGF0YS1uYW1lPSJMYXllciAyIj48ZyBpZD0iTGF5ZXJfMS0yIiBkYXRhLW5hbWU9IkxheWVyIDEiPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTE5MS44NSwzNS4zN2g2My45QTE3LjY3LDE3LjY3LDAsMCwwLDI3My40MiwxNy43aDBBMTcuNjcsMTcuNjcsMCwwLDAsMjU1Ljc1LDBoLTYzLjlBMTcuNjcsMTcuNjcsMCwwLDAsMTc0LjE4LDE3LjdoMEExNy42NywxNy42NywwLDAsMCwxOTEuODUsMzUuMzdaTTEwLjEsMzUuNDJoNy44VjYuOTJIMjhWMEgwdjYuOUgxMC4xWm0yOC4xLDBINDZWOC4yNWguMUw1NS4wNSwzNS40aDZMNzAuMyw4LjI1aC4xVjM1LjRoNy44VjBINjYuNDVsLTguMiwyMy4xaC0uMUw1MCwwSDM4LjJaTTg5LjE0LjEyaDExLjdhMzMuNTYsMzMuNTYsMCwwLDEsOC4wOCwxLDE4LjUyLDE4LjUyLDAsMCwxLDYuNjcsMy4wOCwxNS4wOSwxNS4wOSwwLDAsMSw0LjUzLDUuNTIsMTguNSwxOC41LDAsMCwxLDEuNjcsOC4yNSwxNi45MSwxNi45MSwwLDAsMS0xLjYyLDcuNTgsMTYuMywxNi4zLDAsMCwxLTQuMzgsNS41LDE5LjI0LDE5LjI0LDAsMCwxLTYuMzUsMy4zNywyNC41MywyNC41MywwLDAsMS03LjU1LDEuMTVIODkuMTRabTcuOCwyOC4yaDRhMjEuNjYsMjEuNjYsMCwwLDAsNS0uNTVBMTAuNTgsMTAuNTgsMCwwLDAsMTEwLDI2YTguNzMsOC43MywwLDAsMCwyLjY4LTMuMzUsMTEuOSwxMS45LDAsMCwwLDEtNS4wOCw5Ljg3LDkuODcsMCwwLDAtMS00LjUyLDkuMTcsOS4xNywwLDAsMC0yLjYzLTMuMThBMTEuNjEsMTEuNjEsMCwwLDAsMTA2LjIyLDhhMTcuMDYsMTcuMDYsMCwwLDAtNC42OC0uNjNoLTQuNlpNMTMzLjA5LjEyaDEzLjJhMzIuODcsMzIuODcsMCwwLDEsNC42My4zMywxMi42NiwxMi42NiwwLDAsMSw0LjE3LDEuMyw3Ljk0LDcuOTQsMCwwLDEsMywyLjcyLDguMzQsOC4zNCwwLDAsMSwxLjE1LDQuNjUsNy40OCw3LjQ4LDAsMCwxLTEuNjcsNSw5LjEzLDkuMTMsMCwwLDEtNC40MywyLjgyVjE3YTEwLjI4LDEwLjI4LDAsMCwxLDMuMTgsMSw4LjUxLDguNTEsMCwwLDEsMi40NSwxLjg1LDcuNzksNy43OSwwLDAsMSwxLjU3LDIuNjIsOS4xNiw5LjE2LDAsMCwxLC41NSwzLjIsOC41Miw4LjUyLDAsMCwxLTEuMiw0LjY4LDkuMzIsOS4zMiwwLDAsMS0zLjEsM0ExMy4zOCwxMy4zOCwwLDAsMSwxNTIuMzIsMzVhMjIuNSwyMi41LDAsMCwxLTQuNzMuNWgtMTQuNVptNy44LDE0LjE1aDUuNjVhNy42NSw3LjY1LDAsMCwwLDEuNzgtLjIsNC43OCw0Ljc4LDAsMCwwLDEuNTctLjY1LDMuNDMsMy40MywwLDAsMCwxLjEzLTEuMiwzLjYzLDMuNjMsMCwwLDAsLjQyLTEuOEEzLjMsMy4zLDAsMCwwLDE1MSw4LjZhMy40MiwzLjQyLDAsMCwwLTEuMjMtMS4xM0E2LjA3LDYuMDcsMCwwLDAsMTQ4LDYuOWE5LjksOS45LDAsMCwwLTEuODUtLjE4aC01LjNabTAsMTQuNjVoN2E4LjI3LDguMjcsMCwwLDAsMS44My0uMiw0LjY3LDQuNjcsMCwwLDAsMS42Ny0uNywzLjkzLDMuOTMsMCwwLDAsMS4yMy0xLjMsMy44LDMuOCwwLDAsMCwuNDctMS45NSwzLjE2LDMuMTYsMCwwLDAtLjYyLTIsNCw0LDAsMCwwLTEuNTgtMS4xOCw4LjIzLDguMjMsMCwwLDAtMi0uNTUsMTUuMTIsMTUuMTIsMCwwLDAtMi4wNS0uMTVoLTUuOVoiLz48L2c+PC9nPjwvc3ZnPg=="><p class="muted small">This product uses the TMDB API but is not endorsed or certified by TMDB. Titres et images : <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Offres de visionnage : JustWatch.</p>';
 pages.reglages = () => `<div class="setup"><h1>Réglages</h1><div class="box"><label class="small" for="name"><b>Ton prénom</b></label><input id="name" type="text" maxlength="50" value="${esc(S.name)}"><button class="btn" data-a="name">Enregistrer</button></div>
   <div class="box"><b>Notifications</b><p class="muted small">Reçois les nouveaux épisodes et les sorties sur ton téléphone, même quand l’appli est fermée.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/telephone">Gérer les notifications</a><button class="btn" data-a="xplats">Choisir mes plateformes</button></div>
+  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Neige en hiver</b><small class="muted">Du 21 décembre au 20 mars, la neige tombe et s’entasse dans l’appli. Ce choix vaut pour cet appareil.</small></span><i aria-hidden="true"></i></button></div>
   <div class="box"><b>Langue</b><p class="muted small">Change aussi la langue des titres et le pays des plateformes.</p><div class="pills">${[['fr', 'Français (France)'], ['en', 'English (US)']].map(([v, l]) => `<button class="pill" data-a="lang" data-v="${v}" aria-pressed="${v === document.documentElement.lang}">${l}</button>`).join('')}</div></div>
-  <div class="box"><b>Sauvegarde</b><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes et les personnes que tu suis.</p><button class="btn" data-a="export">Télécharger une sauvegarde</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurer une sauvegarde<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div>
+  <div class="box"><b>Sauvegarde</b><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes et les personnes que tu suis.</p><button class="btn" data-a="export">Télécharger une sauvegarde</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurer une sauvegarde<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="small"><b>Copies automatiques</b></p><p class="muted small">L’appli en fait une chaque semaine et garde les quatre dernières.</p><div id="copies">${coView()}</div></div>
   <div class="box"><b>Lecteurs vidéo</b><p class="muted small">Plex, Jellyfin ou Emby cochent tout seuls ce que tu as fini de regarder.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/lecteurs">Connecter un lecteur</a></div>
   <div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
   <div class="box"><b>Mon cercle</b><p class="muted small">Choisis ce que tes proches voient de ton suivi.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/cercle">Ouvrir mon cercle</a></div>
@@ -788,8 +812,8 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Explorer</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
-  fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1);
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone', 'bilan'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1);
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
@@ -855,7 +879,75 @@ function pluie(nom){
  const pas=t=>{t0||=t;const e=t-t0,dt=Math.min(.05,av?(t-av)/1000:0);av=t;if(e>fin)return stopRain();g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);const voile=Math.min(1,(fin-e)/700);
   for(const o of l){if(canon){o.vy+=H*1.25*dt;if(o.vy>vit*1.6)o.vy=vit*1.6;o.vx*=1-1.3*dt}o.x+=(o.vx+Math.cos(e/1000*o.f+o.p)*bal)*dt;o.y+=o.vy*dt;o.a+=o.va*dt;if(o.y>H+30||o.y<-40)continue;const q=Math.cos(o.a),s=Math.sin(o.a),ap=canon||bal>30?.35+.65*Math.abs(Math.cos(e/330*o.f+o.p)):1;g.globalAlpha=voile;g.setTransform(q*R,s*R,-s*ap*R,q*ap*R,o.x*R,o.y*R);g.drawImage(o.i,-o.t/2,-o.t/2,o.t,o.t)}
   id=requestAnimationFrame(pas)};id=requestAnimationFrame(pas)}
+// neige d'hiver : des flocons tombent sur la page et s'entassent en haut des tickets, cadres, affiches et du menu
+const hiver = (d = new Date()) => { const n = (d.getMonth() + 1) * 100 + d.getDate(); return n >= 1221 || n <= 320; };
+const neige = (() => {
+  const POSE = '#main .billet:not(.swipe),#swipe,#main .box:not(.suite *),#main .hero,#main .salle,#main .banner,#main .stats,#main .grid .poster,#nav', PAS = 3, HAUT = 14, BAS = 12, PLEIN = 90; // PLEIN : secondes pour un tas presque complet
+  const R = Math.min(2, devicePixelRatio || 1), h = Math.random, tas = new Map();
+  let ciel, g, couche, flocons = [], dessins, vus = [], actif = false, id = 0, av = 0, duree = 0, minuteur, W, H;
+  const toile = (w, y) => { const c = document.createElement('canvas'); c.width = Math.round(w * R); c.height = Math.round(y * R); return c; };
+  const naitre = (y) => { const z = h(); return { d: z > .8 ? 1 + (h() * 2 | 0) : 0, t: z > .8 ? 8 + h() * 4 : 2.5 + z * 4, x: h() * W, y, v: 26 + z * 34, o: .4 + z * .5, b: 8 + h() * 14, f: .4 + h() * .7, p: h() * 7, a: h() * 7, r: (h() - .5) * .8 }; };
+  function ajoute(k, x, v) { // une bosse, arrondie, sans dépasser la hauteur permise à cet endroit
+    const m = Math.round(x / PAS); let pris = false;
+    for (let j = -4; j <= 4; j++) { const i = m + j; if (i >= 0 && i < k.h.length && k.h[i] < k.max[i]) { k.h[i] = Math.min(k.max[i], k.h[i] + v * Math.exp(-j * j / 6)); pris = true; } }
+    return pris && (k.neuf = true);
+  }
+  function creer(l, plafond, rayon) {
+    const n = Math.floor(l / PAS) + 1, a = h() * 7, b = h() * 7, part = .12 + .78 * Math.min(1, duree / PLEIN), k = { l, plafond, rayon, c: toile(l, HAUT + BAS), neuf: true };
+    k.max = Array.from({ length: n }, (_, i) => { const x = i * PAS, bord = Math.min(x, l - x); return plafond * Math.sqrt(Math.max(0, Math.min(1, (bord - 3) / 16))) * (.74 + .16 * Math.sin(x / 31 + a) + .1 * Math.sin(x / 13 + b)); });
+    k.h = k.max.map((m) => m * part); k.c.className = 'tas'; k.c.setAttribute('aria-hidden', 'true'); return k;
+  }
+  function peindre(k) {
+    // la neige suit l'arrondi des coins
+    const coin = (i) => { const x = Math.max(0, k.rayon - Math.min(i * PAS, k.l - i * PAS)); return Math.min(8, k.rayon - Math.sqrt(k.rayon ** 2 - x * x)); }, y = (i) => HAUT + coin(i) - k.h[i];
+    k.neuf = false; const q = k.c.getContext('2d'), n = k.h.length, bas = (i) => HAUT + coin(i) + Math.min(3.5, k.h[i] * .3) * (.6 + .4 * Math.sin(i * PAS / 9 + k.l)); q.setTransform(R, 0, 0, R, 0, 0); q.clearRect(0, 0, k.l, HAUT + BAS);
+    const f = q.createLinearGradient(0, HAUT - k.plafond, 0, HAUT + BAS); f.addColorStop(0, '#fff'); f.addColorStop(.6, '#eef1ff'); f.addColorStop(1, '#c3c8ee'); q.fillStyle = f; q.beginPath(); q.moveTo(0, HAUT + coin(0));
+    for (let i = 1; i < n; i++) q.quadraticCurveTo((i - 1) * PAS, y(i - 1), (i - .5) * PAS, (y(i - 1) + y(i)) / 2);
+    q.lineTo((n - 1) * PAS, y(n - 1)); for (let i = n - 1; i >= 0; i--) q.lineTo(i * PAS, bas(i)); q.fill();
+  }
+  // replace les tas sur la page : appelé quand elle est redessinée, et deux fois par seconde
+  function poser() {
+    if (!actif) return; const fois = {}; vus = [];
+    document.querySelectorAll(POSE).forEach((e, i) => {
+      if (e.closest('[data-rail],.rail,.carrousel')) return; const r = e.getBoundingClientRect(); if (r.width < 40 || r.bottom < -H || r.top > 2 * H) return;
+      const d = e.querySelector('[data-id]')?.dataset, s = e.id || (d ? [d.id, d.s, d.e].join('.') : 'n' + i), rang = fois[s] = (fois[s] || 0) + 1, nom = (e.id === 'nav' ? '' : shown) + '|' + s + '|' + rang, carte = e.id === 'swipe', l = Math.round(carte ? e.offsetWidth : r.width);
+      let k = tas.get(nom); if (!k || k.l !== l) { k?.c.remove(); tas.set(nom, k = creer(l, e.id === 'nav' ? 11 : e.matches('.poster') ? 7 : 9, e.matches('.billet') ? (carte ? 16 : 13) : parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0)); }
+      const hote = carte ? e : couche; if (k.c.parentNode !== hote) hote.append(k.c);
+      k.x = r.left; k.y = r.top; k.w = r.width; k.fixe = e.id === 'nav'; k.dy = scrollY; vus.push(k);
+      const st = k.c.style; st.position = k.fixe ? 'fixed' : 'absolute'; st.width = carte ? '100%' : l + 'px'; st.left = carte ? 0 : r.left + (k.fixe ? 0 : scrollX) + 'px'; st.top = carte ? -HAUT + 'px' : r.top - HAUT + (k.fixe ? 0 : scrollY) + 'px';
+      if (k.neuf) peindre(k);
+    });
+    const garde = new Set(vus); for (const [n, k] of tas) if (!garde.has(k)) { k.c.remove(); if (tas.size > 250) tas.delete(n); }
+  }
+  function battre() {
+    if (document.hidden) return; if (!hiver()) return regler(); duree += .5;
+    if (!still()) for (const k of vus) if (h() < k.l / 330) ajoute(k, h() * k.l, .9);
+    poser();
+  }
+  function tomber(t) {
+    id = requestAnimationFrame(tomber); const dt = Math.min(.05, av ? (t - av) / 1000 : 0), e = t / 1000; av = t; g.setTransform(R, 0, 0, R, 0, 0); g.clearRect(0, 0, W, H);
+    flocons.forEach((o, i) => {
+      const y0 = o.y; o.y += o.v * dt; o.x += Math.cos(e * o.f + o.p) * o.b * dt; o.a += o.r * dt;
+      for (const k of vus) { const y = k.y - (k.fixe ? 0 : scrollY - k.dy); if (y0 < y && o.y >= y && o.x > k.x && o.x < k.x + k.w && (k.fixe || h() < .35) && ajoute(k, (o.x - k.x) * k.l / k.w, 1 + o.t / 8)) { peindre(k); o.y = H + 99; break; } }
+      if (o.y > H + 12) { flocons[i] = naitre(-12); return; }
+      g.globalAlpha = o.o; const q = Math.cos(o.a) * R, s = Math.sin(o.a) * R; g.setTransform(q, s, -s, q, o.x * R, o.y * R); g.drawImage(dessins[o.d], -o.t / 2, -o.t / 2, o.t, o.t);
+    });
+  }
+  function taille() { W = innerWidth; H = innerHeight; ciel.width = W * R; ciel.height = H * R; flocons = Array.from({ length: Math.min(90, Math.round(26 + W / 20)) }, () => naitre(h() * H)); poser(); }
+  const relance = () => { cancelAnimationFrame(id); av = 0; if (actif && !document.hidden && !still()) id = requestAnimationFrame(tomber); };
+  const page = new MutationObserver(poser), cadre = new ResizeObserver(poser);
+  function regler() {
+    const oui = hiver() && pref.get('neige', true); if (oui === actif) return; actif = oui;
+    if (!oui) { cancelAnimationFrame(id); clearInterval(minuteur); page.disconnect(); cadre.disconnect(); removeEventListener('resize', taille); ciel.remove(); couche.remove(); tas.forEach((k) => k.c.remove()); tas.clear(); vus = []; duree = 0; return; }
+    dessins ||= [(q) => disque(q, 0, 0, 11, '#fff'), flocon('#fff'), flocon('#cfe6ff')].map((d) => { const c = toile(24, 24), q = c.getContext('2d'); q.scale(R, R); q.translate(12, 12); d(q); return c; });
+    ciel = document.createElement('canvas'); ciel.id = 'neige'; ciel.setAttribute('aria-hidden', 'true'); g = ciel.getContext('2d'); couche = document.createElement('div'); couche.id = 'tas'; document.body.append(ciel, couche);
+    addEventListener('resize', taille); page.observe($('#main'), { childList: true, subtree: true }); cadre.observe($('#main')); minuteur = setInterval(battre, 500); taille(); relance();
+  }
+  document.addEventListener('visibilitychange', relance);
+  return { regler };
+})();
 const A = {
+  neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); },
   time: (d) => { U.time = d.v; render(); }, grid: () => { U.grid = !U.grid; pref.set('grid', U.grid); render(); }, shut: (d) => { U.shut[d.v] = !U.shut[d.v]; render(); },
   disc: (d) => { U.disc = d.v; U.filter = null; U.more = 0; pref.set('disc', d.v); render(); }, more: () => { U.more++; render(); }, act: (d) => { U.act = d.v; U.more = 0; render(); }, actF: (d) => { U.actF = d.v; U.more = 0; render(); },
   filter: (d) => { U.filter = d.v ? [d.l, d.v] : null; U.more = 0; render(); scrollTo(0, 0); }, ftab: (d) => { U.ftab = d.v; render(); }, chart: (d) => { U.chart = +d.v; render(); }, open: (d) => { U.open = { n: +d.v }; render(); }, back: () => { trail > 0 ? (trail -= 2, history.back()) : location.hash = '#/decouvrir'; },
@@ -906,21 +998,30 @@ const A = {
   read: (d) => { if (!S.read[d.k]) commit([['read', [d.k], 1]]); }, readall: () => { const l = unread(); if (l.length) commit([['read', l, 1]], 'Tout est marqué comme lu', [['read', l, 0]]); },
   name: () => commit([['name', $('#name').value.trim()]], 'Prénom enregistré'),
   key: async (d, el) => { el.disabled = true; try { await api('api/key', { key: $('#key').value.trim() }); R.clear(); snack('Clé enregistrée'); if (!S.hasKey) { S.hasKey = true; save(); location.hash = '#/decouvrir'; render(); } else $('#key').value = ''; $('#keymsg') && ($('#keymsg').textContent = ''); refresh(); } catch (e) { $('#keymsg').textContent = e.message; } el.disabled = false; },
-  export: () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars })], { type: 'application/json' })); a.download = `popcorn-cine-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); },
+  export: () => saveFile({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars }, today()),
+  coget: async (d) => { try { saveFile(await api('api/copies/' + d.v), d.v); } catch (e) { snack(e.message); } },
+  coask: (d) => modal(`<h2>Restaurer cette copie ?</h2><p><b>${esc(frDate(d.v))}</b></p><p class="muted">Ce qui manque à ton suivi revient, et ce que tu as coché depuis reste. Les notes, les listes et l’état des titres reprennent leur valeur de ce jour-là.</p><button class="btn y" data-a="coback" data-v="${esc(d.v)}">Restaurer</button>`),
+  coback: async (d) => { close(); try { bringBack(await api('api/copies/' + d.v)); } catch (e) { snack(e.message); } },
 };
-async function restore(file) {
-  try {
-    const v = JSON.parse(await file.text()); if (v.format !== 'suivi-1') throw 0;
-    const ops = [];
-    for (const [id, t] of Object.entries(v.tracks)) { ops.push(['track', id, t.st, !!t.fav, t.added]); if (t.meta) ops.push(['meta', id, t.meta, t.at || 0]); }
-    for (let i = 0; i < v.watches.length; i += 2000) ops.push(['watch', v.watches.slice(i, i + 2000)]);
-    for (const [k, n] of Object.entries(v.ratings)) ops.push(['rate', k, n]);
-    for (const [k, l] of Object.entries(v.lists)) ops.push(['list', k, l.name, l.items]);
-    if (v.skips?.length) ops.push(['skip', v.skips, 1]);
-    for (const [k, p] of Object.entries(v.stars || {})) ops.push(['star', k, p.name, p.pic, p.added]);
-    commit(ops, 'Sauvegarde restaurée');
-  } catch { snack('Ce fichier n’est pas une sauvegarde de l’appli.'); }
+const saveFile = (v, day) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(v)], { type: 'application/json' })); a.download = `popcorn-cine-${day}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+async function restore(file) { try { bringBack(JSON.parse(await file.text())); } catch { snack('Ce fichier n’est pas une sauvegarde de l’appli.'); } }
+// Envoie seulement ce qui diffère du suivi actuel : tout réécrire userait la limite gratuite du jour.
+function bringBack(v) {
+  if (v.format !== 'suivi-1') throw new Error('Copie illisible');
+  const ops = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b), have = new Map(S.watches.map((w) => [w[0], w])), watches = v.watches.filter((w) => !same(have.get(w[0]), w)), skips = (v.skips || []).filter((id) => !S.skips[id]);
+  for (const [id, t] of Object.entries(v.tracks)) { const o = S.tracks[id]; if (!o || o.st !== t.st || !!o.fav !== !!t.fav || o.added !== t.added) ops.push(['track', id, t.st, !!t.fav, t.added]); if (t.meta && !o?.meta) ops.push(['meta', id, t.meta, t.at || 0]); }
+  for (let i = 0; i < watches.length; i += 2000) ops.push(['watch', watches.slice(i, i + 2000)]);
+  for (const [k, n] of Object.entries(v.ratings)) if (S.ratings[k] !== n) ops.push(['rate', k, n]);
+  for (const [k, l] of Object.entries(v.lists)) if (S.lists[k]?.name !== l.name || !same(S.lists[k].items, l.items)) ops.push(['list', k, l.name, l.items]);
+  if (skips.length) ops.push(['skip', skips, 1]);
+  for (const [k, p] of Object.entries(v.stars || {})) if (S.stars[k]?.name !== p.name || S.stars[k].pic !== p.pic || S.stars[k].added !== p.added) ops.push(['star', k, p.name, p.pic, p.added]);
+  if (!ops.length) return snack('Rien à restaurer : ton suivi contient déjà tout.');
+  commit(ops, 'Sauvegarde restaurée'); refresh();
 }
+// copies automatiques, faites par le serveur (copies.js)
+let CO = null, coErr = '', coAsk = false;
+const coView = () => { if (!CO && !coErr) loadCopies(); return CO?.length ? CO.map((c) => `<p class="small" style="margin:14px 0 8px"><b>${esc(frDate(c.day))}</b><br><span class="muted">${pl(c.titles, 'titre')} · ${pl(c.views, 'visionnage')}</span></p><div class="bar"><button class="btn grow" data-a="coget" data-v="${esc(c.day)}">Télécharger</button><button class="btn grow" data-a="coask" data-v="${esc(c.day)}">Restaurer</button></div>`).join('') : `<p class="muted small">${coErr ? esc(coErr) : CO ? 'La première copie arrive dans l’heure.' : 'Chargement…'}</p>`; };
+async function loadCopies() { if (coAsk) return; coAsk = true; coErr = ''; try { CO = await api('api/copies'); } catch (e) { coErr = e.message; } coAsk = false; const p = $('#copies'); if (p) p.innerHTML = coView(); }
 
 // import Suite TV
 let IMP = null;
@@ -1146,10 +1247,11 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'q') ev.target.blur();
   if (ev.key === 'Tab' && $('.dialog')) { const f = [...$('.dialog').querySelectorAll('button,input')], a = f[0], z = f[f.length - 1]; if (ev.shiftKey && (document.activeElement === a || document.activeElement === $('.dialog'))) { z.focus(); ev.preventDefault(); } else if (!ev.shiftKey && document.activeElement === z) { a.focus(); ev.preventDefault(); } }
 });
-addEventListener('hashchange', () => { trail++; swiping = false; close();  const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
+addEventListener('hashchange', () => { trail++; swiping = false; close();  const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'reglages') loadCopies(); if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
 addEventListener('online', () => pull());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - pulled > 3e4) pull(); });
 
+neige.regler();
 setSize(); { const l = $('#splash img'); if (l) document.documentElement.style.setProperty('--logo', `url(${l.src})`); } // le logo de l’ouverture sert aussi en haut des pages
 (async () => {
   const [s, q] = [await idb('readonly', (o) => o.get('state')), await idb('readonly', (o) => o.get('queue'))];

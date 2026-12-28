@@ -42,3 +42,5 @@ CREATE TABLE IF NOT EXISTS recos (user TEXT NOT NULL, who TEXT NOT NULL, id TEXT
 CREATE INDEX IF NOT EXISTS recos_who ON recos (who, done, at);
 -- où regarder les films des listes (offers.js), par pays : l = plateformes et jour d'arrivée, last = arrivée la plus récente, day = jour de lecture
 CREATE TABLE IF NOT EXISTS offers (id TEXT NOT NULL, reg TEXT NOT NULL, due INTEGER NOT NULL, day TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', l TEXT NOT NULL DEFAULT '{}', title TEXT NOT NULL DEFAULT '', pic TEXT NOT NULL DEFAULT '', PRIMARY KEY (id, reg)) WITHOUT ROWID;
+-- copies automatiques du suivi (copies.js) : t titres, w0 à w7 visionnages, r notes, l listes, k titres passés, a personnes suivies
+CREATE TABLE IF NOT EXISTS copies (user TEXT NOT NULL, day TEXT NOT NULL, part TEXT NOT NULL, j TEXT NOT NULL, PRIMARY KEY (user, day, part));

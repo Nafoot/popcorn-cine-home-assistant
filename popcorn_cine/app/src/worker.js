@@ -5,10 +5,12 @@ import iaApp from './ia-app.js.txt';
 import imagesApp from './images-app.js.txt';
 import peopleApp from './people-app.js.txt';
 import phoneApp from './phone-app.js.txt';
+import bilanApp from './bilan-app.js.txt';
 import { toolbox, mcp, assistant, access } from './ia.js';
 import { hook, syncApi } from './sync.js';
 import { relay, picture, setPicture } from './images.js';
 import { offersApi, offersTick } from './offers.js';
+import { copiesTick, copiesList, copyOf } from './copies.js';
 import { self, peopleApi, accountOf } from './people.js';
 import { phoneApi } from './phone.js';
 
@@ -23,7 +25,7 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><ima
 const MANIFEST = JSON.stringify({ name: 'Popcorn Ciné', short_name: 'Popcorn Ciné', lang: 'fr', start_url: '/', scope: '/', display: 'standalone', background_color: '#08080a', theme_color: '#08080a', icons: [{ src: '/icon.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-plein.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
 const STATIC = {
   '/': [html, 'text/html; charset=utf-8'], '/app.css': [css, 'text/css; charset=utf-8'], '/app.js': [app, 'text/javascript; charset=utf-8'], '/ia-app.js': [iaApp, 'text/javascript; charset=utf-8'], '/images-app.js': [imagesApp, 'text/javascript; charset=utf-8'],
-  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'],
+  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'],
   '/icon.svg': [ICON, 'image/svg+xml'], '/icon.png': [ICON_PNG, 'image/png'], '/icon-plein.png': [ICON_FULL, 'image/png'], '/logo.png': [LOGO, 'image/png'], '/manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
 };
 const SECURITY = {
@@ -104,6 +106,8 @@ async function api(request, env, url, user) {
     const rest = JSON.stringify({ rev, hasKey, ...who, ratings: r, lists: l, name: n[0]?.value || '', skips: sk.map((x) => x.id), stars, read: read.map((x) => x.id), pics: Object.fromEntries(pics.map((x) => [x.k, x.v])) });
     return new Response(`{"tracks":[${t.map((x) => `[${x.j},${x.meta || 'null'}]`).join(',')}],"watches":[${w.map((x) => x.j.slice(1, -1)).join(',')}],${rest.slice(1)}`, { headers: { ...SECURITY, 'content-type': 'application/json', 'cache-control': 'no-store' } });
   }
+  if (request.method === 'GET' && path === '/api/copies') return json(await copiesList(DB, user));
+  if (request.method === 'GET' && /^\/api\/copies\/\d{4}-\d\d-\d\d$/.test(path)) { const v = await copyOf(DB, user, path.slice(12)); return v ? new Response(v, { headers: { ...SECURITY, 'content-type': 'application/json', 'cache-control': 'no-store' } }) : json({ error: 'Cette copie n’existe plus' }, 404); }
   if (request.method === 'GET' && path === '/api/sync') return json({ ...await syncApi(null, env, user, catalogue(env)), port: await env.publicPort() });
   if (request.method === 'GET' && path === '/api/access') return json({ ...await access(DB, user), port: await env.publicPort() });
   if (request.method === 'GET' && path === '/api/offers') return json(await offersApi(DB, user));

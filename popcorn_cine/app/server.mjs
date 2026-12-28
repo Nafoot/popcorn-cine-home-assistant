@@ -19,6 +19,7 @@ const text = (url) => {
 registerHooks({ load: (url, context, next) => url.endsWith('.txt') ? { format: 'module', shortCircuit: true, source: `export default ${JSON.stringify(text(url))}` } : next(url, context) });
 const APPS = { fr: await import('./src/worker.js'), en: await import('./en/worker.js') };
 const { pairing } = await import('./pairing.mjs');
+const { copiesTick } = await import('./src/copies.js');
 const here = (f) => fileURLToPath(new URL(f, import.meta.url));
 
 const DATA = process.env.POPCORN_DATA || '/data';
@@ -152,5 +153,8 @@ const wanting = () => prepared("SELECT user FROM settings WHERE key='push' AND v
 const pressed = async (action) => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) if (await PHONE[chosen(user) || 'fr'].act(user, action)) return; } catch (e) { console.error('téléphone', e.message); } };
 const everyMinute = async () => { for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } };
 everyMinute(); setInterval(everyMinute, Number(process.env.POPCORN_TICK || 60000)).unref();
+// Copies automatiques du suivi : chaque heure, celles qui sont dues.
+const copies = async () => { try { for (let i = 0; i < 20 && await copiesTick(DB); i++); } catch (e) { console.error('copies', e.message); } };
+copies(); setInterval(copies, 36e5).unref();
 if (!AI) console.log('Assistant non configuré : tout le reste fonctionne.');
 for (const s of ['SIGTERM', 'SIGINT']) process.on(s, () => { for (const x of servers) { x.close(); x.closeAllConnections(); } db.close(); process.exit(0); });

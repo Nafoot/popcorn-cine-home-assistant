@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.15.0
+
+- Your year in review: time spent, shows, movies, genres and months, with three images to share or save. Open Profile, then “See my 2026 in review”. Days with over 16 hours of viewing are titles checked off all at once, such as an import: they are left out, and a button counts them anyway. “This year” on your profile follows the same rule.
+- Snow falls and piles up in the app in winter, from December 21 to March 20. Turn it off in Settings.
+- Automatic backups: the app copies your tracking every week and keeps the last four copies. Settings > Backup lists them, to download or restore. Restoring adds what is missing without duplicates and keeps what you checked off since.
+- Adding a show or movie, or following someone, from the swipe cards now clearly tears the ticket.
+- Ton bilan de l’année : temps passé, séries, films, genres et mois, avec trois images à partager ou à enregistrer. Ouvre Profil, puis « Voir mon bilan 2026 ». Les journées de plus de 16 h de visionnage sont des titres cochés d’un coup, par exemple un import : elles ne sont pas comptées, et un bouton permet de les compter quand même. « Cette année », dans ton profil, suit la même règle.
+- En hiver, du 21 décembre au 20 mars, la neige tombe et s’entasse dans l’appli. Tu peux la couper dans Réglages.
+- Copies automatiques : l’appli copie ton suivi chaque semaine et garde les quatre dernières. Elles sont dans Réglages > Sauvegarde, à télécharger ou à restaurer. Restaurer remet ce qui manque, sans doublon, et garde ce que tu as coché depuis.
+- Ajouter une série ou un film, ou suivre une personne, avec les cartes à glisser déchire maintenant le ticket bien visiblement.
+
 ## 0.14.0
 
 - Know when a movie on your list arrives on one of your streaming services. Pick your services in Settings > Notifications, or in Notifications. Each movie you have not watched is checked once a day, and the news shows up in Notifications and in the daily message on your phone. What is already available when you start is not announced.

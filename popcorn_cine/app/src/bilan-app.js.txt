@@ -1,0 +1,137 @@
+'use strict';
+// Bilan de l'année : chiffres, titres marquants, genres, et trois images à partager (chargé après app.js, dont il utilise les outils)
+// Une journée de plus de 16 h de visionnage n'est pas une vraie journée : ce sont des titres cochés d'un coup (import, rattrapage), dont la vraie date est inconnue.
+const BULK = 16 * 60;
+const yearNow = () => { const d = new Date(); return String(d.getFullYear() - (d.getMonth() ? 0 : 1)); }; // en janvier, on regarde l'année qui vient de finir
+const BIL = {}; // les chiffres affichés, repris par les images
+const recap = (year) => BIL[year] = tally(year, pref.get('bilantout', false));
+function tally(year, whole) {
+  const rts = {}, days = new Map(), rt = (w) => { const m = meta(w[1]); if (w[1][0] === 'f') return m?.rt || 0; const l = rts[w[1]] ||= Object.fromEntries((m?.seasons || []).flatMap(([s, x]) => x.map((e) => [s + '.' + e[0], e[3]]))); return l[w[2] + '.' + w[3]] || m?.rt || 0; };
+  for (const w of S.watches) { if (Math.abs(w[4].slice(0, 4) - year) > 1) continue; const d = dayOf(w[4]); if (d.startsWith(year)) days.has(d) ? days.get(d).push(w) : days.set(d, [w]); }
+  const o = { year, days: 0, min: 0, eps: new Set(), films: new Set(), months: Array(12).fill(0), titles: new Map(), genres: {}, lots: [], lotEps: 0, lotFilms: 0, streak: 0, best: null, imported: false }, kept = [];
+  for (const [d, l] of days) {
+    const big = l.reduce((n, w) => n + (rt(w) || (w[1][0] === 'f' ? 100 : 40)), 0) > BULK;
+    if (big) { o.lots.push(d); for (const w of l) w[1][0] === 'f' ? o.lotFilms++ : o.lotEps++; }
+    if (!big || whole) kept.push([d, l, big]);
+  }
+  kept.sort((a, b) => a[0] < b[0] ? -1 : 1); o.lots.sort();
+  let prev = '', run = 0;
+  for (const [d, l, big] of kept) {
+    let min = 0; const news = new Set();
+    for (const w of l) {
+      const id = w[1], r = rt(w), t = o.titles.get(id) || { id, min: 0, n: new Set() };
+      min += r; t.min += r; t.n.add(w[2] + '.' + w[3]); o.titles.set(id, t); (id[0] === 'f' ? o.films : o.eps).add(id + '/' + w[2] + '.' + w[3]); news.add(id + w[2] + '.' + w[3]); if (/^(st|tt)-/.test(w[0])) o.imported = true;
+      for (const g of meta(id)?.genres || []) o.genres[g] = (o.genres[g] || 0) + r;
+    }
+    o.days++; o.min += min; o.months[+d.slice(5, 7) - 1] += min;
+    if (!big && (!o.best || min > o.best.min)) o.best = { d, min, n: news.size };
+    run = prev && Math.round((local(d) - local(prev)) / 864e5) === 1 ? run + 1 : 1; prev = d; o.streak = Math.max(o.streak, run);
+  }
+  const score = (id) => S.ratings[id] || 0, all = [...o.titles.values()].filter((t) => meta(t.id));
+  o.shows = all.filter((t) => t.id[0] === 's').sort((a, b) => b.min - a.min || b.n.size - a.n.size);
+  // un film ne se voit guère qu'une fois : on met en avant les mieux notés, puis les favoris, puis les plus longs
+  o.movies = all.filter((t) => t.id[0] === 'f').sort((a, b) => score(b.id) - score(a.id) || !!S.tracks[b.id]?.fav - !!S.tracks[a.id]?.fav || b.min - a.min);
+  o.rated = all.filter((t) => score(t.id)).sort((a, b) => score(b.id) - score(a.id) || b.min - a.min).slice(0, 8);
+  o.top = Object.entries(o.genres).filter((g) => g[1]).sort((a, b) => b[1] - a[1]).slice(0, 6);
+  o.empty = !o.eps.size && !o.films.size;
+  return o;
+}
+const yearsSeen = () => { const l = new Set([yearNow()]); for (const w of S.watches) l.add(dayOf(w[4]).slice(0, 4)); return [...l].filter((y) => y <= today().slice(0, 4)).sort().reverse(); };
+const hours = (m) => m >= 600 ? Math.round(m / 60).toLocaleString('fr-FR') + ' h' : dur(Math.round(m)) || '0 min';
+const monthName = (i, how = 'long') => new Date(2026, i, 1).toLocaleDateString('fr-FR', { month: how });
+const dayLong = (d) => local(d).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
+const thousand = (n) => n.toLocaleString('fr-FR');
+const some = (n, a, b) => `${thousand(n)} ${n > 1 ? b : a}`;
+const lotsText = (o) => [o.lotEps && some(o.lotEps, 'épisode', 'épisodes'), o.lotFilms && some(o.lotFilms, 'film', 'films')].filter(Boolean);
+function lotsView(o) {
+  if (!o.lots.length) return '';
+  const on = pref.get('bilantout', false), when = o.lots.length > 5 ? pl(o.lots.length, 'journée') : names(o.lots.map(dayLong));
+  return `<div class="box small lots"><p>${on ? 'Comptés ici' : 'Pas comptés ici'} : <b>${names(lotsText(o))}</b> (${when}).</p><p class="muted">Ils ont été cochés d’un coup, plus de 16 h de visionnage le même jour. L’appli ne sait donc pas quand tu les as vraiment vus.</p><button class="btn" data-a="bilantout">${on ? 'Ne plus les compter' : 'Les compter quand même'}</button></div>`;
+}
+bilan = recap;
+bilanBtn = () => `<a class="btn vers orga" href="#/bilan">${ico('star')}Voir mon bilan ${yearNow()}</a>`;
+const rankRow = (t, i) => { const m = meta(t.id); return `<div class="row billet"><a class="go" href="${link(t.id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="muted small">${pl(t.n.size, 'épisode')} · ${hours(t.min)}</span></span></a><span class="souche rangb">${i + 1}</span></div>`; };
+pages.bilan = (a) => {
+  const year = /^\d{4}$/.test(a || '') ? a : yearNow(), o = recap(year), years = yearsSeen(), max = Math.max(1, ...o.months), full = o.months.indexOf(max);
+  const pick = years.length > 1 ? `<div class="pills ans">${years.map((y) => `<a class="pill" href="#/bilan/${y}"${y === year ? ' aria-current="page"' : ''}>${y}</a>`).join('')}</div>` : '';
+  const head = `<div class="bar" style="margin-top:14px"><h1 class="grow">Ton année ${year}</h1>${sizer()}</div>${pick}`;
+  if (o.empty) return `<div>${head}<p class="empty">Rien à montrer pour ${year}.</p><div class="zone">${lotsView(o)}</div></div>`;
+  const facts = [o.best && [dayLong(o.best.d), `Ta plus grosse journée : ${hours(o.best.min)}`], max > 1 && [monthName(full), `Ton mois le plus rempli : ${hours(max)}`], o.streak > 1 && [pl(o.streak, 'jour'), 'Ta plus longue série de jours d’affilée']].filter(Boolean);
+  return `<div>${head}<div class="zone">
+    <div class="billet an"><div>${[[hours(o.min), 'devant l’écran'], [thousand(o.eps.size), o.eps.size > 1 ? 'épisodes' : 'épisode'], [thousand(o.films.size), o.films.size > 1 ? 'films' : 'film']].map(([v, k]) => `<span class="chif"><b>${v}</b>${k}</span>`).join('')}</div><span class="souche">${year}</span></div>
+    ${lotsView(o)}
+    <h2>Images à partager</h2><div class="rail vues" data-rail="vues">${SHARE.map(([k, l]) => `<div class="vue"><div class="cadre" data-vue="${k}"><span class="muted small">Préparation…</span></div><div class="bar"><button class="btn y grow" data-a="bilshare" data-v="${k}" data-l="${year}">Partager</button><button class="btn" data-a="bilsave" data-v="${k}" data-l="${year}" aria-label="Enregistrer l’image : ${l}">Enregistrer</button></div></div>`).join('')}</div>
+    ${o.shows.length ? `<h2>Tes séries de l’année</h2><div class="rows">${o.shows.slice(0, 6).map(rankRow).join('')}</div>` : ''}
+    ${o.movies.length ? `<h2>Tes films de l’année</h2>${rail('bilfilms', o.movies.slice(0, 20).map((t) => ({ ...mine(t.id), ...(S.ratings[t.id] && { sub: `Ta note : ${S.ratings[t.id]}` }) })))}` : ''}
+    ${o.rated.length ? `<h2>Tes mieux notés</h2>${rail('bilnotes', o.rated.map((t) => ({ ...mine(t.id), sub: `${S.ratings[t.id]} sur 10` })))}` : ''}
+    ${o.top.length ? `<h2>Tes genres</h2>${o.top.map(([g, n]) => `<div class="genre gh"><span class="muted">${esc(g)}</span><span class="meter"><i style="width:${n / o.top[0][1] * 100}%"></i></span><b>${hours(n)}</b></div>`).join('')}` : ''}
+    <h2>Mois par mois</h2><div class="mois" role="img" aria-label="${o.months.map((m, i) => `${monthName(i)} : ${hours(m)}`).join(', ')}">${o.months.map((m, i) => `<span${i === full ? ' class="max"' : ''}><b>${m >= 30 ? Math.round(m / 60) + ' h' : ''}</b><i style="height:${m ? Math.max(3, m / max * 90) : 1}px"></i><small>${monthName(i, 'narrow')}</small></span>`).join('')}</div>
+    ${facts.length ? `<h2>À retenir</h2><div class="stats faits">${facts.map(([v, k]) => `<div><b>${v}</b>${k}</div>`).join('')}</div>` : ''}
+    ${o.imported ? '<p class="muted small" style="margin-top:14px">Les dates importées sont approximatives : c’est souvent le jour où tu as coché, pas celui où tu as regardé.</p>' : ''}
+  </div></div>`;
+};
+A.bilantout = () => { pref.set('bilantout', !pref.get('bilantout', false)); render(); };
+
+// Images : dessinées sur l'appareil, rien n'est envoyé nulle part.
+const SHARE = [['annee', 'Mon année en chiffres'], ['titres', 'Mes titres de l’année'], ['genres', 'Mes genres']], VW = 1080, VH = 1350;
+const VUES = new Map(), PICS = new Map();
+const loadPic = (p, w) => { const u = img(p, w); if (!p) return Promise.resolve(null); if (!PICS.has(u)) PICS.set(u, fetch(u).then((r) => r.ok ? r.blob() : Promise.reject()).then((b) => createImageBitmap(b)).catch(() => { PICS.delete(u); return null; })); return PICS.get(u); };
+const logoPic = () => PICS.get('logo') || PICS.set('logo', new Promise((ok) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(null); i.src = 'logo.png'; })).get('logo');
+function pen(c) {
+  const g = c.getContext('2d'), font = (z, w) => { g.font = `${w} ${z}px Manrope, system-ui, sans-serif`; };
+  const text = (t, x, y, z, o = {}) => { let s = z; font(s, o.w || 700); while (o.max && s > z * .7 && g.measureText(t).width > o.max) font(--s, o.w || 700); t = String(t); if (o.max && g.measureText(t).width > o.max) { while (t && g.measureText(t + '…').width > o.max) t = t.slice(0, -1); t = t.trimEnd() + '…'; } g.fillStyle = o.c || '#f6f5fa'; g.textAlign = o.a || 'left'; g.fillText(t, x, y); };
+  const box = (x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  const art = (pic, x, y, w, h, r, title) => { g.save(); g.beginPath(); g.roundRect(x, y, w, h, r); g.clip(); if (pic) { const k = Math.max(w / pic.width, h / pic.height); g.drawImage(pic, x + (w - pic.width * k) / 2, y + (h - pic.height * k) / 2, pic.width * k, pic.height * k); } else { const f = g.createLinearGradient(x, y, x + w, y + h); f.addColorStop(0, '#4c1d95'); f.addColorStop(1, '#16151c'); g.fillStyle = f; g.fillRect(x, y, w, h); text(title, x + 14, y + h / 2, Math.min(34, w / 6), { max: w - 28 }); } g.restore(); };
+  // le ticket de l'appli : souche à droite, pointillés jaunes, encoches
+  const ticket = (x, y, w, h, st) => { g.save(); g.beginPath(); g.roundRect(x, y, w, h, 26); g.clip(); g.fillStyle = '#1e1536'; g.fillRect(x, y, w, h); if (st) { g.fillStyle = '#2b1f4f'; g.fillRect(x + w - st, y, st, h); g.strokeStyle = '#ffd400'; g.lineWidth = 4; g.setLineDash([11, 11]); g.beginPath(); g.moveTo(x + w - st, y + 22); g.lineTo(x + w - st, y + h - 18); g.stroke(); g.fillStyle = '#08080a'; for (const v of [y, y + h]) { g.beginPath(); g.arc(x + w - st, v, 12, 0, 7); g.fill(); } } g.restore(); };
+  return { g, text, box, art, ticket };
+}
+async function paint(kind, o) {
+  const c = document.createElement('canvas'); c.width = VW; c.height = VH;
+  const { g, text, box, art, ticket } = pen(c), Y = '#ffd400', M = '#b8b2cb', P = 64, R = VW - P;
+  try { await Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 40px Manrope`))); } catch {}
+  const logo = await logoPic(); g.fillStyle = '#08080a'; g.fillRect(0, 0, VW, VH);
+  if (logo) g.drawImage(logo, P - 22, 34, 124, 124); text('Popcorn Ciné', P + 104, 112, 38, { w: 800, c: Y });
+  text(S.name ? S.name : '', R, 110, 32, { a: 'right', c: M, max: 420 });
+  const title = (t) => text(t, P, 244, 64, { w: 800, max: R - P });
+  const posters = async (l, w) => Promise.all(l.map((t) => loadPic(meta(t.id).poster, w)));
+  if (kind === 'annee') {
+    title(`Mon année ${o.year}`);
+    ticket(P, 290, R - P, 250, 210); text(hours(o.min), P + 40, 424, 116, { w: 800, c: Y, max: R - P - 290 }); text('devant l’écran', P + 42, 486, 36, { c: M, w: 500 }); text(o.year, R - 105, 430, 50, { w: 800, c: Y, a: 'center' });
+    [[thousand(o.eps.size), o.eps.size > 1 ? 'épisodes' : 'épisode'], [thousand(o.films.size), o.films.size > 1 ? 'films' : 'film'], [thousand(o.days), o.days > 1 ? 'jours actifs' : 'jour actif']].forEach(([v, k], i) => { const x = P + 14 + i * 322; text(v, x, 640, 76, { w: 800, max: 290 }); text(k, x, 688, 34, { c: M, w: 500 }); });
+    const best = [...o.shows.slice(0, 5), ...o.movies.slice(0, 5)].slice(0, 5), pics = await posters(best, 342), w = 176, gap = (R - P - w * 5) / 4;
+    best.forEach((t, i) => art(pics[i], P + i * (w + gap), 742, w, 264, 14, meta(t.id).title));
+    const max = Math.max(1, ...o.months), step = (R - P) / 12, base = 1240;
+    o.months.forEach((m, i) => { const h = m ? Math.max(6, m / max * 150) : 3; box(P + i * step + 12, base - h, step - 24, h, Math.min(8, h / 2), m === max ? Y : '#6d28d9'); text(monthName(i, 'narrow').toUpperCase(), P + (i + .5) * step, base + 40, 26, { a: 'center', c: M, w: 600 }); });
+  } else if (kind === 'titres') {
+    title(`Mes titres de ${o.year}`);
+    const sh = o.shows.slice(0, o.movies.length ? 3 : 5), mv = o.movies.slice(0, 4), ps = await posters(sh, 342), pm = await posters(mv, 342); let y = 292;
+    if (sh.length) { text('Séries', P, y + 22, 34, { c: M }); y += 48; sh.forEach((t, i) => { const m = meta(t.id); ticket(P, y, R - P, 172, 130); art(ps[i], P, y, 116, 172, [26, 0, 0, 26], ''); text(m.title, P + 146, y + 78, 44, { w: 800, c: Y, max: R - P - 300 }); text(`${pl(t.n.size, 'épisode')} · ${hours(t.min)}`, P + 146, y + 128, 32, { c: M, w: 500 }); text(i + 1, R - 65, y + 106, 58, { w: 800, a: 'center' }); y += 188; }); y += 16; }
+    if (mv.length) { text('Films', P, y + 22, 34, { c: M }); y += 48; const n = sh.length ? 4 : 2, w = (R - P - 24 * (n - 1)) / n, h = Math.min(w * 1.5, (sh.length ? 1262 : 1262 - 12) - y), hh = sh.length ? h : (1262 - y - 24) / 2; mv.forEach((t, i) => art(pm[i], P + (i % n) * (w + 24), y + Math.floor(i / n) * (hh + 24), w, hh, 16, meta(t.id).title)); }
+  } else {
+    title(`Mes genres de ${o.year}`);
+    if (!o.top.length) text('Pas encore de genre à montrer', P, 400, 40, { c: M, max: R - P });
+    o.top.forEach(([n, m], i) => { const y = 340 + i * 152; text(n, P, y + 26, i ? 42 : 52, { w: 800, c: i ? '#f6f5fa' : Y, max: 640 }); text(hours(m), R, y + 26, 38, { a: 'right', c: M, max: 260 }); box(P, y + 54, R - P, 30, 15, '#1e1536'); box(P, y + 54, Math.max(30, (R - P) * m / o.top[0][1]), 30, 15, i ? '#6d28d9' : Y); });
+  }
+  text('Affiches et genres : TMDB', R, 1322, 22, { a: 'right', c: '#8d87a3', w: 500 });
+  return c;
+}
+// une image déjà dessinée est gardée tant que les chiffres ne changent pas
+const vueKey = (k, o) => JSON.stringify([k, o.year, S.name, o.min, o.eps.size, o.films.size, o.days, o.shows.slice(0, 5).map((t) => [t.id, meta(t.id).poster]), o.movies.slice(0, 5).map((t) => [t.id, meta(t.id).poster]), o.months, o.top]);
+function vueOf(k, o) { const key = vueKey(k, o), old = VUES.get(k); if (old?.key === key) return old; const v = { key, p: null, c: null }; VUES.set(k, v); v.p = paint(k, o).then((c) => v.c = c); return v; }
+pages.bilan.after = (a) => {
+  const year = /^\d{4}$/.test(a || '') ? a : yearNow();
+  for (const box of document.querySelectorAll('[data-vue]')) {
+    const k = box.dataset.vue, v = vueOf(k, BIL[year] || recap(year)), put = (c) => { if (!box.isConnected) return; c.setAttribute('role', 'img'); c.setAttribute('aria-label', SHARE.find((x) => x[0] === k)[1]); box.replaceChildren(c); };
+    v.c ? put(v.c) : v.p.then(put).catch(() => { VUES.delete(k); box.textContent = 'Cette image n’a pas pu être préparée.'; });
+  }
+};
+const vueFile = async (k, year) => { const c = await vueOf(k, BIL[year] || recap(year)).p, b = await new Promise((ok) => c.toBlob(ok, 'image/png')); return new File([b], `popcorn-cine-${year}-${k}.png`, { type: 'image/png' }); };
+const keep = (f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+A.bilsave = async (d) => { try { keep(await vueFile(d.v, d.l)); snack('Image enregistrée'); } catch { snack('Cette image n’a pas pu être préparée.'); } };
+A.bilshare = async (d) => {
+  let f; try { f = await vueFile(d.v, d.l); } catch { return snack('Cette image n’a pas pu être préparée.'); }
+  if (navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
+  keep(f); snack('Le partage n’est pas possible ici : l’image est enregistrée.');
+};
+render();
