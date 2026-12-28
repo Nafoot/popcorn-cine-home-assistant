@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.25.0
+
+- On a phone, the icon of the open page grows and rises out of the bottom bar.
+- Rows of posters slide sideways as you scroll the page, every other one the opposite way.
+- Sur téléphone, l'icône de la page ouverte grossit et sort de la barre du bas.
+- Les rangées d'affiches glissent de côté quand la page défile, une sur deux dans l'autre sens.
+
 ## 0.24.0
 
 - New “Recommend a movie or show” button at the top of Community: pick or search for a title, then who it is for. The button on each title's page now always shows, and explains what is missing when no one else uses the app yet.

@@ -683,7 +683,7 @@ pages.decouvrir = () => {
   return tabs + compteur() + sections(k, [['selection', 'Your picks', () => deckView(k, genres)], ['une', 'Featured', () => hero ? `<h2>Featured</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Browse', () => carousel(k, trend)],
     ['tendances', 'Trending this week', () => `<h2>Trending this week</h2>${rail('trend', trend)}`],
     ['plateformes', 'Services', () => plats.length ? `<h2>Services</h2><div class="plats" data-rail="plats">${plats.slice().sort((a, b) => (a.display_priorities?.US ?? a.display_priority) - (b.display_priorities?.US ?? b.display_priority)).slice(0, 14).map((p) => `<button data-a="filter" data-l="${esc(p.provider_name)}" data-v="watch_region=US&with_watch_providers=${p.provider_id}"><img src="${esc(img(p.logo_path, 92))}" alt="">${esc(p.provider_name)}</button>`).join('')}</div>` : ''],
-    ['studios', k === 's' ? 'Networks' : 'Studios', () => `<h2>${k === 's' ? 'Networks' : 'Studios'}</h2><div class="studios">${btns(COMPANIES[k])}</div>`],
+    ['studios', k === 's' ? 'Networks' : 'Studios', () => `<h2>${k === 's' ? 'Networks' : 'Studios'}</h2><div class="studios" data-rail="studios">${btns(COMPANIES[k])}</div>`],
     ['genres', 'Genres', () => genres.length ? `<h2>Genres</h2><div class="pills">${genres.map((g) => `<button class="pill" data-a="filter" data-l="${esc(g.name)}" data-v="with_genres=${g.id}">${esc(g.name)}</button>`).join('')}</div>` : ''],
     ['themes', 'Themes', () => `<h2>Themes</h2><div class="tiles">${btns(THEMES[k], true)}</div>`],
     ...rails.map(([l, path, sub, key], i) => [key || l, l, () => { const r = use(path), list = (sub ? r.v?.[sub]?.results : r.v?.results) || []; return r.v && !list.length ? '' : `<h2>${esc(l)}</h2>${r.v ? rail('r' + i, list.map((x) => item(x, k))) : waiting(r)}`; }])]);
@@ -923,6 +923,31 @@ function passer() { // rappelée à chaque dessin : si des données arrivent en 
   const k = [{ opacity: .1, transform: `translate(${passe.x}px,${passe.y}px)` }, { opacity: 1, transform: 'none' }], o = { duration: DUREE, easing: 'cubic-bezier(.25,.6,.25,1)' };
   neige.suivre(l, k, o, du); for (const e of l) e.animate(k, o).currentTime = du;
 }
+// Les rangées glissent de côté quand la page défile, une vers la gauche, la suivante vers la droite. Une rangée déplacée à la main n'est plus touchée.
+const RANGEES = '.rail:not(.vues,.ia .rail),.carrousel,.cast,.vids,.plats,.studios,.comptes', PENTE = .36; let coulisse = new Map(), coule = 0;
+function couler() {
+  coule = 0; if (still()) return; const H = innerHeight, fin = document.documentElement.scrollHeight - H, poses = [];
+  document.querySelectorAll(RANGEES).forEach((e, i) => {
+    if (!e.closest('#main') || !e.dataset.rail) return; let k = coulisse.get(e.dataset.rail); if (!k) coulisse.set(e.dataset.rail, k = { retour: i % 2, x: e.scrollLeft });
+    const b = e.getBoundingClientRect(), max = e.scrollWidth - e.clientWidth; if (k.libre || max < 8 || b.bottom < -400 || b.top > H + 400) return;
+    if (Math.abs(e.scrollLeft - k.x) > 2 && k.x <= max) return k.libre = true;
+    // de l'arrivée de la rangée en bas de l'écran à son départ en haut, dans la limite de ce que la page peut défiler
+    const y = b.top + scrollY, a = Math.max(0, y - H * .85), z = Math.min(fin, y - H * .1), u = z > a ? Math.max(0, Math.min(1, (scrollY - a) / (z - a))) : 0;
+    poses.push([e, k, Math.min(max, Math.max(0, z - a) * PENTE) * (k.retour ? 1 - u : u)]);
+  });
+  for (const [e, k, x] of poses) { if (Math.abs(x - k.x) > .2) e.scrollLeft = x; k.x = e.scrollLeft; }
+}
+addEventListener('scroll', () => { coule ||= requestAnimationFrame(couler); }, { passive: true });
+// Sur téléphone, l'icône de la page ouverte sort de la barre dans une bosse, qui glisse d'une icône à l'autre. Une fiche garde l'icône de la page d'où l'on vient.
+let menu = '', bossu = null;
+function bosse() {
+  const e = $('#nav [aria-current]'), x = e && innerWidth < 761 && e.offsetWidth ? e.offsetLeft + e.offsetWidth / 2 : null;
+  if (x === null) return bossu = null;
+  if (!bossu || bossu.m !== menu) bossu = { m: menu, x, de: bossu ? bossu.x - x : 0, t: performance.now() };
+  const du = performance.now() - bossu.t, o = { duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)' }; bossu.x = x; if (!bossu.de || du > 380 || still()) return;
+  e.animate([{ transform: `translateX(${bossu.de}px)` }, { transform: 'none' }], { ...o, pseudoElement: '::before' }).currentTime = du;
+  e.firstElementChild.animate([{ transform: 'none' }, {}], o).currentTime = du;
+}
 function draw() {
   if (swiping || doigt) { late = true; return; }
   const main = $('#main'); let [p, a] = route();
@@ -930,8 +955,9 @@ function draw() {
   if (S.guest && ['assistant', 'connexion', 'effets'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
-  if (same && STILL[p]) return;
+  if (NAV.some((x) => x[0] === p)) menu = p;
+  $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
+  bosse(); if (same && STILL[p]) return;
   if (!same) passe = shown ? sens(p, here) : (fil.push(here), null); else if (onglet && performance.now() - onglet.t < 1500) passe = { ...onglet, t: 0, y: 0 }; onglet = null;
   const vide = same && charge(); shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
@@ -947,7 +973,7 @@ function draw() {
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
   if (vide && !charge()) passe = { x: 0, y: 12 }; // la page attendait ses données
-  passer(); feter();
+  if (!same) coulisse.clear(); couler(); passer(); feter();
 }
 let snackTimer, snackActs = [];
 function snack(text, undo, more) {
@@ -1071,6 +1097,10 @@ const neige = (() => {
     k.max = Array.from({ length: n }, (_, i) => { const x = i * PAS, bord = Math.min(x, l - x); return (abri ? Math.max(0, Math.sin(x / 42 + b * 3) - .35) * .8 : 1) * plafond * Math.sqrt(Math.max(0, Math.min(1, (bord - 3) / 16))) * (.74 + .16 * Math.sin(x / 31 + a) + .1 * Math.sin(x / 13 + b)); });
     k.h = k.max.map((m) => m * part); k.c.className = 'tas'; k.c.setAttribute('aria-hidden', 'true'); return k;
   }
+  function creuser(k, e) { // la bosse du menu sort de la neige : rien ne s'y pose, et la place qu'elle quitte se remplit peu à peu
+    const a = innerWidth < 761 && e.querySelector('[aria-current]'), c = a && a.offsetWidth ? a.offsetLeft + a.offsetWidth / 2 : -99; if (c === k.bosse) return; k.bosse = c; k.plein ||= k.max;
+    k.max = k.plein.map((m, i) => m * Math.max(0, Math.min(1, (Math.abs(i * PAS - c) - 30) / 14))); k.h = k.h.map((v, i) => Math.min(v, k.max[i])); k.neuf = true;
+  }
   function peindre(k) {
     // la neige suit l'arrondi des coins
     const coin = (i) => { const x = Math.max(0, k.rayon - Math.min(i * PAS, k.l - i * PAS)); return Math.min(8, k.rayon - Math.sqrt(k.rayon ** 2 - x * x)); }, y = (i) => HAUT + coin(i) - k.h[i];
@@ -1091,6 +1121,7 @@ const neige = (() => {
       const hote = carte ? e : couche; if (k.c.parentNode !== hote) { hote.append(k.c); k.c.getAnimations().forEach((x) => x.cancel()); } // un tas repris par la carte suivante ne garde pas le mouvement de la précédente
       k.x = r.left; k.y = r.top; k.w = r.width; k.fixe = e.id === 'nav'; k.dy = scrollY; vus.push(k);
       const st = k.c.style; st.position = k.fixe ? 'fixed' : 'absolute'; st.width = carte ? '100%' : l + 'px'; st.left = carte ? 0 : r.left + (k.fixe ? 0 : scrollX) + 'px'; st.top = carte ? -HAUT + 'px' : r.top - HAUT + (k.fixe ? 0 : scrollY) + 'px';
+      if (k.fixe) creuser(k, e);
       if (k.neuf) peindre(k);
     });
     const garde = new Set(vus); for (const [n, k] of tas) if (!garde.has(k)) { k.c.remove(); if (tas.size > 250) tas.delete(n); }
