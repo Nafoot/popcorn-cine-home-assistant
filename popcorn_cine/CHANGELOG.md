@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.20.0
+
+- When a movie on your list comes out, or a show on your list starts a new season, its poster falls down the screen when you open the app that day.
+- Popcorn, clapperboards, tickets and film reels now join the seasonal drawings when you finish a season or a movie, except on holidays.
+- Quand un film de ta liste sort, ou qu’une série de ta liste commence une nouvelle saison, son affiche tombe à l’ouverture de l’appli ce jour-là.
+- Pop-corn, claps, billets et bobines accompagnent maintenant les dessins de la saison quand tu termines une saison ou un film, sauf les jours de fête.
+
 ## 0.19.0
 
 - Settings now have a single “Import your data” button: it recognizes files from Suite TV, TV Time or Popcorn Ciné by itself. “Export your data” saves your tracking, ratings, lists, the people you follow, your first name, profile pictures and streaming services in one file.

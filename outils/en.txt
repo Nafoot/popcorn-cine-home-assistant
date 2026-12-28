@@ -1015,3 +1015,5 @@ Anniversaire effacé => Birthday removed
 Anniversaire => Birthday
 Joyeux anniversaire => Happy birthday
 Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes, les personnes que tu suis, ton prénom, ton anniversaire, tes images de profil et tes plateformes. Il ne contient ni ton cercle, ni tes réactions, ni tes connexions. => The file contains your titles, dated viewings, ratings, lists, the people you follow, your first name, your birthday, your profile pictures and your streaming services. It does not contain your circle, your reactions or your connections.
+Jour de sortie => Release day
+Cinéma => Movies
