@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.16.0
+
+- Swipe a ticket to the left in Shows or Movies to remove the title from your list. It folds up like an accordion, “Undo” brings it back, and what you already watched stays in your history.
+- Finer torn edges on tickets.
+- Glisse un ticket à gauche dans Séries ou Films pour enlever le titre de ta liste. Il se plie en accordéon, « Annuler » le fait revenir, et ce que tu as déjà vu reste dans ton historique.
+- Bords déchirés plus fins sur les tickets.
+
 ## 0.15.2
 
 - Tickets now tear much more visibly, on the swipe cards and in the lists.

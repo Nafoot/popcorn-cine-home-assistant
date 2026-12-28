@@ -910,3 +910,4 @@ Autoriser la secousse sur cet iPhone => Allow shaking on this iPhone
 C’est autorisé : secoue ton téléphone. => Allowed: shake your phone.
 Ton téléphone a refusé. Tu peux réessayer en rouvrant l’appli. => Your phone refused. You can try again after reopening the app.
 Ton téléphone n’a pas répondu. => Your phone did not answer.
+Enlever => Remove

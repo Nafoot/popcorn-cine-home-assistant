@@ -246,9 +246,9 @@ function listPage(film) {
     const m = meta(id), soon = U.time === 'soon', x = film ? null : soon ? rows.p[id].soon : rows.p[id].next, left = film ? 0 : rows.p[id].left.length;
     if (soon) {
       const date = film ? m.date : x.air, n = date ? until(date) : null, d = date && local(date), f = (o) => d.toLocaleDateString('fr-FR', o);
-      return `<div class="row seance"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>à venir'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Demain' : `Dans ${n} jours`}${film ? '' : ' · ' + esc(x.name)}</span></span></a></div>`;
+      return `<div class="row seance" data-oter="${id}"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>à venir'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Demain' : `Dans ${n} jours`}${film ? '' : ' · ' + esc(x.name)}</span></span></a></div>`;
     }
-    return `<div class="row billet${fresh === id ? ' neuf' : ''}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">Nouveau</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Marquer ' + esc(m.title) + ' comme vu' : `Cocher ${code(x.s, x.e)} de ${esc(m.title)}`)}</div>`;
+    return `<div class="row billet${fresh === id ? ' neuf' : ''}" data-oter="${id}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">Nouveau</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Marquer ' + esc(m.title) + ' comme vu' : `Cocher ${code(x.s, x.e)} de ${esc(m.title)}`)}</div>`;
   };
   // déchirés aujourd'hui : touche un talon pour décocher
   const done = []; if (U.time === 'see' && !U.grid) for (let i = S.watches.length - 1; i >= 0 && done.length < 5 && dayOf(S.watches[i][4]) === today(); i--) { const w = S.watches[i]; if ((w[1][0] === 'f') === film && meta(w[1]) && !done.some((y) => y[1] === w[1] && y[2] === w[2] && y[3] === w[3])) done.push(w); }
@@ -438,13 +438,13 @@ const BUMPS = [1, .86, 1.04, .9, 1.06, .84, 1, .93, 1.07, .87, 1.02, .9, 1.05, .
 const outline = (c, p) => { const w = c.offsetWidth || 320, hh = c.offsetHeight || 140, R = Math.min(w, hh) * .46; return `polygon(${BUMPS.map((b, i) => { const a = i / 24 * 2 * Math.PI, X = Math.cos(a), Y = Math.sin(a), k = Math.min(w / 2 / Math.abs(X || 1e-6), hh / 2 / Math.abs(Y || 1e-6)), l = (k * (1 - p) + R * b * p) * (1 - p * (i % 2 ? .16 : .03) * (1 - p)) * (p < .02 ? 1.3 : 1); return `${(w / 2 + X * l).toFixed(1)}px ${(hh / 2 + Y * l).toFixed(1)}px`; }).join(',')})`; };
 const crumple = (c, p) => { c.querySelector('.plis').style.opacity = Math.min(1, p * 1.7); c.style.clipPath = p > .02 ? outline(c, p) : ''; };
 // Ticket déchiré : `p` va de 0 à 1. La déchirure avance de gauche à droite le long des pointillés, et le talon s'écarte.
-const JAG = [12, 4, 17, 7, 19, 5, 14, 3, 18, 9, 15, 4, 19, 7, 12, 3, 17, 6, 18, 10, 4, 15, 7, 19, 5, 14, 3, 17, 9];
+const JAG = [7.7, 7.5, 6.9, 4.5, 2.6, 3.9, 4.5, 3.1, 6, 7.6, 5.2, 5.1, 4.1, 4.6, 5, 6.7, 4.5, 6, 4.1, 4.4, 7.2, 7.9, 7.7, 7.6, 9.2, 7, 7.9, 8.7, 9.3, 9.2, 8.9, 8.7, 7.2, 4, 5.3, 4.2, 5.1, 6.2, 6.1, 8.7, 9, 8.7, 8.8, 6.4, 3.6, 3.4, 3.1, 3.9, 6.8, 9.1, 8.7, 8.7, 5.6, 3.5, 2.4, 3.5, 6.6, 6.5, 5.3, 6.3, 5.1, 3.7, 2.8, 2.2, 2.7];
 function rip(c, p) {
   const top = c.querySelector('.go'), stub = c.querySelector('.souche'), n = JAG.length - 1, far = Math.min(1, p * 1.6), cut = (i) => i / n <= far ? JAG[i] : 0;
   c.style.setProperty('--r', far * 100 + '%');
   if (!p) { top.style.clipPath = stub.style.clipPath = stub.style.transform = ''; return; }
   top.style.clipPath = `polygon(0 0,100% 0,${JAG.map((_, i) => `${((n - i) / n * 100).toFixed(1)}% calc(100% - ${cut(n - i)}px)`).join(',')})`;
-  stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && 20 - cut(i)}px`).join(',')},100% 100%,0 100%)`;
+  stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && +(11 - cut(i)).toFixed(1)}px`).join(',')},100% 100%,0 100%)`;
   stub.style.transform = `rotate(${(-12 * p * p).toFixed(2)}deg)`;
 }
 function ripTo(c, from, to, ms, then) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / ms); rip(c, from + (to - from) * q); if (q < 1) requestAnimationFrame(step); else then?.(); }; step(); }
@@ -534,7 +534,7 @@ function fly(add, p = 0, dx = 0) {
   setTimeout(end, add ? 1380 : 720);
 }
 let hold = null, moved = false;
-document.addEventListener('pointerdown', (ev) => { moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
+document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
 document.addEventListener('pointermove', (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
   const { el } = hold, dx = hold.dx = ev.clientX - hold.x;
@@ -549,7 +549,51 @@ const letGo = (ev) => {
   el.style.transition = 'transform .18s'; el.style.transform = ''; crumple(el, 0); if (dx > 0) ripTo(el, p, 0, 150); setTimeout(endSwipe, 180);
 };
 document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
-document.addEventListener('click', (ev) => { if (moved && ev.target.closest?.('.swipe')) { ev.preventDefault(); ev.stopPropagation(); } moved = false; }, true);
+document.addEventListener('click', (ev) => { if (moved && ev.target.closest?.('.swipe,[data-oter]')) { ev.preventDefault(); ev.stopPropagation(); } moved = false; }, true);
+
+// Listes Séries et Films : glisser un ticket à gauche l'enlève du suivi. Il se plie en accordéon sous le doigt ; ce qui est déjà vu reste dans l'historique.
+const PLIS = 10, LACHE = 90;
+let prise = null, revient = ''; // `revient` : titre enlevé, dont le ticket se déplie si on annule
+function plier(el) {
+  const box = document.createElement('div'); box.className = 'accordeon'; box.inert = true;
+  for (let i = 0; i < PLIS; i++) { const b = document.createElement('div'), c = el.cloneNode(true); c.removeAttribute('data-oter'); c.style.left = -i * 100 + '%'; b.append(c, document.createElement('i')); box.append(b); }
+  const mot = document.createElement('span'); mot.textContent = 'Enlever'; el.classList.add('plie'); el.append(box, mot); return box;
+}
+function accordeon(el, p) { // 0 : à plat ; 1 : entièrement plié contre le bord gauche
+  const c = 1 - p * .94, z = Math.sqrt(1 - c * c), l = el.querySelector('.accordeon').children, w = l[0].offsetWidth, k = z * 13;
+  [...l].forEach((b, i) => { b.style.transform = `matrix(${c.toFixed(4)},${((i % 2 ? -k : k) / w).toFixed(4)},0,1,${(i * w * c).toFixed(2)},${(i % 2 ? k / 2 : -k / 2).toFixed(2)})`; b.lastChild.style.opacity = z * (i % 2 ? .3 : .5); });
+}
+const aPlat = (el) => { el.classList.remove('plie', 'lache'); el.querySelectorAll(':scope>.accordeon,:scope>span:last-child:not(.date)').forEach((x) => x.remove()); };
+function plierVers(el, from, to, ms, then) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / ms); accordeon(el, from + (to - from) * (1 - (1 - q) ** 2)); if (q < 1) requestAnimationFrame(step); else then(); }; step(); }
+function deplier(el) { if (still()) return; swiping = true; plier(el); plierVers(el, 1, 0, 450, () => { aPlat(el); endSwipe(); }); }
+function enlever(el, p) {
+  const id = el.dataset.oter, fin = () => { revient = id; endSwipe(); };
+  commit([trackOp(id, { st: 'off' })], meta(id).title + ' : retiré de ton suivi', [trackOp(id)]); // enregistré tout de suite, redessiné une fois plié
+  if (still()) return fin();
+  el.classList.add('lache', 'parti');
+  plierVers(el, p, 1, 380, () => {
+    const o = { duration: 380, delay: 90, easing: 'ease-in', fill: 'forwards' }, h = el.offsetHeight + 'px';
+    el.querySelector('.accordeon').animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-45%,46px) rotate(-24deg)', opacity: 0 }], o);
+    el.animate([{ height: h, minHeight: h }, { height: 0, minHeight: 0 }], { ...o, duration: 220, delay: 290 }).onfinish = fin;
+  });
+}
+document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; const el = ev.target.closest?.('[data-oter]'); prise = null; if (el && !ev.button && !swiping) prise = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, p: 0 }; });
+document.addEventListener('pointermove', (ev) => {
+  if (!prise || ev.pointerId !== prise.id) return;
+  const { el } = prise, dx = prise.dx = Math.min(0, ev.clientX - prise.x), dy = Math.abs(ev.clientY - prise.y);
+  if (!moved) { if (dy > 12 && dy > -dx) { prise = null; return; } if (dx > -10 || -dx < dy * 1.3) return; if (!el.isConnected) { prise = null; return; } moved = swiping = true; el.setPointerCapture(ev.pointerId); if (!still()) plier(el); }
+  if (still()) { el.style.transform = `translateX(${dx}px)`; return; }
+  accordeon(el, prise.p = Math.min(.9, -dx * 1.5 / el.getBoundingClientRect().width)); el.classList.toggle('lache', -dx > LACHE);
+});
+const pose = (ev) => {
+  if (!prise || ev.pointerId !== prise.id) return;
+  const { el, dx, t, p } = prise; prise = null; if (!moved) return;
+  if (ev.type === 'pointerup' && (-dx > LACHE || -dx > 40 && -dx / (ev.timeStamp - t) > .5)) return enlever(el, p);
+  if (still()) { el.style.transform = ''; return endSwipe(); }
+  plierVers(el, p, 0, 200, () => { aPlat(el); endSwipe(); });
+};
+document.addEventListener('pointerup', pose); document.addEventListener('pointercancel', pose);
+document.addEventListener('dragstart', (ev) => { if (ev.target.closest?.('[data-oter]')) ev.preventDefault(); });
 
 // Image d'une thématique : celle de son titre le plus connu, sans répéter deux fois la même.
 const SHOTS = {};
@@ -817,7 +861,7 @@ function draw() {
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
   } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone', 'bilan'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
-  pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1);
+  pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
@@ -913,7 +957,7 @@ const neige = (() => {
   function poser() {
     if (!actif) return; const fois = {}, dessus = []; vus = [];
     document.querySelectorAll(POSE).forEach((e, i) => {
-      if (e.closest('[data-rail],.rail,.carrousel')) return;
+      if (e.closest('[data-rail],.rail,.carrousel,.plie')) return;
       // un autre élément juste au-dessus abrite celui-ci : il ne reçoit qu'un peu de neige
       const r = e.getBoundingClientRect(), abri = dessus.some((q) => Math.abs(r.top - q.bottom) < 16 && r.left < q.right && r.right > q.left); dessus.push(r); if (r.width < 40 || r.bottom < -H || r.top > 2 * H) return;
       const d = e.querySelector('[data-id]')?.dataset, s = e.id || (d ? [d.id, d.s, d.e].join('.') : 'n' + i), rang = fois[s] = (fois[s] || 0) + 1, nom = (e.id === 'nav' ? '' : shown) + '|' + s + '|' + rang, carte = e.id === 'swipe', l = Math.round(carte ? e.offsetWidth : r.width);
