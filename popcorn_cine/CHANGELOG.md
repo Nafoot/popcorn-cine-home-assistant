@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.3
+
+- Slower, more visible moves between pages.
+- Passage entre les pages plus lent et plus visible.
+
 ## 0.23.2
 
 - Moving between pages and tabs is smoother: the new page slides in gently from the side you are heading to. Turned off when your device reduces animations.

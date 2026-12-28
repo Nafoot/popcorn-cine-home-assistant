@@ -906,12 +906,12 @@ addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || '
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
 // Passage d'une page ou d'un onglet à l'autre : le nouveau contenu arrive en douceur, du côté où l'on va. Il est utilisable tout de suite ; le haut de page et le menu ne bougent pas.
-const DUREE = 220, fil = []; let passe = null, onglet = null;
-document.addEventListener('click', (ev) => { const b = ev.target.closest?.('.seg button,.saisons button'); onglet = null; if (!b || b.getAttribute('aria-pressed') === 'true') return; const l = [...b.parentNode.children]; onglet = { a: b.dataset.a, x: l.indexOf(b) > l.findIndex((y) => y.getAttribute('aria-pressed') === 'true') ? 18 : -18, t: ev.timeStamp }; }, true);
+const DUREE = 420, fil = []; let passe = null, onglet = null;
+document.addEventListener('click', (ev) => { const b = ev.target.closest?.('.seg button,.saisons button'); onglet = null; if (!b || b.getAttribute('aria-pressed') === 'true') return; const l = [...b.parentNode.children]; onglet = { a: b.dataset.a, x: l.indexOf(b) > l.findIndex((y) => y.getAttribute('aria-pressed') === 'true') ? 28 : -28, t: ev.timeStamp }; }, true);
 function sens(p, here) { // d'une page du menu à l'autre : de côté ; vers une fiche : par le bas ; retour : par le haut
   const i = NAV.findIndex((x) => x[0] === p), j = NAV.findIndex((x) => x[0] === shown.split('/')[0]), retour = fil[fil.length - 2] === here;
   retour ? fil.pop() : fil.push(here); if (fil.length > 50) fil.shift();
-  return i >= 0 && j >= 0 && !shown.split('/')[1] ? { x: i > j ? 24 : -24, y: 0 } : { x: 0, y: retour ? -12 : 16 };
+  return i >= 0 && j >= 0 && !shown.split('/')[1] ? { x: i > j ? 36 : -36, y: 0 } : { x: 0, y: retour ? -18 : 26 };
 }
 const charge = () => /^Chargement/.test($('#main>div>p.empty:only-child,#dyn>p.empty:only-child')?.textContent || '');
 function passer() { // rappelée à chaque dessin : si des données arrivent en route, le mouvement reprend où il en était
@@ -920,7 +920,7 @@ function passer() { // rappelée à chaque dessin : si des données arrivent en 
   let l = [...$('#main').children]; const haut = passe.a && document.querySelector(`#main [data-a="${passe.a}"]`)?.closest('.entete,.prem,.saisons');
   if (haut && !haut.matches('.entete')) { l = []; for (let e = haut.nextElementSibling; e; e = e.nextElementSibling) l.push(e); }
   else l = l.flatMap((e) => [...e.children].some((x) => x.matches('.entete')) ? [...e.children] : [e]).flatMap((e) => getComputedStyle(e).display === 'contents' ? [...e.children] : [e]).filter((e) => !e.matches('.entete'));
-  const k = [{ opacity: .1, transform: `translate(${passe.x}px,${passe.y}px)` }, { opacity: 1, transform: 'none' }], o = { duration: DUREE, easing: 'cubic-bezier(.2,.7,.3,1)' };
+  const k = [{ opacity: .1, transform: `translate(${passe.x}px,${passe.y}px)` }, { opacity: 1, transform: 'none' }], o = { duration: DUREE, easing: 'cubic-bezier(.25,.6,.25,1)' };
   neige.suivre(l, k, o, du); for (const e of l) e.animate(k, o).currentTime = du;
 }
 function draw() {
@@ -946,7 +946,7 @@ function draw() {
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
-  if (vide && !charge()) passe = { x: 0, y: 8 }; // la page attendait ses données
+  if (vide && !charge()) passe = { x: 0, y: 12 }; // la page attendait ses données
   passer(); feter();
 }
 let snackTimer, snackActs = [];
