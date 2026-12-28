@@ -9,18 +9,19 @@ const code = (s, e) => `S${s} E${e}`;
 const dur = (m) => !m ? '' : m < 60 ? m + ' min' : Math.floor(m / 60) + 'h ' + pad(m % 60) + 'm';
 const pl = (n, a, b = a + 's') => `${n} ${n > 1 ? b : a}`;
 const ymd = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const today = () => ymd(new Date());
+let jour = '', jourA = 0; // relu au plus une fois par seconde : un écran le demande des milliers de fois
+const today = () => { const t = Date.now(); if (Math.abs(t - jourA) > 1000) { jourA = t; jour = ymd(new Date(t)); } return jour; };
 const local = (s) => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
 const until = (s) => Math.round((local(s) - local(today())) / 864e5);
 const frDate = (s) => s ? local(s).toLocaleDateString('en-US', { day: 'numeric', month: 'short', year: 'numeric' }) : 'Unknown date';
-const dayOf = (iso) => ymd(new Date(iso));
+const JOURS = new Map(), dayOf = (iso) => { let d = JOURS.get(iso); if (!d) JOURS.set(iso, d = ymd(new Date(iso))); return d; };
 const uid = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => pad(b.toString(16))).join('');
 const PATHS = {
   gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6zM19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-2.8 1.17V21a2 2 0 0 1-4 0v-.09a1.65 1.65 0 0 0-2.9-1.08l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0-1.17-2.8H3a2 2 0 0 1 0-4h.09a1.65 1.65 0 0 0 1.08-2.9l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 2.8-1.17V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 2.8 1.17l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0 1.17 2.8H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z',
   cam: 'M4 8h4l1.5-3h5L16 8h4v11H4zM12 10a3.2 3.2 0 1 0 0 6.4a3.2 3.2 0 0 0 0-6.4z',
   shows: 'M3 8h18v12H3zM8 3l4 5 4-5', films: 'M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4', act: 'M12 3l9 5-9 5-9-5zM3 13l9 5 9-5', find: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4',
   bell: 'M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4', me: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM4 21c1-5 15-5 16 0', ok: 'M5 12.5l4.5 4.5L19 7.5', dice: 'M5 5h14v14H5zM9 9h.01M15 15h.01M12 12h.01',
-  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', flamme: 'M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4c.3 1.500 1 2 1.800 2.200C10.500 8 11 5.500 12 3z', hausse: 'M3 17l6-6 4 4 8-8M15 7h6v6', coupe: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', sliders: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', world: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c4 4 4 14 0 18c-4-4-4-14 0-18z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', flag: 'M6 21V4h12l-3 4 3 4H6', star: 'M12 4l2.5 5.2 5.5.7-4 3.9 1 5.6-5-2.8-5 2.8 1-5.6-4-3.9 5.5-.7z', sort: 'M8 20V4M5 7l3-3 3 3M16 4v16M13 17l3 3 3-3', hide: 'M3 12c4-7 14-7 18 0c-4 7-14 7-18 0zM5 4l14 16', no: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', case: 'M5 12.500l4.500 4.500L19 7.500', pause: 'M9 5v14M15 5v14', play: 'M8 5l11 7-11 7z', send: 'M21 3L3 10.500l7.500 3 3 7.500zM21 3L10.500 13.500', undo: 'M9 7L4 12l5 5M4 12h10a5 5 0 0 1 0 10h-2', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', list: 'M4 6h16M4 12h10M4 18h10M19 14v6M16 17h6',
+  grid: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z', flamme: 'M12 3c1 4 5 5.500 5 10.500a5 5 0 0 1-10 0c0-2 1-3 2-4c.3 1.500 1 2 1.800 2.200C10.500 8 11 5.500 12 3z', hausse: 'M3 17l6-6 4 4 8-8M15 7h6v6', coupe: 'M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1.500 5 4 5M16 6h4c0 3-1.500 5-4 5M12 14v4M8 20h8', up: 'M12 19V5M6 11l6-6 6 6', down: 'M12 5v14M6 13l6 6 6-6', sliders: 'M4 7h9M19 7h1M4 17h1M11 17h9M16 4.5v5M8 14.5v5', left: 'M15 5l-7 7 7 7', right: 'M9 5l7 7-7 7', world: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM3 12h18M12 3c4 4 4 14 0 18c-4-4-4-14 0-18z', cal: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', flag: 'M6 21V4h12l-3 4 3 4H6', star: 'M12 4l2.5 5.2 5.5.7-4 3.9 1 5.6-5-2.8-5 2.8 1-5.6-4-3.9 5.5-.7z', sort: 'M8 20V4M5 7l3-3 3 3M16 4v16M13 17l3 3 3-3', hide: 'M3 12c4-7 14-7 18 0c-4 7-14 7-18 0zM5 4l14 16', no: 'M6 6l12 12M18 6L6 18', plus: 'M12 5v14M5 12h14', case: 'M5 12.500l4.500 4.500L19 7.500', pause: 'M9 5v14M15 5v14', play: 'M8 5l11 7-11 7z', send: 'M21 3L3 10.500l7.500 3 3 7.500zM21 3L10.500 13.500', heart: 'M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z', list: 'M4 6h16M4 12h10M4 18h10M19 14v6M16 17h6',
 };
 const ico = (n, fill) => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true"${fill ? ' style="fill:currentColor"' : ''}><path d="${PATHS[n]}"/></svg>`;
 const WHO = document.documentElement.dataset.u; // un navigateur peut servir à plusieurs comptes Home Assistant
@@ -37,8 +38,11 @@ const idb = (mode, fn) => new Promise((ok, no) => {
 const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, read: {}, name: '', bday: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
 let S = blank(), Q = [], loaded = false, net = '', W = new Map(), saveTimer;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => idb('readwrite', (s) => { s.put(S, 'state'); return s.put(Q, 'queue'); }), 150); };
+// calculs gardés jusqu'au prochain changement du suivi
+let MEMO = new Map();
+const garder = (k, f) => { let v = MEMO.get(k += today()); if (v === undefined) MEMO.set(k, v = f()); return v; };
 function index() {
-  W = new Map();
+  W = new Map(); MEMO = new Map();
   for (const w of S.watches) { let m = W.get(w[1]); if (!m) W.set(w[1], m = new Map()); const k = w[2] + '.' + w[3]; m.has(k) ? m.get(k).push(w) : m.set(k, [w]); }
 }
 const seen = (id, s = 0, e = 0) => W.get(id)?.get(s + '.' + e);
@@ -174,7 +178,11 @@ async function refresh() {
 const eps = (m) => (m?.seasons || []).flatMap(([s, l]) => s ? l.map(([e, name, air, rt]) => ({ s, e, name, air, rt: rt || m.rt })) : []);
 const aired = (x) => !!x.air && x.air <= today();
 function progress(id) {
-  const all = eps(meta(id)), out = all.filter(aired), left = out.filter((x) => !seen(id, x.s, x.e)), soon = all.filter((x) => x.air > today()).sort((a, b) => a.air < b.air ? -1 : 1);
+  const m = meta(id), d = today(), k = MEMO.get(id); if (k && k.m === m && k.d === d) return k.v;
+  const v = avance(id, m); MEMO.set(id, { m, d, v }); return v;
+}
+function avance(id, m) {
+  const all = eps(m), out = all.filter(aired), left = out.filter((x) => !seen(id, x.s, x.e)), soon = all.filter((x) => x.air > today()).sort((a, b) => a.air < b.air ? -1 : 1);
   return { all, out, left, done: all.length - all.filter((x) => !seen(id, x.s, x.e)).length, next: left[0], soon: soon[0] };
 }
 const lastWatch = (id) => { let m = ''; for (const l of (W.get(id) || new Map()).values()) for (const w of l) if (w[4] > m) m = w[4]; return m; };
@@ -186,7 +194,8 @@ function ensure(id, patch) {
   if (!t?.meta && M[id]) ops.push(['meta', id, M[id], Date.now()]);
   return ops;
 }
-function streak() {
+const streak = () => garder('serie', () => suiteJours());
+function suiteJours() {
   const days = new Set(S.watches.map((w) => dayOf(w[4]))), d = new Date(); let n = 0;
   if (!days.has(ymd(d))) d.setDate(d.getDate() - 1);
   while (days.has(ymd(d))) { n++; d.setDate(d.getDate() - 1); }
@@ -213,8 +222,27 @@ async function askState() {
 new MutationObserver(() => document.querySelectorAll('#main [data-st]').forEach((x) => { if (!asked.has(x.dataset.st)) near.observe(x.parentElement); })).observe($('#main'), { childList: true, subtree: true });
 const card = (r) => `<a class="card" href="${link(r.id)}">${poster(r.poster, r.title, 342, S.tracks[r.id] && S.tracks[r.id].st !== 'off', etat(r.id) + (r.bar || ''))}<span>${esc(r.title)}</span><small>${esc(r.sub || r.year)}</small></a>`;
 const mine = (id) => { const m = meta(id) || {}; return { id, title: m.title || 'Loading…', poster: m.poster, year: m.year }; };
-const grid = (l) => `<div class="grid">${l.map(card).join('')}</div>`;
-const rail = (key, l) => `<div class="rail" data-rail="${key}">${l.map(card).join('')}</div>`;
+// Longues listes : le haut de la page est dessiné tout de suite, la suite s'ajoute par petits paquets une fois la page arrivée.
+let place = Infinity, SUITES = [], suiteId = 0;
+function lot(l, f, haut) { // haut : hauteur minimale prise par un élément, en pixels
+  const n = Math.min(l.length, Math.max(0, Math.ceil(place / haut))); place -= n * haut; const tout = n === l.length; if (!tout) SUITES.push({ l, n, f });
+  return l.slice(0, n).map((x) => f(x)).join('') + (tout ? '' : `<i hidden data-suite="${SUITES.length - 1}"></i>`);
+}
+function suivante() {
+  suiteId = 0; if (passe && performance.now() - passe.t0 < DUREE || swiping || doigt) return enchainer(80);
+  const i = SUITES.findIndex((x) => x); if (i < 0) return; const x = SUITES[i], e = document.querySelector(`#main [data-suite="${i}"]`);
+  if (e) { e.insertAdjacentHTML('beforebegin', x.l.slice(x.n, x.n += 24).map((y) => x.f(y)).join('')); if (x.n >= x.l.length) e.remove(); }
+  if (!e || x.n >= x.l.length) SUITES[i] = null; enchainer(25);
+}
+const enchainer = (ms) => { if (!suiteId && SUITES.some((x) => x)) suiteId = setTimeout(suivante, ms); };
+const grid = (l) => `<div class="grid">${lot(l, card, innerWidth < 761 ? 33 : 20)}</div>`;
+// Longues rangées : la suite s'ajoute quand on s'approche du bout.
+const RAILS = new Map(), BOUT = 24;
+const rail = (key, l) => { const n = Math.max(BOUT, Math.ceil(innerWidth / 70) + 6, RAILS.get(key)?.n || 0); if (l.length > n) RAILS.set(key, { l, n }); else RAILS.delete(key); return `<div class="rail" data-rail="${key}">${l.slice(0, n).map(card).join('')}</div>`; };
+addEventListener('scroll', (ev) => {
+  const e = ev.target, x = e.dataset?.rail && RAILS.get(e.dataset.rail); if (!x || x.n >= x.l.length || e.scrollLeft + e.clientWidth * 3 < e.scrollWidth) return;
+  e.insertAdjacentHTML('beforeend', x.l.slice(x.n, x.n += BOUT).map(card).join(''));
+}, { capture: true, passive: true });
 const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button data-a="${a}" data-v="${v}" aria-pressed="${v === cur}">${l}</button>`).join('')}</div>`;
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
 // barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
@@ -264,7 +292,7 @@ function listPage(film) {
   const torn = ([, id, a, b]) => { const m = meta(id), x = film ? null : eps(m).find((y) => y.s === a && y.e === b); return `<div class="row billet vu fini"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(a, b)}${chip(m.status)}</span><span class="muted small">${esc(x?.name || '')}${x?.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, a, b, true, `Uncheck ${film ? '' : code(a, b) + ' of '}${esc(m.title)}`)}</div>`; };
   groups = groups.filter((g) => g[1].length);
   const wait = ids.length - ready.length;
-  const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`;
+  const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${lot(g, row, innerWidth < 761 ? 48 : 24)}</div>`;
   return `<div>${haut(seg('time', [['see', 'To watch'], ['soon', 'Upcoming']], U.time))}
     <div class="prem">${groups.length ? head(groups[0]) : '<span class="group"></span>'}${days > 1 && U.time === 'see' ? `<span class="muted small jrs">${days} days in a row</span>` : ''}${sizer()}${U.time === 'see' ? `<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Pick at random">${ico('dice')}</button>` : ''}<button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Show as grid">${ico('grid')}</button></div>
     <div class="zone">${U.time === 'soon' ? calBtn() + compteur(film ? 'f' : 's') : ''}${groups.map((g, i) => (i ? head(g) : '') + (g[0] === 'Not watched in a while' ? triBtn() : '') + list(g)).join('')}
@@ -355,7 +383,6 @@ const xpPresets = (k) => { const y = new Date().getFullYear(), f = k === 'f'; re
   [y + ' releases', f ? 'This year’s movies' : 'This year’s shows', { per: [[`${y}-01-01/${y}-12-31`, 'This year']] }], [f ? 'Top rated' : 'Top rated', '8 out of 10 and up', { note: [['8', '8 and up']], tri: [['note', f ? 'Top rated' : 'Top rated']] }],
   f ? ['In theaters', 'Playing now', { stat: [['cine', 'In theaters']] }] : ['Finished shows', 'Ready to binge', { stat: [['3', 'Ended']] }], [f ? 'American movies' : 'American shows', f ? 'Made in the US' : 'Made in the US', { pays: [['US', 'United States']] }]]; };
 const carousel = (k, trend) => `<div class="bar"><h2 class="grow">Browse</h2><button class="round souris" data-a="slide" data-v="-1" aria-label="Previous cards">${ico('left')}</button><button class="round souris" data-a="slide" data-v="1" aria-label="Next cards">${ico('right')}</button></div><div class="carrousel" data-rail="explorer">${xpPresets(k).map(([l, sub, p], i) => { const mine = p.mine && !myPlats().length, pic = i && !mine ? shotOf(k, 'x' + l, xpQuery(k, { ...xpNew(), ...p }).split('include_adult=false&')[1]) : bg(trend.filter((t) => t.back)[i + 1]?.back, 780); return `<button data-a="xgo" data-v="${i}"${pic}><span><b>${esc(l)}</b><small>${esc(sub)}</small></span></button>`; }).join('')}</div>`;
-const wideSeg = (a, l, v) => seg(a, l, v).replace('class="seg"', 'class="seg plein"');
 addEventListener('scroll', () => { const b = $('#xmore'); if (b && b.getBoundingClientRect().top < innerHeight + 500) { b.remove(); A.xmore(); } }, { passive: true });
 document.addEventListener('click', (ev) => { if (route()[0] === 'explorer' && ev.target.closest('.grid .card')) xpY = scrollY; }, true);
 
@@ -552,7 +579,7 @@ function fly(add, p = 0, dx = 0) {
   const end = () => { swiping = false; late = false; if (!add) decide(k, add); render(); };
   if (still()) { if (add) decide(k, add); return end(); }
   swiping = true; el.dataset.out = 1; if (add) decide(k, add); // enregistré tout de suite, redessiné après la déchirure
-  if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu'); ripTo(el, p, 1, 420, () => snap(el)); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
+  vibre(add ? DECHIRE : FROISSE); if (add) { el.style.transition = 'transform .15s'; el.style.transform = ''; crumple(el, 0); el.classList.add('vu'); ripTo(el, p, 1, 420, () => snap(el)); } else { el.style.transition = 'none'; toss(el, p, dx, 1); }
   setTimeout(end, add ? 1380 : 720);
 }
 let hold = null, moved = false;
@@ -600,7 +627,7 @@ function plierVers(el, from, to, ms, then) { const t0 = performance.now(), step 
 function deplier(el) { if (still()) return; swiping = true; plier(el); plierVers(el, 1, 0, 450, () => { aPlat(el); endSwipe(); }); }
 function enlever(el, p) {
   const id = el.dataset.oter, fin = () => { revient = id; endSwipe(); };
-  commit([trackOp(id, { st: 'off' })], meta(id).title + ': removed from your tracking', [trackOp(id)]); // enregistré tout de suite, redessiné une fois plié
+  commit([trackOp(id, { st: 'off' })], meta(id).title + ': removed from your tracking', [trackOp(id)]); vibre(FROISSE); // enregistré tout de suite, redessiné une fois plié
   if (still()) return fin();
   el.classList.add('lache', 'parti');
   plierVers(el, p, 1, 380, () => {
@@ -787,7 +814,8 @@ const when = (d) => { const n = until(d); return n === 0 ? 'today' : n === 1 ? '
 pages.notifications = () => `<div><div class="bar" style="margin-top:16px;flex-wrap:wrap"><h1 class="grow" style="min-width:max-content">Notifications</h1>${unread().length ? '<button class="pill" data-a="readall">Mark all as read</button>' : ''}<a class="pill" style="display:inline-flex;align-items:center;color:inherit;text-decoration:none" href="#/telephone">On my phone</a></div>${OF.at && !myPlats().length ? '<div class="box"><p class="small">When a movie on your list arrives on one of your streaming services, you can be told here.</p><button class="btn y" data-a="xplats">Choose my services</button></div>' : ''}${demandes().join('')}${alerts().map((a) => `<div class="row${S.read[a.k] ? '' : ' nonlue'}"><a class="go" href="${link(a.id)}" data-a="read" data-k="${a.k}"><span class="thumb"${bg(a.pic ?? meta(a.id).poster, 185)}></span><span class="info"><b style="white-space:normal">${esc(a.text)}</b><span class="muted small">${S.read[a.k] ? '' : 'Unread · '}${when(a.d)} · ${esc(frDate(a.d))}</span></span></a></div>`).join('') || demandes().length && ' ' || '<p class="empty">Nothing new from the titles and people you follow.</p>'}</div>`;
 
 const face = (slot) => /^[\w-]+$/.test(S.pics?.[slot] || '') ? ` style="background-image:url('api/pic/${slot}?v=${S.pics[slot]}'),var(--fond)"` : '';
-function numbers() {
+const numbers = () => garder('chiffres' + Object.keys(M).length, () => compter());
+function compter() {
   const year = today().slice(0, 4), month = today().slice(0, 7), rts = {}, genres = {}, perDay = {};
   const rtOf = (w) => { const m = meta(w[1]); if (!m) return 0; if (w[1][0] === 'f') return m.rt || 0; const mm = rts[w[1]] ||= Object.fromEntries((m.seasons || []).flatMap(([s, l]) => l.map((e) => [s + '.' + e[0], e[3]]))); return mm[w[2] + '.' + w[3]] || m.rt || 0; };
   const sum = (list) => { const o = { eps: new Set(), films: new Set(), ms: 0, mf: 0 }; for (const w of list) { const f = w[1][0] === 'f', r = rtOf(w); (f ? o.films : o.eps).add(w[1] + w[2] + '.' + w[3]); f ? o.mf += r : o.ms += r; } return o; };
@@ -829,7 +857,7 @@ pages.reglages = () => `<div class="setup"><h1>Settings</h1><div class="box"><la
   <div class="box"><b>Your birthday</b><p class="muted small">Enter it to get a surprise that day. Nobody else sees this date.</p><div class="bar"><select id="bjour" aria-label="Day"><option value="">Day</option>${Array.from({ length: 31 }, (_, i) => `<option${+S.bday.slice(3) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bmois" aria-label="Month"><option value="">Month</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${+S.bday.slice(0, 2) === i + 1 ? ' selected' : ''}>${new Date(2024, i, 15).toLocaleDateString('en-US', { month: 'long' })}</option>`).join('')}</select></div><button class="btn" data-a="bday">Save</button></div>
   <div class="box"><b>Notifications</b><p class="muted small">Get new episodes and releases on your phone, even when the app is closed.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/telephone">Manage notifications</a><button class="btn" data-a="xplats">Choose my services</button></div>
   <div class="box"><b>Home Assistant dashboard</b><p class="muted small">Shows your next episodes on a card, without opening the app.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/carte">Dashboard card</a></div>
-  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Seasonal and holiday effects</b><small class="muted">This choice applies to this device.</small></span><i aria-hidden="true"></i></button>${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Allow shaking on this iPhone</button>' : ''}${coulisses()}</div>
+  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Seasonal and holiday effects</b><small class="muted">This choice applies to this device.</small></span><i aria-hidden="true"></i></button>${navigator.vibrate ? `<button class="opt" role="switch" data-a="vibre" aria-checked="${pref.get('vibre', true)}"><span class="grow"><b>Vibration</b><small class="muted">When a ticket tears or crumples, and on a long press.</small></span><i aria-hidden="true"></i></button>` : ''}${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Allow shaking on this iPhone</button>' : ''}${coulisses()}</div>
   <div class="box"><b>Language</b><p class="muted small">Also changes the language of titles and the country used for streaming services.</p><div class="pills">${[['fr', 'Français (France)'], ['en', 'English (US)']].map(([v, l]) => `<button class="pill" data-a="lang" data-v="${v}" aria-pressed="${v === document.documentElement.lang}">${l}</button>`).join('')}</div></div>
   <div class="box"><b>Your data</b><p class="muted small">Choose the file exported from your previous app or from Popcorn Ciné. It is recognized automatically.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Import your data<input id="import" type="file" multiple accept=".zip,.csv,.json,application/zip,text/csv,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${impView()}</div>
     <details class="small"><summary>Accepted files</summary><p class="muted">Popcorn Ciné: the file you get with “Export your data”.</p><p class="muted">Suite TV: in the app, Settings, Data, Export my data, then the ZIP file.</p><p class="muted">TV Time: the ZIP file downloaded before it closed, or the files from the TV Time Out extension.</p><p class="muted">Everything is read on this device. The account and password of your previous app are never read.</p></details>
@@ -902,7 +930,9 @@ const dessin = (n) => `<svg class="dessin" viewBox="0 0 48 48" aria-hidden="true
 const NAV = [['series', 'shows', 'Shows'], ['films', 'films', 'Movies'], ['decouvrir', 'find', 'Discover'], ['calendrier', 'cal', 'Calendar'], ['activite', 'act', 'Activity'], ['explorer', 'sliders', 'Browse'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profile']];
 const STILL = { reglages: 1, setup: 1 };
 let shown = '', queued = false, trail = 0; const TOPS = {}; // où chaque page du menu avait été laissée
-addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || ''); if (k === shown && ['series', 'films', 'decouvrir', 'activite', 'profil', 'liste', 'calendrier'].includes(p)) TOPS[k] = scrollY; }, { passive: true });
+history.scrollRestoration = 'manual'; // l'appli replace elle-même la page
+const MENUS = ['series', 'films', 'decouvrir', 'activite', 'profil', 'liste', 'calendrier'], COTES = {}; // pages où l'on revient à l'endroit quitté, rangées comprises
+addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || ''); if (k === shown && MENUS.includes(p)) TOPS[k] = scrollY; }, { passive: true });
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
 // Passage d'une page ou d'un onglet à l'autre : le nouveau contenu arrive en douceur, du côté où l'on va. Il est utilisable tout de suite ; le haut de page et le menu ne bougent pas.
@@ -923,6 +953,57 @@ function passer() { // rappelée à chaque dessin : si des données arrivent en 
   const k = [{ opacity: .1, transform: `translate(${passe.x}px,${passe.y}px)` }, { opacity: 1, transform: 'none' }], o = { duration: DUREE, easing: 'cubic-bezier(.25,.6,.25,1)' };
   neige.suivre(l, k, o, du); for (const e of l) e.animate(k, o).currentTime = du;
 }
+// L'affiche touchée grandit jusqu'à la fiche ; au retour, elle reprend sa place dans la page. C'est une image posée par-dessus : la page est utilisable tout de suite.
+const TITRE = 'a[href^="#/serie/"],a[href^="#/film/"]', VOL = 400, PLACES = {}; let envol = null, vol = null;
+const idDe = (a) => { const [, k, n] = /#\/(serie|film)\/(\d+)/.exec(a.getAttribute('href')) || []; return k ? k[0] + n : ''; };
+function photo(a) {
+  const e = a.querySelector('.poster,.thumb'), i = e?.querySelector('img'), src = i ? i.currentSrc || i.src : /url\("?(.+?)"?\)/.exec(e?.style.backgroundImage || '')?.[1], r = e?.getBoundingClientRect();
+  return src && r.width > 20 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth ? { src, r } : null;
+}
+document.addEventListener('click', (ev) => { const a = ev.target.closest?.(TITRE), f = a && !ev.defaultPrevented && !still() && photo(a); envol = f ? { ...f, id: idDe(a), t: performance.now() } : null; if (f) PLACES[envol.id] = f.r; }, true);
+const cible = () => { const e = $('#main .fiche>.side>.poster'); return e?.offsetWidth ? e : $('#main .couv'); };
+function poserVol() { if (vol) { vol.el.remove(); vol = null; } }
+function partir(id, src, affiche, cadre, retour) { // `cadre` : l'image de la fiche ; l'affiche y est recadrée comme elle
+  poserVol(); const L = Math.max(cadre.width, cadre.height / 1.5), H = L * 1.5, haut = (H - cadre.height) * .25, z = affiche.width / L, el = document.createElement('i'); el.className = 'vol'; el.setAttribute('aria-hidden', 'true');
+  el.style.cssText = `left:${cadre.left}px;top:${cadre.top - haut}px;width:${L}px;height:${H}px;background-image:url("${src}")`; document.body.append(el);
+  const petit = { transform: `translate(${affiche.left - cadre.left}px,${affiche.top - cadre.top + haut}px) scale(${z})`, clipPath: `inset(0px 0px ${Math.max(0, H - affiche.height / z)}px 0px round ${9 / z}px)` }, grand = { transform: 'translate(0px,0px) scale(1)', clipPath: `inset(${haut}px 0px ${H - haut - cadre.height}px 0px round 0px)` };
+  const v = vol = { el, id, y: scrollY, retour, top: cadre.top }, a = el.animate(retour ? [grand, petit] : [petit, grand], { duration: VOL, easing: 'cubic-bezier(.3,.7,.2,1)', fill: 'both' });
+  if (retour) el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 90 });
+  a.onfinish = () => { if (vol !== v) return; if (retour) return poserVol(); v.pose = true; if (v.pret) fondre(); else setTimeout(() => { if (vol === v) fondre(); }, 1200); };
+}
+function fondre() { const v = vol; if (!v || v.fin) return; v.fin = true; v.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, fill: 'forwards' }).onfinish = () => { if (vol === v) poserVol(); }; }
+function voler(id, quitte) { // rappelée à chaque dessin : la fiche arrive souvent après l'affiche
+  if (still()) return; const c = id && cible();
+  if (envol && envol.id === id && performance.now() - envol.t < 2500 && (c || innerWidth < 761)) { const { src, r } = envol; envol = null; partir(id, src, r, c ? c.getBoundingClientRect() : { left: 0, top: parseFloat(getComputedStyle($('#main')).paddingTop), width: innerWidth, height: 236 }); }
+  else if (quitte && quitte.r.bottom > 60 && quitte.id !== id) {
+    const o = PLACES[quitte.id], l = [...document.querySelectorAll(`#main a[href="${link(quitte.id)}"]`)].map(photo).filter(Boolean), d = (f) => o ? Math.hypot(f.r.left - o.left, f.r.top - o.top) : 0, f = l.sort((a, b) => d(a) - d(b))[0]; if (f) partir(quitte.id, f.src, f.r, quitte.r, true);
+  }
+  if (!vol || vol.retour) return; if (vol.id !== id) return poserVol();
+  if (!c || vol.pret !== undefined) return; const v = vol, u = /url\("?(.+?)"?\)/.exec(c.style.backgroundImage)?.[1] || c.querySelector('img')?.src, i = new Image(), ok = () => { v.pret = true; if (v.pose && vol === v) fondre(); };
+  v.pret = false; const t = c.getBoundingClientRect().top; if (Math.abs(t - v.top) > 1) v.el.style.top = parseFloat(v.el.style.top) + t - v.top + 'px'; if (!u) return ok(); i.onload = i.onerror = ok; i.src = u;
+}
+addEventListener('scroll', () => { if (vol && Math.abs(scrollY - vol.y) > 6) vol.retour ? poserVol() : fondre(); }, { passive: true });
+// Appui long sur un titre : les actions courantes, sans ouvrir la fiche.
+let appui = null, long = false, tactile = false;
+function menuTitre(a) {
+  const id = idDe(a), f = photo(a); if (!id) return; long = true; prise = hold = null; vibre(15);
+  const t = S.tracks[id], on = t && t.st !== 'off', m = meta(id), film = id[0] === 'f', n = !film && on && m ? progress(id).next : null, nom = m?.title || a.querySelector('.card>span:not(.poster),b,span:not(.poster):not(.thumb)')?.textContent || '';
+  const b = (v, l, o = '', c = '') => `<button class="btn${c}" data-a="menu" data-v="${v}" data-id="${id}"${o}>${l}</button>`;
+  modal(`<div class="bar titre-menu">${f ? `<span class="thumb" style="background-image:url('${esc(f.src)}')"></span>` : ''}<h2 class="grow">${esc(nom)}</h2></div>${film ? b('tick', seen(id) ? 'Uncheck this movie' : 'Mark as watched', ' data-s="0" data-e="0"', seen(id) ? '' : ' y') : n ? b('tick', 'Check off ' + code(n.s, n.e), ` data-s="${n.s}" data-e="${n.e}"`, ' y') : ''}${b('follow', on ? 'Remove from my tracking' : 'Add to my tracking', '', on || film ? '' : ' y')}${on ? b('fav', t.fav ? 'Remove from favorites' : 'Add to favorites') : ''}${b('addto', 'Add to a list')}${b('fiche', 'Open the page')}`);
+}
+document.addEventListener('pointerdown', (ev) => {
+  long = false; tactile = ev.pointerType !== 'mouse'; clearTimeout(appui?.t); appui = null; const a = tactile && ev.isPrimary && ev.target.closest?.(TITRE); if (!a) return;
+  appui = { x: ev.clientX, y: ev.clientY, t: setTimeout(() => { appui = null; if (!moved && !swiping && a.isConnected && !$('#modal').innerHTML) menuTitre(a); }, 480) };
+});
+const lacher = () => { clearTimeout(appui?.t); appui = null; };
+document.addEventListener('pointermove', (ev) => { if (appui && Math.hypot(ev.clientX - appui.x, ev.clientY - appui.y) > 8) lacher(); });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, lacher);
+document.addEventListener('contextmenu', (ev) => { if (tactile && ev.target.closest?.(TITRE)) ev.preventDefault(); });
+document.addEventListener('dragstart', (ev) => { if (tactile && ev.target.closest?.(TITRE)) ev.preventDefault(); });
+document.addEventListener('click', (ev) => { if (long && ev.isTrusted) { long = false; envol = null; ev.preventDefault(); ev.stopImmediatePropagation(); } }, true);
+// Petite vibration quand un ticket se déchire ou se froisse, si le téléphone sait le faire.
+const DECHIRE = [10, 28, 8, 24, 12, 30, 28], FROISSE = [14, 45, 10, 40, 18];
+const vibre = (v) => { if (navigator.vibrate && pref.get('vibre', true)) navigator.vibrate(v); };
 // Les rangées glissent de côté quand la page défile, une vers la gauche, la suivante vers la droite. Une rangée déplacée à la main n'est plus touchée.
 const RANGEES = '.rail:not(.vues,.ia .rail),.carrousel,.cast,.vids,.plats,.studios,.comptes', PENTE = .36; let coulisse = new Map(), coule = 0;
 function couler() {
@@ -959,8 +1040,12 @@ function draw() {
   $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
   bosse(); if (same && STILL[p]) return;
   if (!same) passe = shown ? sens(p, here) : (fil.push(here), null); else if (onglet && performance.now() - onglet.t < 1500) passe = { ...onglet, t: 0, y: 0 }; onglet = null;
-  const vide = same && charge(); shown = here;
+  const [dp, da] = shown.split('/'), cq = !same && ['serie', 'film'].includes(dp) && cible(), quitte = cq ? { id: dp[0] + da, r: cq.getBoundingClientRect() } : null;
+  if (!same && MENUS.includes(dp)) COTES[shown] = { pos: Object.fromEntries([...main.querySelectorAll('[data-rail]')].map((r) => [r.dataset.rail, r.scrollLeft])), coulisse, n: [...RAILS].map(([k, x]) => [k, x.n]) };
+  const vide = same && charge(), cotes = !same && COTES[here]; shown = here; if (!same) { RAILS.clear(); coulisse = cotes?.coulisse || new Map(); for (const [k, n] of cotes?.n || []) RAILS.set(k, { l: [], n }); }
+  SUITES = []; place = (same ? scrollY : TOPS[here] || 0) + innerHeight * 2;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
+  if (cotes) Object.assign(rails, cotes.pos);
   if (same) main.querySelectorAll('[data-rail]').forEach((r) => { rails[r.dataset.rail] = r.scrollLeft; });
   const warn = net === 'login' ? '<div class="box small" style="margin-bottom:8px"><span>Session expired. Your changes are kept on this device.</span><button class="btn y" data-a="login">Sign in again</button></div>' : net ? `<p class="muted small" style="text-align:center;padding:4px">${net === 'offline' ? 'Offline: your changes will be sent once you’re back online.' : WHY[net]() + ' Your changes are kept here and will be sent later.'}</p>` : '';
   if (p === 'decouvrir') {
@@ -968,12 +1053,12 @@ function draw() {
     $('#onglets').innerHTML = seg('disc', [['s', 'Shows'], ['f', 'Movies'], ['g', 'Community'], ['p', 'Cast']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Search' : U.disc === 'p' ? 'Search for an actor or director' : U.disc === 'g' ? 'Search for a person' : 'Search for a show or movie';
   } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
-  $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
+  place = Infinity; enchainer(60); $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
   if (vide && !charge()) passe = { x: 0, y: 12 }; // la page attendait ses données
-  if (!same) coulisse.clear(); couler(); passer(); feter();
+  couler(); voler(['serie', 'film'].includes(p) ? p[0] + a : '', quitte); passer(); feter();
 }
 let snackTimer, snackActs = [];
 function snack(text, undo, more) {
@@ -1187,6 +1272,8 @@ const neige = (() => {
   return { regler, suivre, secouer, montrer };
 })();
 const A = {
+  menu: (d) => { close(); if (d.v === 'fiche') location.hash = link(d.id); else A[d.v]({ ...d, k: 'siege' }, $('#main')); },
+  vibre: (d, el) => { const on = !pref.get('vibre', true); pref.set('vibre', on); el.setAttribute('aria-checked', on); vibre(DECHIRE); },
   neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); if (!on) stopRain(); },
   tombe: () => { neige.secouer(); if (jourJ()) pluie('anniversaire'); else if (pref.get('neige', true)) { const l = sorties(); if (l.length) premiere(l); } },
   secousse: () => DeviceMotionEvent.requestPermission().then((r) => snack(r === 'granted' ? 'Allowed: shake your phone.' : 'Your phone refused. You can try again after reopening the app.'), () => snack('Your phone did not answer.')),
@@ -1212,6 +1299,7 @@ const A = {
   tick: (d, el) => withMeta(d.id, () => {
     const id = d.id, s = +d.s, e = +d.e, w = seen(id, s, e), m = meta(id), name = id[0] === 'f' ? m.title : `${m.title} ${code(s, e)}`;
     if (el.closest('.tire')) return; if (el.closest('.fiche') && id[0] === 's') U.open = { n: s }; if (w) { stopRain(); return unmark(id, w, name + ': unchecked'); }
+    vibre(DECHIRE);
     const end = s ? lastOf(id, [{ s, e }]) : 0;
     const ops = ensure(id), before = trackOp(id, S.tracks[id] ? {} : { st: 'off' }), row = nowRow(id, s, e), prev = s ? eps(m).filter((x) => aired(x) && (x.s < s || x.s === s && x.e < e) && !seen(id, x.s, x.e)) : [];
     if (d.k !== 'siege') tear(el, id, el.closest('.rows') ? 1050 : 800);

@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.26.0
+
+- The poster you tap grows into the title's page, and returns to its place when you go back. Rows stay where you left them.
+- Long press a title for a quick menu: mark as watched, add, favorite, put in a list.
+- Large libraries open much faster, especially Movies and Profile.
+- A short vibration when a ticket tears or crumples, with a switch in Settings. It depends on your phone and browser.
+- Unused code and styles removed.
+- L'affiche que tu touches grandit jusqu'à la fiche, et reprend sa place au retour. Les rangées restent où tu les as laissées.
+- Appui long sur un titre pour un menu rapide : marquer comme vu, ajouter, mettre en favori ou dans une liste.
+- Les grandes bibliothèques s'ouvrent bien plus vite, surtout Films et Profil.
+- Une courte vibration quand un ticket se déchire ou se froisse, à couper dans les réglages. Elle dépend de ton téléphone et du navigateur.
+- Code et styles inutiles enlevés.
+
 ## 0.25.0
 
 - On a phone, the icon of the open page grows and rises out of the bottom bar.
