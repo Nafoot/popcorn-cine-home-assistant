@@ -1166,7 +1166,6 @@ const A = {
     try { const pics = {}; for (const k of ['banner', 'avatar']) if (S.pics?.[k]) pics[k] = await picData(k); saveFile({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, bday: S.bday, pics, plats: myPlats(), tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars }, today()); } catch (e) { snack(e.message); }
     el.disabled = false;
   },
-  coget: async (d) => { try { saveFile(await api('api/copies/' + d.v), d.v); } catch (e) { snack(e.message); } },
   coask: (d) => modal(`<h2>Restaurer cette copie ?</h2><p><b>${esc(frDate(d.v))}</b></p><p class="muted">Ce qui manque à ton suivi revient, et ce que tu as coché depuis reste. Les notes, les listes et l’état des titres reprennent leur valeur de ce jour-là.</p><button class="btn y" data-a="coback" data-v="${esc(d.v)}">Restaurer</button>`),
   coback: async (d) => { close(); try { bringBack(await api('api/copies/' + d.v)); } catch (e) { snack(e.message); } },
 };
@@ -1198,7 +1197,7 @@ function bringBack(v, done = 'Copie restaurée') {
 }
 // copies automatiques, faites par le serveur (copies.js)
 let CO = null, coErr = '', coAsk = false;
-const coView = () => { if (!CO && !coErr) loadCopies(); return CO?.length ? CO.map((c) => `<p class="small" style="margin:14px 0 8px"><b>${esc(frDate(c.day))}</b><br><span class="muted">${pl(c.titles, 'titre')} · ${pl(c.views, 'visionnage')}</span></p><div class="bar"><button class="btn grow" data-a="coget" data-v="${esc(c.day)}">Télécharger</button><button class="btn grow" data-a="coask" data-v="${esc(c.day)}">Restaurer</button></div>`).join('') : `<p class="muted small">${coErr ? esc(coErr) : CO ? 'La première copie arrive dans l’heure.' : 'Chargement…'}</p>`; };
+const coView = () => { if (!CO && !coErr) loadCopies(); return CO?.length ? CO.map((c) => `<div class="bar" style="margin-top:12px"><p class="small grow" style="margin:0"><b>${esc(frDate(c.day))}</b><br><span class="muted">${pl(c.titles, 'titre')} · ${pl(c.views, 'visionnage')}</span></p><button class="btn" data-a="coask" data-v="${esc(c.day)}">Restaurer</button></div>`).join('') : `<p class="muted small">${coErr ? esc(coErr) : CO ? 'La première copie arrive dans l’heure.' : 'Chargement…'}</p>`; };
 async function loadCopies() { if (coAsk) return; coAsk = true; coErr = ''; try { CO = await api('api/copies'); } catch (e) { coErr = e.message; } coAsk = false; const p = $('#copies'); if (p) p.innerHTML = coView(); }
 
 // import : un seul bouton, le fichier est reconnu à son contenu

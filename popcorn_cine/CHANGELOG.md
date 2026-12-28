@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1
+
+- Automatic copies in Settings now only have a Restore button. To save a file, use “Export your data”.
+- Les copies automatiques, dans Réglages, n’ont plus que le bouton Restaurer. Pour enregistrer un fichier, utilise « Exporter tes données ».
+
 ## 0.20.0
 
 - When a movie on your list comes out, or a show on your list starts a new season, its poster falls down the screen when you open the app that day.

@@ -854,7 +854,6 @@ L’appli en fait une chaque semaine et garde les quatre dernières. => The app 
 La première copie arrive dans l’heure. => The first copy will be ready within the hour.
 Restaurer cette copie ? => Restore this copy?
 Restaurer => Restore
-Télécharger => Download
 visionnage => viewing
 Ce qui manque à ton suivi revient, et ce que tu as coché depuis reste. Les notes, les listes et l’état des titres reprennent leur valeur de ce jour-là. => What is missing from your tracking comes back, and what you checked off since then stays. Ratings, lists and title statuses go back to what they were that day.
 Rien à restaurer : ton suivi contient déjà tout. => Nothing to restore: your tracking already has everything.
