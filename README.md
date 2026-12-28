@@ -31,9 +31,17 @@ You need Home Assistant OS on an amd64 or aarch64 device, and a free [TMDB](http
 
 The [documentation](popcorn_cine/DOCS.md) explains media players, the AI assistant and backups. The app is still experimental: please report problems in [Issues](https://github.com/Nafoot/popcorn-cine-home-assistant/issues).
 
+## Support
+
+Popcorn Ciné is free and stays free for everyone. If you enjoy it, you can buy me a coffee:
+
+[![Buy me a coffee](images/coffee.svg)](https://buymeacoffee.com/nafoot)
+
 ## En français
 
 Suis tes films et tes séries depuis Home Assistant : épisodes à voir, sorties à venir, découverte, listes, notes et statistiques, avec coche automatique depuis Plex, Jellyfin, Emby ou Tautulli. Clique sur le bouton ci-dessus, installe « Popcorn Ciné », puis laisse-toi guider. L’appli s’affiche en français si ton navigateur est en français. La [documentation](popcorn_cine/DOCS.md#en-français) est aussi en français.
+
+Popcorn Ciné est gratuite et le restera. Si elle te plaît, tu peux [m’offrir un café](https://buymeacoffee.com/nafoot).
 
 ## Development
 
