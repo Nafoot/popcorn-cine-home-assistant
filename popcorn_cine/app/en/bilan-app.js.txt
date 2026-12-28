@@ -128,10 +128,63 @@ pages.bilan.after = (a) => {
 };
 const vueFile = async (k, year) => { const c = await vueOf(k, BIL[year] || recap(year)).p, b = await new Promise((ok) => c.toBlob(ok, 'image/png')); return new File([b], `popcorn-cine-${year}-${k}.png`, { type: 'image/png' }); };
 const keep = (f) => { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
+async function partager(f) {
+  if (navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
+  keep(f); snack('Sharing isn’t possible here, so the image was saved.');
+}
 A.bilsave = async (d) => { try { keep(await vueFile(d.v, d.l)); snack('Image saved'); } catch { snack('This image couldn’t be prepared.'); } };
 A.bilshare = async (d) => {
   let f; try { f = await vueFile(d.v, d.l); } catch { return snack('This image couldn’t be prepared.'); }
-  if (navigator.canShare?.({ files: [f] })) { try { return await navigator.share({ files: [f] }); } catch (e) { if (e.name === 'AbortError') return; } }
-  keep(f); snack('Sharing isn’t possible here, so the image was saved.');
+  await partager(f);
 };
+
+// Ticket d'un film ou d'une saison terminés : affiche, note et date, à envoyer ou à garder.
+const NOIR = '#08080a', souvKey = (id, n) => n ? id + '/' + n : id;
+const souvDay = (id, n) => { let m = ''; for (const w of n ? meta(id).seasons.find((x) => x[0] === n)[1].flatMap((e) => seen(id, n, e[0]) || []) : seen(id) || []) if (w[4] > m) m = w[4]; return m && dayOf(m); };
+function wrap(g, t, max) { // jamais coupé : la taille baisse, puis une ligne de plus
+  for (const [z, n] of [[68, 1], [60, 2], [50, 2], [44, 3], [36, 4], [28, 9]]) {
+    g.font = `800 ${z}px Manrope, system-ui, sans-serif`; const l = [];
+    for (const w of String(t).split(/\s+/)) { const x = l.length ? l[l.length - 1] + ' ' + w : w; if (l.length && g.measureText(x).width <= max) l[l.length - 1] = x; else l.push(w); }
+    if (l.length <= n && l.every((x) => g.measureText(x).width <= max) || z === 28) return { z, l };
+  }
+}
+async function drawSouv(id, n) {
+  const c = document.createElement('canvas'), m = meta(id), L = 90, W = 900, T = 54, B = 1040, F = 1272, mid = VW / 2, Y = '#ffd400', M = '#c3bcd8'; c.width = VW; c.height = VH;
+  const { g, text, art } = pen(c); try { await Promise.all([500, 700, 800].map((w) => document.fonts.load(`${w} 40px Manrope`))); } catch {}
+  const [pic, logo] = await Promise.all([loadPic(m.poster, 500), logoPic()]), note = S.ratings[souvKey(id, n)], day = souvDay(id, n), dent = (i) => JAG[i] * 1.7, k = JAG.length - 1;
+  g.fillStyle = NOIR; g.fillRect(0, 0, VW, VH);
+  // le haut du ticket : l'affiche entière, posée sur elle-même agrandie et floue
+  const haut = (d) => { g.beginPath(); g.moveTo(L, T + 34); g.arcTo(L, T, L + 34, T, 34); g.lineTo(L + W - 34, T); g.arcTo(L + W, T, L + W, T + 34, 34); for (let i = k; i >= 0; i--) g.lineTo(L + W * i / k, B - dent(i) + d); g.closePath(); };
+  haut(5); g.fillStyle = '#d9ccf7'; g.fill(); g.save(); haut(0); g.clip(); g.fillStyle = '#251746'; g.fillRect(L, T, W, B - T);
+  if (pic) { const s = document.createElement('canvas'); s.width = 18; s.height = 20; const q = s.getContext('2d'); q.drawImage(pic, 0, pic.height * .1, pic.width, pic.width * 20 / 18, 0, 0, 18, 20); g.imageSmoothingQuality = 'high'; g.globalAlpha = .5; g.drawImage(s, L, T, W, B - T); g.globalAlpha = 1; }
+  const v = g.createLinearGradient(0, T, 0, B); v.addColorStop(0, 'rgba(37,23,70,.35)'); v.addColorStop(.72, 'rgba(37,23,70,.95)'); v.addColorStop(1, '#251746'); g.fillStyle = v; g.fillRect(L, T, W, B - T);
+  const { z, l } = wrap(g, m.title, W - 110), hl = z * 1.16, eps = n && m.seasons.find((x) => x[0] === n)[1].length, sub = n ? `Season ${n} · ${pl(eps, 'episode')}` : [m.year, dur(m.rt)].filter(Boolean).join(' · '), ph = B - T - 44 - 34 - hl * l.length - 104, pw = ph / 1.5;
+  g.save(); g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 40; g.shadowOffsetY = 14; g.fillStyle = '#251746'; g.beginPath(); g.roundRect(mid - pw / 2, T + 44, pw, ph, 20); g.fill(); g.restore(); art(pic, mid - pw / 2, T + 44, pw, ph, 20, pic ? '' : m.title);
+  l.forEach((x, i) => text(x, mid, T + 44 + ph + 34 + hl * (i + .82), z, { w: 800, c: Y, a: 'center' })); text(sub, mid, B - 62, 36, { w: 600, c: M, a: 'center' }); g.restore();
+  // la souche, à peine décollée
+  g.save(); g.translate(L, B + 16); g.rotate(.012); const bas = (d) => { g.beginPath(); for (let i = 0; i <= k; i++) g.lineTo(W * i / k, 14 - dent(i) + d); g.lineTo(W, F - B - 50); g.arcTo(W, F - B - 16, W - 34, F - B - 16, 34); g.lineTo(34, F - B - 16); g.arcTo(0, F - B - 16, 0, F - B - 50, 34); g.closePath(); };
+  bas(-1); g.fillStyle = '#d9ccf7'; g.fill(); bas(5); g.fillStyle = '#432d7a'; g.fill();
+  const big = day ? local(day).toLocaleDateString('en-US', { day: 'numeric', month: 'long', year: 'numeric' }) : '';
+  text(n ? 'Finished on' : 'Watched on', 44, 92, 28, { c: M, w: 600 }); text(big, 44, 150, 46, { w: 800, max: note ? 390 : 560 });
+  if (note) { text('My rating', 470, 92, 28, { c: M, w: 600 }); text(note, 470, 154, 64, { w: 800, c: Y }); g.font = '800 64px Manrope, system-ui, sans-serif'; text('out of 10', 470 + g.measureText(String(note)).width + 12, 154, 28, { c: M, w: 600 }); }
+  if (logo) g.drawImage(logo, W - 178, 26, 124, 124); text('Popcorn Ciné', W - 116, 180, 26, { w: 800, c: Y, a: 'center' }); g.restore();
+  text('Poster: TMDB', L + W, 1322, 20, { a: 'right', c: '#8d87a3', w: 500 });
+  return c;
+}
+let souv = null; // le ticket ouvert : { id, n, c } avec c, la promesse de son image
+function showSouv() {
+  const box = $('.souv .cadre'), o = souv; if (!box) return;
+  const p = o.c = drawSouv(o.id, o.n); p.then((c) => { if (souv !== o || o.c !== p || !box.isConnected) return; c.setAttribute('role', 'img'); c.setAttribute('aria-label', 'Your ticket: ' + meta(o.id).title); box.replaceChildren(c); }, () => { box.textContent = 'This image couldn’t be prepared.'; });
+}
+function openSouv(id, n) {
+  souv = { id, n }; modal(`<h2>${n ? 'Season ' + n + ' finished' : 'Your ticket'}</h2><div class="cadre"><span class="muted small">Getting it ready…</span></div><b class="small">${n ? 'Your rating for the season' : 'Your rating'}</b>${scores(souvKey(id, n))}<div class="bar"><button class="btn y grow" data-a="souvshare">Share</button><button class="btn" data-a="souvsave">Save</button></div>`);
+  $('.dialog').classList.add('souv'); showSouv();
+}
+A.souv = (d) => openSouv(d.id, +d.s);
+const noter = A.rate; A.rate = (d, el) => { noter(d, el); if (el.closest('.souv')) showSouv(); }; // la note choisie s'inscrit sur le ticket
+const souvFile = async () => { const o = souv, b = await new Promise((ok, non) => o.c.then((c) => c.toBlob(ok, 'image/png'), non)); return new File([b], `ticket-${meta(o.id).title.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 50) || 'popcorn-cine'}${o.n ? '-saison-' + o.n : ''}.png`, { type: 'image/png' }); };
+A.souvsave = async () => { try { keep(await souvFile()); snack('Image saved'); } catch { snack('This image couldn’t be prepared.'); } };
+A.souvshare = async () => { let f; try { f = await souvFile(); } catch { return snack('This image couldn’t be prepared.'); } await partager(f); };
+souvenir = (id, n) => ['My ticket', () => openSouv(id, n)];
+souvBtn = (id, n) => `<button class="btn versouv" data-a="souv" data-id="${id}" data-s="${n}">${ico('star')}My ticket to share</button>`;
 render();

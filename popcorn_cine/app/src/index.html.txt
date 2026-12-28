@@ -20,5 +20,6 @@
 <script src="people-app.js"></script>
 <script src="phone-app.js"></script>
 <script src="bilan-app.js"></script>
+<script src="calendrier-app.js"></script>
 </body>
 </html>

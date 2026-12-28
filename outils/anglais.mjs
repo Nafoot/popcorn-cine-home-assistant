@@ -39,7 +39,12 @@ const RAW = {
   'bilan-app.js.txt': [
     ["+ ' h' :", "+ 'h' :", 2], ["'film', 'films'", "'movie', 'movies'", 1], ["'films' : 'film'", "'movies' : 'movie'", 2], ["'journée')", "'day')", 1], ["'jour')", "'day')", 1],
     ["Voir mon bilan ${yearNow()}", "See my ${yearNow()} in review", 1], ["Ton année ${year}", "Your ${year}", 1],
+    ["'Ma note'", "'My rating'", 1], ["'Mon ticket'", "'My ticket'", 1], ["'Ton ticket'", "'Your ticket'", 1], ["'Ton ticket : '", "'Your ticket: '", 1], ["'Affiche : TMDB'", "'Poster: TMDB'", 1],
     ["`Mon année ${o.year}`", "`My ${o.year}`", 1], ["`Mes titres de ${o.year}`", "`My titles of ${o.year}`", 1], ["`Mes genres de ${o.year}`", "`My genres of ${o.year}`", 1],
+  ],
+  'calendrier-app.js.txt': [
+    ["l[0].e)} à E${z.e}", "l[0].e)} to E${z.e}", 1], ["l[0].e)} à ${code(", "l[0].e)} to ${code(", 1], ["x.e)} de ${esc(", "x.e)} of ${esc(", 1],
+    ["'sortie')", "'release')", 1], ["'titre')", "'title')", 1], ["'épisode')", "'episode')", 1],
   ],
   'people-app.js.txt': [
     ["{ s: 'statistiques',", "{ s: 'statistics',", 1], // pas dans en.txt : c'est aussi le nom d'un outil de l'IA

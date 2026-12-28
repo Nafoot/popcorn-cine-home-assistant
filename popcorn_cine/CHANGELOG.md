@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.17.0
+
+- Swipe a ticket to the right in Shows or Movies to check it off. The stub tears under your finger, and letting go early closes it again.
+- A ticket to share when you finish a movie or a season: the poster, your rating and the date in one image. Tap “My ticket” right after checking, or find it later on the title’s page.
+- New monthly calendar: the releases of your shows and movies, day by day, with their posters. Open Shows or Movies, then “Upcoming”.
+- Glisse un ticket à droite dans Séries ou Films pour le cocher. La souche se déchire sous ton doigt, et se referme si tu lâches trop tôt.
+- Un ticket à partager quand tu finis un film ou une saison : l’affiche, ta note et la date sur une image. Touche « Mon ticket » juste après avoir coché, ou retrouve-le plus tard sur la fiche du titre.
+- Nouveau calendrier du mois : les sorties de tes séries et films, jour par jour, avec les affiches. Ouvre Séries ou Films, puis « À venir ».
+
 ## 0.16.0
 
 - Swipe a ticket to the left in Shows or Movies to remove the title from your list. It folds up like an accordion, “Undo” brings it back, and what you already watched stays in your history.

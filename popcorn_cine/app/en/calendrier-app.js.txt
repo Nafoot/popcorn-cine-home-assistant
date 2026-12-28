@@ -1,0 +1,53 @@
+// Calendrier du mois : les sorties des séries et films suivis, jour par jour, avec les affiches.
+const calMonth = (m, n) => { const d = local(m + '-01'); d.setMonth(d.getMonth() + n); return ymd(d).slice(0, 7); };
+const calKind = () => ['s', 'f'].includes(U.calK) ? U.calK : '';
+// jour -> titre -> épisodes sortis ce jour-là (pour un film, une seule entrée)
+function calDays(month, kind) {
+  const days = new Map(), put = (day, id, x) => { let d = days.get(day); if (!d) days.set(day, d = new Map()); d.has(id) ? d.get(id).push(x) : d.set(id, [x]); };
+  for (const id of [...tracked('s'), ...tracked('f')]) {
+    const m = meta(id); if (!m || S.tracks[id].st !== 'on' || kind && id[0] !== kind) continue;
+    if (id[0] === 'f') { if (m.date?.startsWith(month)) put(m.date, id, { s: 0, e: 0 }); continue; }
+    for (const [s, l] of m.seasons || []) if (s) for (const [e, name, air, rt] of l) if (air?.startsWith(month)) put(air, id, { s, e, name, rt: rt || m.rt });
+  }
+  return days;
+}
+const calSeen = (id, l) => l.every((x) => seen(id, x.s, x.e));
+const calTitles = (day) => [...day].sort(([a, x], [b, y]) => calSeen(a, x) - calSeen(b, y) || meta(a).title.localeCompare(meta(b).title));
+// le jour choisi, sinon aujourd'hui, sinon la prochaine sortie du mois, sinon la dernière
+function calPick(month, days) {
+  if (U.calD?.startsWith(month) && days.has(U.calD)) return U.calD;
+  const l = [...days.keys()].sort(); return l.find((d) => d >= today()) || l[l.length - 1];
+}
+function calTicket(day, [id, l]) {
+  const m = meta(id), film = id[0] === 'f', soon = day > today(), left = l.filter((x) => !seen(id, x.s, x.e)), done = !left.length, x = left[0] || l[l.length - 1], z = l[l.length - 1], many = l.length > 1;
+  const numero = !many || !soon && !done ? `${code(x.s, x.e)}${left.length > 1 ? ` <small>+${left.length - 1}</small>` : ''}` : l[0].s === z.s ? `${code(l[0].s, l[0].e)} to E${z.e}` : `${code(l[0].s, l[0].e)} to ${code(z.s, z.e)}`;
+  const info = film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${numero}${chip(m.status)}</span><span class="muted small">${l[0].e === 1 && !done ? '<span class="new">New</span> ' : ''}${many && (soon || done) ? pl(l.length, 'episode') : esc(x.name) + (x.rt ? ' · ' + dur(x.rt) : '')}</span></span>`;
+  const name = film ? esc(m.title) : `${code(x.s, x.e)} of ${esc(m.title)}`;
+  return `<div class="row billet${done ? ' vu fini' : ''}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${info}</a>${soon && !done ? `<span class="souche heure">${when(day)}</span>` : stub(id, x.s, x.e, done, done ? 'Uncheck ' + name : film ? `Mark ${name} as watched` : 'Check off ' + name)}</div>`;
+}
+function calCell(date, titles, on) {
+  const n = +date.slice(8), now = date === today() ? ' now' : '';
+  if (!titles) return `<span class="jour${now}"><b>${n}</b></span>`;
+  const list = calTitles(titles), first = meta(list[0][0]), all = list.every(([id, l]) => calSeen(id, l));
+  return `<button class="jour sortie${now}${all ? ' tout' : ''}" data-a="calday" data-v="${date}" aria-pressed="${on}" aria-label="${esc(`${local(date).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' })}: ${names(list.map(([id]) => meta(id).title))}`)}">${first.poster ? `<img src="${esc(img(first.poster, 185))}" alt="" loading="lazy">` : `<em>${esc(first.title)}</em>`}<b>${n}</b>${list.length > 1 ? `<i>+${list.length - 1}</i>` : ''}</button>`;
+}
+pages.calendrier = () => {
+  const now = today().slice(0, 7), month = U.calM || now, kind = calKind(), days = calDays(month, kind), day = calPick(month, days), first = local(month + '-01');
+  const sunday = document.documentElement.lang === 'en', shift = (first.getDay() + (sunday ? 0 : 6)) % 7, last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  const week = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, i + (sunday ? 7 : 1)).toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 3));
+  const cells = Array.from({ length: last }, (_, i) => { const d = `${month}-${pad(i + 1)}`; return calCell(d, days.get(d), d === day); }).join('');
+  const total = [...days.values()].reduce((n, d) => n + d.size, 0), wait = [...tracked('s'), ...tracked('f')].filter((id) => !meta(id)).length;
+  return `<div><div class="prem dec">${seg('calkind', [['', 'All'], ['s', 'Shows'], ['f', 'Movies']], kind)}${sizer()}</div>
+    <div class="zone"><div class="agenda"><section><div class="bar mois-nav"><h1 class="grow">${esc(first.toLocaleDateString('en-US', { month: 'long', year: 'numeric' }))}</h1>${month === now ? '' : '<button class="pill" data-a="calnow">This month</button>'}<button class="round" data-a="calmove" data-v="-1" aria-label="Previous month">${ico('left')}</button><button class="round" data-a="calmove" data-v="1" aria-label="Next month">${ico('right')}</button></div>
+    <div class="jours" style="--d:${shift + 1}">${week.map((n) => `<small aria-hidden="true">${esc(n)}</small>`).join('')}${cells}</div></section>
+    <section class="dujour">${day ? `<h2>${day === today() ? 'Today' : esc(local(day).toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }))}</h2><div class="rows">${calTitles(days.get(day)).map((t) => calTicket(day, t)).join('')}</div>${total > days.get(day).size ? `<p class="muted small">${pl(total, 'release')} this month. Tap a poster to see that day.</p>` : ''}` : '<p class="empty">No known release this month among the titles you track.</p>'}
+    ${wait ? `<p class="muted small">${pl(wait, 'title')} loading…</p>` : ''}</section></div></div></div>`;
+};
+Object.assign(A, {
+  calday: (d) => { U.calD = d.v; render(); setTimeout(() => $('.dujour .row')?.scrollIntoView({ block: 'nearest', behavior: still() ? 'auto' : 'smooth' }), 50); },
+  calkind: (d) => { U.calK = d.v; render(); },
+  calmove: (d) => { U.calM = calMonth(U.calM || today().slice(0, 7), +d.v); U.calD = ''; render(); },
+  calnow: () => { U.calM = U.calD = ''; render(); },
+});
+calBtn = () => `<a class="btn vers orga cal" href="#/calendrier">${ico('cal')}Monthly calendar</a>`;
+render();
