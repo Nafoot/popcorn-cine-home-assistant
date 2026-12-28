@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.24.0
+
+- New “Recommend a movie or show” button at the top of Community: pick or search for a title, then who it is for. The button on each title's page now always shows, and explains what is missing when no one else uses the app yet.
+- Nouveau bouton « Conseiller un film ou une série » en haut de la Communauté : choisis ou cherche un titre, puis la personne. Le bouton de chaque fiche est maintenant toujours visible, et explique ce qui manque si personne d’autre n’utilise encore l’appli.
+
 ## 0.23.3
 
 - Slower, more visible moves between pages.
