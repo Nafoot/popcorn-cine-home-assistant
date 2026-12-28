@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.21.0
+
+- Countdown: tap the star next to an upcoming movie or season, or on its page, and a card shows how many days are left, in Discover and in Upcoming. Once you star a title, release day posters only fall for the titles you’re waiting for.
+- The drawings that fall when you finish a movie or a season now match its genre: bats and ghosts for horror, planets and rockets for science fiction, hearts for romance and more, except on holidays.
+- Compte à rebours : touche l’étoile à côté d’un film ou d’une saison à venir, ou sur sa fiche, et une carte affiche les jours restants, dans Découvrir et dans À venir. Dès que tu mets une étoile à un titre, les affiches du jour de sortie ne tombent plus que pour les titres que tu attends.
+- Les dessins qui tombent à la fin d’un film ou d’une saison suivent maintenant son genre : chauves-souris et fantômes pour l’horreur, planètes et fusées pour la science-fiction, cœurs pour la romance et d’autres, sauf les jours de fête.
+
 ## 0.20.1
 
 - Automatic copies in Settings now only have a Restore button. To save a file, use “Export your data”.

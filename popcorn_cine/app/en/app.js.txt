@@ -254,7 +254,7 @@ function listPage(film) {
     const m = meta(id), soon = U.time === 'soon', x = film ? null : soon ? rows.p[id].soon : rows.p[id].next, left = film ? 0 : rows.p[id].left.length;
     if (soon) {
       const date = film ? m.date : x.air, n = date ? until(date) : null, d = date && local(date), f = (o) => d.toLocaleDateString('en-US', o);
-      return `<div class="row seance" data-oter="${id}"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>TBA'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Tomorrow' : `In ${n} days`}${film ? '' : ' · ' + esc(x.name)}</span></span></a></div>`;
+      return `<div class="row seance" data-oter="${id}"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>TBA'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Tomorrow' : `In ${n} days`}${film ? '' : ' · ' + esc(x.name)}</span></span></a>${film || x.e === 1 ? etoile(id) : ''}</div>`;
     }
     return `<div class="row billet${fresh === id ? ' neuf' : ''}" data-oter="${id}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">New</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Mark ' + esc(m.title) + ' as watched' : `Check off ${code(x.s, x.e)} of ${esc(m.title)}`)}</div>`;
   };
@@ -266,11 +266,22 @@ function listPage(film) {
   const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${g.map(row).join('')}</div>`;
   return `<div>${haut(seg('time', [['see', 'To watch'], ['soon', 'Upcoming']], U.time))}
     <div class="prem">${groups.length ? head(groups[0]) : '<span class="group"></span>'}${days > 1 && U.time === 'see' ? `<span class="muted small jrs">${days} days in a row</span>` : ''}${sizer()}${U.time === 'see' ? `<button class="round" data-a="roulette" data-v="${film ? 'f' : 's'}" aria-label="Pick at random">${ico('dice')}</button>` : ''}<button class="round" data-a="grid" aria-pressed="${U.grid}" aria-label="Show as grid">${ico('grid')}</button></div>
-    <div class="zone">${U.time === 'soon' ? calBtn() : ''}${groups.map((g, i) => (i ? head(g) : '') + list(g)).join('')}
+    <div class="zone">${U.time === 'soon' ? calBtn() + compteur(film ? 'f' : 's') : ''}${groups.map((g, i) => (i ? head(g) : '') + list(g)).join('')}
     ${done.length ? `<h2>Watched today</h2><div class="rows">${done.map(torn).join('')}</div>` : ''}
     ${wait ? `<p class="muted small">${pl(wait, 'title')} loading…</p>` : ''}
     ${groups.length || wait ? '' : `<p class="empty">${ids.length && U.time === 'see' ? 'You’re all caught up. Nice!' : 'Nothing here yet.'}</p><a class="btn y" style="align-self:center;display:flex;align-items:center;color:#0a0a0a;text-decoration:none" href="#/decouvrir">Add titles</a>${Object.keys(S.tracks).length ? '' : '<p class="empty small">Coming from TV Time or Suite TV? <a href="#/reglages">Import your tracking</a>.</p>'}`}</div></div>`;
 }
+// Titres attendus : une liste comme les autres, d'identifiant fixe, donc déjà synchronisée, exportée et copiée.
+const attendu = (id) => !!S.lists.attendus?.items.some((x) => x.id === id);
+// jour attendu : la sortie du film, ou le premier épisode de la prochaine saison
+const jourDe = (id) => { const m = meta(id); return id[0] === 'f' ? m.date || '' : eps(m).filter((x) => x.e === 1 && x.air >= today() && !seen(id, x.s, 1)).map((x) => x.air).sort()[0] || ''; };
+// peut-on encore l'attendre ? film pas sorti, série pas terminée
+const attendable = (id) => { const m = meta(id), d = m && jourDe(id); return !!m && (id[0] === 'f' ? !seen(id) && (!d || d >= today()) : !!d || !['Ended', 'Canceled'].includes(m.status)); };
+const attendus = (k = '') => (S.lists.attendus?.items || []).map((x) => x.id).filter((id) => (!k || id[0] === k) && S.tracks[id] && S.tracks[id].st !== 'off' && attendable(id)).sort((a, b) => (jourDe(a) || '9') < (jourDe(b) || '9') ? -1 : 1);
+const decompte = (d) => { const n = d ? until(d) : -1; return n < 0 ? 'Date TBA' : n === 0 ? 'Today' : n === 1 ? 'Tomorrow' : n + ' days'; };
+const compteur = (k) => { const l = attendus(k); return l.length ? `<h2>You’re waiting for</h2><div class="comptes" data-rail="comptes${k || ''}">${l.map((id) => { const d = jourDe(id), m = meta(id); return `<a class="compte" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span><b class="${d ? '' : 'flou'}">${decompte(d)}</b><strong>${esc(m.title)}</strong>${d ? `<small>${esc(frDate(d))}</small>` : ''}</span></a>`; }).join('')}</div>` : ''; };
+const etoile = (id) => { const on = attendu(id); return `<button class="round etoile" data-a="attend" data-id="${id}" aria-pressed="${on}" aria-label="Countdown for ${esc(meta(id).title)}">${ico('star', on)}</button>`; };
+const attendBtn = (id) => meta(id) && attendable(id) ? `<button class="btn attendre" data-a="attend" data-id="${id}" aria-pressed="${attendu(id)}">${ico('star', attendu(id))}${attendu(id) ? 'Waiting for it · ' + decompte(jourDe(id)) : id[0] === 'f' ? 'I’m waiting for this movie' : 'I’m waiting for the next season'}</button>` : '';
 const byDelay = (l, d) => [['Tomorrow', l.filter((x) => d(x) === 1)], ['This week', l.filter((x) => d(x) > 1 && d(x) < 8)], ['Later', l.filter((x) => d(x) >= 8 && d(x) < 1e6)], ['Date TBA', l.filter((x) => d(x) >= 1e6)]];
 pages.series = () => listPage(false);
 pages.films = () => listPage(true);
@@ -660,14 +671,14 @@ pages.decouvrir = () => {
       + (last.v ? last.v.page < last.v.total_pages ? '<button class="btn" data-a="more">Show more</button>' : '' : waiting(last));
   }
   const tr = use(`trending/${tv}/week`);
-  if (!tr.v) return tabs + waiting(tr);
+  if (!tr.v) return tabs + compteur() + waiting(tr);
   const trend = tr.v.results.map((x) => item(x, k)), hero = trend.find((x) => x.back) || trend[0], plats = use(`watch/providers/${tv}?watch_region=US`).v?.results || [], genres = use(`genre/${tv}/list`).v?.genres || [];
   const known = tracked(k).filter((id) => S.tracks[id].st === 'on' && meta(id)), seed = known.sort((a, b) => lastWatch(b) > lastWatch(a) ? 1 : -1)[0];
   const rails = [seed && ['Because you follow ' + meta(seed).title, `${kindPath(seed)}?append_to_response=recommendations`, 'recommendations', 'seed'], ['Popular', discover(k, '')],
     ...(k === 's' ? [['On the air now', 'tv/on_the_air'], ['Finished, ready to binge', discover('s', 'with_status=3&vote_count.gte=1000')], ['Top rated', 'tv/top_rated'], ['Most anticipated', discover('s', `first_air_date.gte=${today()}`)]]
       : [['In theaters', 'movie/now_playing?region=US'], ['Coming to theaters', 'movie/upcoming?region=US'], ['Top rated', 'movie/top_rated'], ['Most anticipated', discover('f', `primary_release_date.gte=${today()}`)]])].filter(Boolean);
   const btns = (list, pic) => list.map(([l, v]) => `<button data-a="filter" data-l="${esc(l)}" data-v="${esc(v)}"${pic ? shotOf(k, l, v) : ''}><span>${esc(l)}</span></button>`).join('');
-  return tabs + sections(k, [['selection', 'Your picks', () => deckView(k, genres)], ['une', 'Featured', () => hero ? `<h2>Featured</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Browse', () => carousel(k, trend)],
+  return tabs + compteur() + sections(k, [['selection', 'Your picks', () => deckView(k, genres)], ['une', 'Featured', () => hero ? `<h2>Featured</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Browse', () => carousel(k, trend)],
     ['tendances', 'Trending this week', () => `<h2>Trending this week</h2>${rail('trend', trend)}`],
     ['plateformes', 'Services', () => plats.length ? `<h2>Services</h2><div class="plats" data-rail="plats">${plats.slice().sort((a, b) => (a.display_priorities?.US ?? a.display_priority) - (b.display_priorities?.US ?? b.display_priority)).slice(0, 14).map((p) => `<button data-a="filter" data-l="${esc(p.provider_name)}" data-v="watch_region=US&with_watch_providers=${p.provider_id}"><img src="${esc(img(p.logo_path, 92))}" alt="">${esc(p.provider_name)}</button>`).join('')}</div>` : ''],
     ['studios', k === 's' ? 'Networks' : 'Studios', () => `<h2>${k === 's' ? 'Networks' : 'Studios'}</h2><div class="studios">${btns(COMPANIES[k])}</div>`],
@@ -687,7 +698,8 @@ function fiche(id) {
   const side = `<section class="side">${poster(d.poster_path, title, 500)}${d.vote_count ? `<span class="small"><b>${d.vote_average.toFixed(1)} out of 10</b> <span class="muted">(${d.vote_count.toLocaleString('en-US')} TMDB votes)</span></span>` : ''}
     ${film ? `<div class="billet film${vu ? ' vu' : ''}"><button class="go" data-a="${vu ? 'views' : 'tick'}" data-id="${id}" data-s="0" data-e="0"><span class="still"${bg(d.backdrop_path, 300)}></span><span class="info"><b>${vu ? 'Watched ' + esc(frDate(dayOf(vu[vu.length - 1][4]))) : 'Mark as watched'}</b><span class="muted small">${vu ? 'Change the date or rewatch' : esc(dur(d.runtime) || year)}</span></span></button>${stub(id, 0, 0, !!vu, vu ? 'Uncheck this movie' : 'Tear the ticket: movie watched')}</div>` : ''}
     <div class="bar"><button class="btn ${on ? 'suivi' : 'y'} grow" data-a="follow" data-id="${id}">${ico(on ? 'ok' : 'plus')}${on ? (film ? 'On my list' : 'Following') : film ? 'My list' : 'Follow'}</button>${!film && on ? `<button class="btn" data-a="pause" data-id="${id}">${ico(t.st === 'paused' ? 'play' : 'pause')}${t.st === 'paused' ? 'Resume' : 'Pause'}</button>` : ''}${conseil(id)}</div>
-    <div class="suite">${p ? `<div class="box small"><span class="bar"><span class="grow">${state}</span><span class="muted">${p.done}/${p.all.length}</span></span><span class="meter"><i style="width:${p.all.length ? p.done / p.all.length * 100 : 0}%"></i></span>${p.left.length ? `<span class="muted">${pl(p.left.length, 'episode')} left, ${dur(p.left.reduce((n, x) => n + (x.rt || 0), 0)) || 'unknown length'}</span>` : p.soon ? `<span class="muted">Next episode: ${esc(frDate(p.soon.air))}</span>` : ''}</div>` : ''}
+    ${film ? attendBtn(id) : ''}
+    <div class="suite">${film ? '' : attendBtn(id)}${p ? `<div class="box small"><span class="bar"><span class="grow">${state}</span><span class="muted">${p.done}/${p.all.length}</span></span><span class="meter"><i style="width:${p.all.length ? p.done / p.all.length * 100 : 0}%"></i></span>${p.left.length ? `<span class="muted">${pl(p.left.length, 'episode')} left, ${dur(p.left.reduce((n, x) => n + (x.rt || 0), 0)) || 'unknown length'}</span>` : p.soon ? `<span class="muted">Next episode: ${esc(frDate(p.soon.air))}</span>` : ''}</div>` : ''}
     <div>${noteOf(id, 'Your rating')}${scores(id)}${vu ? souvBtn(id, 0) : ''}</div></div></section>`;
   return `<div class="fiche${film ? '' : ' serie ' + tab}">${couv}${side}<section><div class="prem dec">${film ? '<h2>About</h2>' : seg('ftab', [['about', 'About'], ['eps', 'Episodes']], tab)}${sizer()}</div><div class="zone">${tab === 'eps' ? episodes(id, m, p) : about(id, d, film, d.overview || en?.overview)}</div></section></div>`;
 }
@@ -962,10 +974,15 @@ const cadeau=(c,r)=>g=>{g.fillStyle=c;g.fillRect(-8.5,-1,17,11);g.fillRect(-10,-
 // cinéma : tombe avec les dessins de la saison les jours sans fête
 const popcorn=g=>{g.strokeStyle='#d9a441';g.lineWidth=1;for(const[x,y,r]of[[-4,1,5],[4,2,5],[0,-5,5.5],[0,3,5]]){disque(g,x,y,r,'#fff6d8');g.stroke()}disque(g,1,0,2.4,'#ffd400')},clap=g=>{g.fillStyle='#f4f4f6';g.fillRect(-10,-2,20,12);g.fillStyle='#1b1b22';g.fillRect(-9,-1,18,10);for(const a of[0,-.3]){g.save();g.translate(-10,-2);g.rotate(a);g.fillStyle='#f4f4f6';g.fillRect(0,-4,20,4);g.fillStyle='#1b1b22';for(let i=0;i<3;i++)g.fill(new Path2D(`M${2+i*6}-4h3l-2 4h-3z`));g.restore()}},billet=g=>{g.fillStyle='#ffd400';g.fill(new Path2D('M-12-6H12V-2A2 2 0 0 0 12 2V6H-12V2A2 2 0 0 0-12-2z'));g.strokeStyle='#4c1d95';g.lineWidth=1.4;g.setLineDash([2,1.6]);g.stroke(new Path2D('M5-6V6'));g.setLineDash([]);g.fillStyle='#4c1d95';g.save();g.translate(-3,0);g.scale(.36,.36);g.fill(new Path2D(ETOILE));g.restore()},bobine=g=>{disque(g,0,0,10.5,'#c9ccd6');for(let i=0;i<5;i++){disque(g,0,-6,2.7,'#2a2440');g.rotate(Math.PI*.4)}disque(g,0,0,1.8,'#2a2440')};
 const CINEMA=[popcorn,clap,popcorn,billet,popcorn,bobine],SAISONS=['hiver','printemps','ete','automne'],petit=d=>g=>{g.scale(.5,.5);d(g)};
+// dessins selon le genre du titre terminé ; chauve-souris, cœurs et étoiles sont ceux des fêtes
+const fantome=g=>{g.fillStyle='#f4f1ff';g.fill(new Path2D('M-8 10V-2A8 8 0 0 1 8-2V10L5 7 2.700 10 0 7-2.700 10-5 7z'));disque(g,-3,-2,1.5,'#1b1430');disque(g,3,-2,1.5,'#1b1430');g.fillStyle='#1b1430';g.beginPath();g.ellipse(0,3,1.5,2.2,0,0,7);g.fill()},planete=g=>{disque(g,0,0,6.5,'#ff9f43');g.fillStyle='#ffc27d';g.fillRect(-6,-2.5,12,1.8);g.strokeStyle='#c3a6ff';g.lineWidth=2;g.beginPath();g.ellipse(0,0,11.5,3.4,-.35,-.35,Math.PI+.35);g.stroke()},fusee=g=>{g.fillStyle='#ff5d3a';g.fill(new Path2D('M-3 7L0 13 3 7z'));g.fillStyle='#8b5cf6';g.fill(new Path2D('M-4 1L-8 8-3 7zM4 1L8 8 3 7z'));g.fillStyle='#f4f4f6';g.fill(new Path2D('M0-12C5-7 5 1 3.500 7H-3.500C-5 1-5-7 0-12z'));disque(g,0,-3,2,'#4cc9f0')};
+const eclat=c=>g=>{g.fillStyle=c;g.fill(new Path2D('M0-11Q1.500-1.500 11 0 1.500 1.500 0 11-1.500 1.500-11 0-1.500-1.500 0-11z'))},note=c=>g=>{g.fillStyle=c;g.fillRect(2,-10,2,16);g.fill(new Path2D('M2-10C5-8 10-7 8 0 8-4 5-5 2-5z'));g.beginPath();g.ellipse(-.5,6,4.5,3.4,-.35,0,7);g.fill()},rire=g=>{disque(g,0,0,9.5,'#ffd400');g.fillStyle='#4c1d95';g.fill(new Path2D('M-6 1H6A6 6 0 0 1-6 1z'));g.strokeStyle='#4c1d95';g.lineWidth=1.6;g.lineCap='round';g.stroke(new Path2D('M-6-3Q-4-6-2-3M2-3Q4-6 6-3'))},ballon=c=>g=>{g.strokeStyle='#ffffffb0';g.lineWidth=1;g.stroke(new Path2D('M0 5Q3 8 0 13'));g.fillStyle=c;g.beginPath();g.ellipse(0,-3,6.5,8,0,0,7);g.fill();g.fill(new Path2D('M-2 7L0 4 2 7z'));g.fillStyle='#ffffff80';g.beginPath();g.ellipse(-2.4,-6,1.4,2.4,.5,0,7);g.fill()},loupe=g=>{g.lineCap='round';g.strokeStyle='#b5793a';g.lineWidth=3.4;g.stroke(new Path2D('M3 3L9 9'));disque(g,-2,-2,6,'#bfe6ffb0');g.strokeStyle='#f4f4f6';g.lineWidth=2;g.beginPath();g.arc(-2,-2,6.5,0,7);g.stroke()},pas=g=>{g.fillStyle='#c9b8ff';g.beginPath();g.ellipse(0,-4,3.6,5.5,0,0,7);g.fill();g.beginPath();g.ellipse(0,6,2.8,3,0,0,7);g.fill()},eclair=g=>{g.fillStyle='#ffd400';g.fill(new Path2D('M2-12L-7 2H-1L-3 12 7-3H1z'))},boum=g=>{g.fillStyle='#ff5d3a';g.fill(new Path2D('M0-12L3-5 10-8 6-1 12 3 5 4 5 11 0 6-5 11-5 4-12 3-6-1-10-8-3-5z'));g.fillStyle='#ffd400';g.scale(.5,.5);g.fill(new Path2D('M0-12L3-5 10-8 6-1 12 3 5 4 5 11 0 6-5 11-5 4-12 3-6-1-10-8-3-5z'))};
 // affiche d'un titre qui sort aujourd'hui, avec un bord blanc
 const affiche=i=>g=>{g.fillStyle='#fff';g.fillRect(-9,-13,18,26);g.drawImage(i,-8.2,-12.2,16.4,24.4)};
 const PLUIES={ // nom, dessins, vitesse de chute, balancement, élan de départ (canon à confettis), longue pluie de gros dessins (1, ou leur taille)
  sortie:['Release day',[petit(billet),petit(popcorn),...plein(ETOILE,['#ffd400','#8b5cf6','#fff']).map(petit)],85,16,0,2.8],cinema:['Movies',CINEMA,95,18],
+ horreur:['Horreur',[chauve,fantome],95,26],sf:['Science-fiction',[planete,...plein(ETOILE,['#fff','#ffd400']),fusee],95,14],animation:['Animation and family',['#ff4f79','#ffd400','#22c7e8','#8b5cf6'].map(ballon),70,24],romance:['Romance',plein(COEUR,['#ff4d6d','#ff8fa3','#e11d48','#ffc2d1']),90,20],musique:['Musique',['#ffd400','#ff5d8f','#4cc9f0','#c3a6ff'].map(note),95,24],
+ fantastique:['Fantastique',['#ffd400','#c3a6ff','#fff','#7fe3d0'].map(eclat),80,20],enquete:['Crime and mystery',[loupe,pas],95,14],comedie:['Comedy',[rire,...plein(BRIN,['#ff5d8f','#4cc9f0','#5fd38d'])],110,16],action:['Action and adventure',[eclair,boum],150,10],
  anniversaire:['Birthday',[cadeau('#7c3aed','#ffd400'),cadeau('#ffd400','#6d28d9'),cadeau('#ff4f79','#fff'),cadeau('#22c7e8','#fff')],95,14,0,1],
  an:['Nouvel An',plein(BRIN,['#ffd400','#8b5cf6','#ff5d8f','#4cc9f0','#fff','#5fd38d']),190,14,1],noel:['Noël',[flocon('#fff'),flocon('#bfe6ff'),boule,flocon('#ffd400')],75,22],hiver:['Hiver',[flocon('#fff'),flocon('#bfe6ff'),boule,boule],80,20],valentin:['Saint-Valentin',plein(COEUR,['#ff4d6d','#ff8fa3','#e11d48','#ffc2d1']),90,20],
  printemps:['Printemps',plein(PETALE,['#ffc2dd','#ff9ec7','#fff','#ffe3ef']),80,34],paques:['Pâques',['#ffd400','#8b5cf6','#ff8fb8','#6fd3c0'].map(oeuf),140,8],juillet:['14 Juillet',[...plein(ETOILE,['#3b6cff','#fff','#ff3b4e']),...plein(BRIN,['#3b6cff','#fff','#ff3b4e'])],180,14,1],ete:['Été',[soleil,...plein(ETOILE,['#ffd400','#ff9f43'])],95,16],
@@ -973,11 +990,16 @@ const PLUIES={ // nom, dessins, vitesse de chute, balancement, élan de départ 
 const paques=a=>{const b=a%19,c=a/100|0,e=(c-(c>>2)-((8*c+13)/25|0)+19*b+15)%30,f=e-(e/28|0)*(1-(e/28|0)*(29/(e+1)|0)*((21-b)/11|0)),j=f-(a+(a>>2)+f+2-c+(c>>2))%7,m=3+((j+40)/44|0);return new Date(a,m-1,j+28-31*(m/4|0))};
 // jour de l'anniversaire ; né un 29 février : fêté le 28 les autres années
 const jourJ=(d=new Date())=>{if(!S.bday)return false;const[m,j]=S.bday.split('-').map(Number),b=new Date(d.getFullYear(),m-1,j);if(b.getMonth()!==m-1)b.setDate(0);return b.getMonth()===d.getMonth()&&b.getDate()===d.getDate()};
+// genres de TMDB, en français ou en anglais ; le premier qui convient l'emporte
+const GENRES=[['horreur',/horr/i],['sf',/science.fi|sci-fi/i],['animation',/animation|famil|kids/i],['romance',/romance/i],['musique',/musi/i],['fantastique',/fantas/i],['enquete',/crim|myst/i],['comedie',/com[ée]d/i],['action',/action|avent|advent/i]];
+const genreDe=id=>{const l=(meta(id)?.genres||[]).join('|');return GENRES.find(g=>g[1].test(l))?.[0]||''};
+// fin d'un film ou d'une saison : les jours sans fête, les dessins du genre remplacent ceux du cinéma
+const final=id=>{const n=motif(),g=genreDe(id);pluie(n,false,g&&SAISONS.includes(n)?PLUIES[g][1]:[])};
 const motif=(d=new Date())=>jourJ(d)?'anniversaire':saisonDe(d);
 const saisonDe=d=>{const n=(d.getMonth()+1)*100+d.getDate(),p=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-paques(d.getFullYear()))/864e5);
  if(n>=1227||n<=105)return'an';if(n>=1201)return'noel';if(n>=207&&n<=215)return'valentin';if(p>=-3&&p<=1)return'paques';if(n>=712&&n<=715)return'juillet';if(n>=1024&&n<=1101)return'halloween';return n<320?'hiver':n<621?'printemps':n<922?'ete':'automne'};
 let stopRain = () => {};
-function pluie(nom,essai,plus=[]){ // plus : affiches, une pour deux dessins
+function pluie(nom,essai,plus=[]){ // plus : affiches ou dessins du genre, un sur deux
  stopRain();if(matchMedia('(prefers-reduced-motion:reduce)').matches||!essai&&!pref.get('neige',true))return; // réglage « Effets de saisons et d’événements »
  const[,base,vit,bal,canon,gros]=PLUIES[nom],des=plus.length?base.flatMap((d,i)=>[plus[i%plus.length],d]):SAISONS.includes(nom)?base.flatMap((d,i)=>[d,CINEMA[i%6]]).concat(CINEMA.slice(base.length)):base,W=innerWidth,H=innerHeight,R=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas'),g=c.getContext('2d'),N=Math.min(120,Math.round(W/360*64)),h=Math.random;c.id='pluie';c.dataset.nom=nom;c.setAttribute('aria-hidden','true');c.width=W*R;c.height=H*R;document.body.append(c);
  const img=des.map(d=>{const k=document.createElement('canvas'),q=k.getContext('2d');k.width=k.height=56*R;q.scale(2*R,2*R);q.translate(14,14);d(q);return k});
@@ -989,11 +1011,12 @@ function pluie(nom,essai,plus=[]){ // plus : affiches, une pour deux dessins
 // surprise du jour de l'anniversaire : des cadeaux tombent à chaque ouverture, le message n'est montré qu'une fois
 let surprise = '', sorti = '';
 // titres suivis et pas encore vus qui sortent ce jour-là : un film, ou le premier épisode d'une saison
-const sorties = (jour = today()) => [...tracked('f'), ...tracked('s')].flatMap((id) => {
+// dès qu'un titre est attendu (étoile), l'effet est réservé aux titres attendus
+const sorties = (jour = today()) => { const l = attendus(); return (l.length ? l : [...tracked('f'), ...tracked('s')]).flatMap((id) => {
   const m = meta(id); if (!m || S.tracks[id].st !== 'on') return [];
   if (id[0] === 'f') return m.date === jour && !seen(id) ? [{ id, s: 0 }] : [];
   const n = (m.seasons || []).find(([s, l]) => s && l.some((e) => e[0] === 1 && e[2] === jour) && !seen(id, s, 1)); return n ? [{ id, s: n[0] }] : [];
-});
+}); };
 // leurs affiches tombent ; sans image, il reste les étoiles et les billets
 async function premiere(l, essai) {
   const pics = await Promise.all(l.slice(0, 5).map(({ id }) => new Promise((ok) => { const p = meta(id).poster; if (!p) return ok(); const i = new Image(); i.onload = () => ok(i); i.onerror = () => ok(); setTimeout(ok, 4000); i.src = img(p, 185); })));
@@ -1131,7 +1154,7 @@ const A = {
     const end = s ? lastOf(id, [{ s, e }]) : 0;
     const ops = ensure(id), before = trackOp(id, S.tracks[id] ? {} : { st: 'off' }), row = nowRow(id, s, e), prev = s ? eps(m).filter((x) => aired(x) && (x.s < s || x.s === s && x.e < e) && !seen(id, x.s, x.e)) : [];
     if (d.k !== 'siege') tear(el, id, el.closest('.rows') ? 1050 : 800);
-    if (end || !s) setTimeout(() => { if (seen(id, s, e)) pluie(motif()); }, 300);
+    if (end || !s) setTimeout(() => { if (seen(id, s, e)) final(id); }, 300);
     commit([...ops, ['watch', [row]]], end ? `${m.title}: saison ${end} finished!` : name + ': watched', [['unwatch', [row[0]]], ...(ops.length ? [before] : [])], prev.length ? [`Also check off ${prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'}`, () => markMany(id, prev)] : end || !s ? souvenir(id, end) : null);
   }),
   all: (d) => { if (d.s !== undefined) U.open = { n: +d.s }; const id = d.id, m = meta(id), list = (d.s === undefined ? eps(m) : (m.seasons.find((x) => x[0] === +d.s)?.[1] || []).map((x) => ({ s: +d.s, e: x[0], air: x[2] }))).filter(aired), todo = list.filter((x) => !seen(id, x.s, x.e)); if (todo.length) markMany(id, todo); else unmark(id, list.flatMap((x) => seen(id, x.s, x.e)), pl(list.length, 'episode unchecked', 'episodes unchecked')); },
@@ -1148,6 +1171,10 @@ const A = {
   addto: (d) => { modal(`<h2>Add to a list</h2>${Object.entries(S.lists).map(([k, l]) => { const has = l.items.some((x) => x.id === d.id); return `<button class="btn${has ? ' suivi' : ''}" data-a="inlist" data-id="${d.id}" data-v="${esc(k)}">${has ? FETE : ''}${esc(l.name)}</button>`; }).join('')}<input id="listname" type="text" maxlength="100" aria-label="New list name" placeholder="New list"><button class="btn y" data-a="mklist" data-id="${d.id}">Create</button>`); },
   newlist: () => modal('<h2>New list</h2><input id="listname" type="text" maxlength="100" aria-label="List name" placeholder="List name"><button class="btn y" data-a="mklist">Create</button>'),
   mklist: (d) => { const n = $('#listname').value.trim(); if (!n) return $('#listname').focus(); const add = (items) => { close(); commit([['list', uid(), n, items]], 'List created'); }; d.id ? withMeta(d.id, () => add([mine(d.id)])) : add([]); },
+  attend: (d) => withMeta(d.id, () => {
+    const l = S.lists.attendus, on = attendu(d.id), items = on ? l.items.filter((x) => x.id !== d.id) : [...(l?.items || []), mine(d.id)], back = l ? ['list', 'attendus', l.name, l.items] : ['unlist', 'attendus'], jour = jourDe(d.id);
+    commit([...ensure(d.id), items.length ? ['list', 'attendus', l?.name || 'Titles I’m waiting for', items] : ['unlist', 'attendus']], on ? 'Countdown removed' : jour ? 'Countdown started' : 'The countdown will start as soon as the date is known', [back]);
+  }),
   inlist: (d) => withMeta(d.id, () => { const l = S.lists[d.v], has = l.items.some((x) => x.id === d.id); close(); commit([['list', d.v, l.name, has ? l.items.filter((x) => x.id !== d.id) : [...l.items, mine(d.id)]]], has ? 'Removed from the list' : 'Added to the list', [['list', d.v, l.name, l.items]]); }),
   unlist: (d) => { const l = S.lists[d.v]; location.hash = '#/activite'; commit([['unlist', d.v]], 'List deleted', [['list', d.v, l.name, l.items]]); },
   player: (d) => { U.player = d.v; render(); }, lang: async (d) => { if (d.v === document.documentElement.lang) return; try { await api('api/lang', { lang: d.v }); location.reload(); } catch (e) { snack(e.message); } }, syretry: () => { syErr = ''; sync(); }, synew: () => sync({ do: 'new' }), syoff: () => sync({ do: 'off' }), sywho: (d) => sync({ do: 'who', who: d.v, ok: !!d.l }), syagain: (d) => sync({ do: 'retry', id: d.v }),
