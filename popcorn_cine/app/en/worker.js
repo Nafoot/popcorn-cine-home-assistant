@@ -6,12 +6,14 @@ import imagesApp from './images-app.js.txt';
 import peopleApp from './people-app.js.txt';
 import phoneApp from './phone-app.js.txt';
 import bilanApp from './bilan-app.js.txt';
+import duoApp from './duo-app.js.txt';
 import calendrierApp from './calendrier-app.js.txt';
 import { toolbox, mcp, assistant, access } from './ia.js';
 import { hook, syncApi } from './sync.js';
 import { relay, picture, setPicture } from './images.js';
 import { offersApi, offersTick } from './offers.js';
 import { copiesTick, copiesList, copyOf } from './copies.js';
+import { duosOf, duoOf, duoApi } from './duo.js';
 import { self, peopleApi, accountOf } from './people.js';
 import { phoneApi } from './phone.js';
 
@@ -26,7 +28,7 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><ima
 const MANIFEST = JSON.stringify({ name: 'Popcorn Ciné', short_name: 'Popcorn Ciné', lang: 'en', start_url: '/', scope: '/', display: 'standalone', background_color: '#08080a', theme_color: '#08080a', icons: [{ src: '/icon.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-plein.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
 const STATIC = {
   '/': [html, 'text/html; charset=utf-8'], '/app.css': [css, 'text/css; charset=utf-8'], '/app.js': [app, 'text/javascript; charset=utf-8'], '/ia-app.js': [iaApp, 'text/javascript; charset=utf-8'], '/images-app.js': [imagesApp, 'text/javascript; charset=utf-8'],
-  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'],
+  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'], '/duo-app.js': [duoApp, 'text/javascript; charset=utf-8'],
   '/icon.svg': [ICON, 'image/svg+xml'], '/icon.png': [ICON_PNG, 'image/png'], '/icon-plein.png': [ICON_FULL, 'image/png'], '/logo.png': [LOGO, 'image/png'], '/manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
 };
 const SECURITY = {
@@ -88,6 +90,9 @@ function statement(DB, user, op) {
 }
 
 const tools = (env, user) => toolbox({ env, user, statement, tmdb, apiKey });
+// Le cercle, avec les soirées à deux en cours.
+const circle = async (DB, user, v) => v.people ? { ...v, duos: await duosOf(DB, user) } : v;
+
 
 async function api(request, env, url, user) {
   const { pathname: path } = url, DB = env.DB, owner = true; // chaque compte de la maison est chez lui
@@ -115,7 +120,8 @@ async function api(request, env, url, user) {
   if (request.method === 'GET' && path === '/api/pair') return json(await env.pair.status(user));
   if (request.method === 'GET' && path === '/api/phone') { try { return json(await env.phone.status(user)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
   if (request.method === 'GET' && path.startsWith('/api/people/pic/')) { const of = await accountOf(DB, path.slice(16)); return (of && await picture(DB, of, 'avatar', SECURITY)) || json({ error: 'No image' }, 404); }
-  if (request.method === 'GET' && /^\/api\/people(\/|$)/.test(path)) { const v = await peopleApi(DB, user, false, path.slice(12)); return v ? json(v) : json({ error: 'This person is no longer in the circle' }, 404); }
+  if (request.method === 'GET' && /^\/api\/people(\/|$)/.test(path)) { const v = await peopleApi(DB, user, false, path.slice(12)); return v ? json(await circle(DB, user, v)) : json({ error: 'This person is no longer in the circle' }, 404); }
+  if (request.method === 'GET' && /^\/api\/duo\/[0-9a-f]{16}$/.test(path)) { const v = await duoOf(DB, user, path.slice(9), Number(url.searchParams.get('n'))); return v ? json(v) : json({ error: 'This movie night is over' }, 404); }
   if (request.method === 'GET' && path === '/api/image') {
     if (!['same-origin', null].includes(request.headers.get('sec-fetch-site'))) return json({ error: 'Origin rejected' }, 403);
     try { return await relay(url.searchParams.get('u') || '', url.hostname, SECURITY, env.fetchPublic); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; }
@@ -137,7 +143,8 @@ async function api(request, env, url, user) {
     if (path === '/api/access') return json({ ...await access(DB, user, body || {}), port: await env.publicPort() });
     if (path === '/api/pair') { try { return json(await env.pair.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/phone') { try { return json(await env.phone.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-    if (path === '/api/people') { try { return json(await peopleApi(DB, user, false, '', body || {}, (to, m) => env.phone.tell(to, m))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (path === '/api/people') { try { return json(await circle(DB, user, await peopleApi(DB, user, false, '', body || {}, (to, m) => env.phone.tell(to, m)))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (path === '/api/duo') { try { return json(await duoApi(DB, user, body || {}, (to, m) => env.phone.tell(to, m))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/offers') { try { return json(await offersApi(DB, user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (!owner && ['/api/key', '/api/assistant'].includes(path)) return json({ error: 'Reserved for the app’s owner' }, 400);

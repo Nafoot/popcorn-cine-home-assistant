@@ -46,7 +46,17 @@ const RAW = {
     ["l[0].e)} à E${z.e}", "l[0].e)} to E${z.e}", 1], ["l[0].e)} à ${code(", "l[0].e)} to ${code(", 1], ["x.e)} de ${esc(", "x.e)} of ${esc(", 1],
     ["'sortie')", "'release')", 1], ["'titre')", "'title')", 1], ["'épisode')", "'episode')", 1],
   ],
+  'duo-app.js.txt': [
+    ["Il vous plaît à tous les deux, ${esc(DU.v.name)} et toi.", "You and ${esc(DU.v.name)} both like it.", 1], ["'film en commun', 'films en commun'", "'match', 'matches'", 1],
+    ["Film ${done + 1} sur ${d.films.length}. ", "Movie ${done + 1} of ${d.films.length}. ", 1], ["a répondu à ${pl(v.his, 'film')} sur ${v.n}.", "has answered ${pl(v.his, 'movie')} out of ${v.n}.", 1],
+    ["`Les ${vus} films que tu as déjà vus ont été passés`", "`The ${vus} movies you’ve already seen were skipped`", 1],
+    ["Les films en commun s’afficheront ici dès que ${esc(v.name)} aura répondu.", "Your matches will show up here once ${esc(v.name)} has answered.", 1],
+    ["Vos réponses seront effacées, pour ${esc(DU?.v?.name)} aussi.", "Your answers will be deleted, for ${esc(DU?.v?.name)} too.", 1],
+    ["last[1] ? 'te tente' : 'passé'", "last[1] ? 'tempting' : 'skipped'", 1], ["${esc(f[1])} me tente", "${esc(f[1])}: I’m in", 1], ["Regarder ${esc(x[1])} ce soir", "Watch ${esc(x[1])} tonight", 1], ["</i>Me tente", "</i>I’m in", 1],
+  ],
   'people-app.js.txt': [
+    ["[['😍', 'J’adore'], ['😂', 'Drôle'], ['😢', 'Triste'], ['😱', 'Effrayant'], ['🤯', 'Incroyable'], ['😴', 'Ennuyeux']]", "[['😍', 'Love it'], ['😂', 'Funny'], ['😢', 'Sad'], ['😱', 'Scary'], ['🤯', 'Mind-blowing'], ['😴', 'Boring']]", 1],
+    ["${pl(r.n, 'réaction')} de tes proches. Tu pourras ${r.n > 1 ? 'les' : 'la'} lire une fois l’épisode vu.", "${pl(r.n, 'reaction')} from people you follow. You can read ${r.n > 1 ? 'them' : 'it'} once you’ve watched the episode.", 1],
     ["{ s: 'statistiques',", "{ s: 'statistics',", 1], // pas dans en.txt : c'est aussi le nom d'un outil de l'IA
     ["n === 1 ? '1er' : n + 'e'", "n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th')", 1],
     ["Les chiffres de ${esc(names(later))} arriveront à ${later.length > 1 ? 'leur' : 'sa'} prochaine ouverture de l’appli.", "Numbers for ${esc(names(later))} will show up the next time they open the app.", 1],

@@ -79,6 +79,51 @@ const reReady = () => { const b = $('[data-a=resend]'); if (b) b.disabled = !$('
 const notifs = pages.notifications;
 pages.notifications = () => { if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0); return notifs(); };
 
+// Réactions aux épisodes : un emoji, un mot, ou les deux. Le serveur ne donne le contenu qu'à ceux qui ont vu l'épisode ; aux autres, seulement leur nombre.
+const EMOJIS = [['😍', 'J’adore'], ['😂', 'Drôle'], ['😢', 'Triste'], ['😱', 'Effrayant'], ['🤯', 'Incroyable'], ['😴', 'Ennuyeux']], MOT = 140;
+const RE = {}; // réactions lues, par série
+const envoye = async () => { for (let i = 0; i < 60 && (Q.length || sending) && !net; i++) await new Promise((ok) => setTimeout(ok, 100)); }; // l'épisode coché doit être arrivé avant
+async function loadReacts(id) {
+  const o = RE[id] ||= { v: null, at: 0, tried: {} }; if (o.ask) return; o.ask = true; const n = o.n;
+  try { await envoye(); const v = await api('api/people/reacts/' + id); if (o.n === n) o.v = v; } catch {} // sans réseau, la fiche reste utilisable sans les réactions
+  o.ask = false; o.at = Date.now(); render(); drawReacts();
+}
+// Réactions d'un épisode, relues au plus chaque minute, et aussitôt qu'un épisode dont on en attendait vient d'être coché.
+function reactsAt(id, s, e) {
+  if (!PE?.people.length || id[0] !== 's') return null;
+  const o = RE[id], k = s + '.' + e, vu = !!seen(id, s, e), wait = o?.v?.hidden[k] || 0;
+  if (!vu && o) delete o.tried[k];
+  if (!o?.ask && (!o || Date.now() - o.at > 6e4 || vu && wait && !o.tried[k])) { if (o && vu) o.tried[k] = 1; setTimeout(() => loadReacts(id), 0); }
+  const l = o?.v?.seen[k] || [];
+  return { vu, mine: o?.v?.mine[k] || ['', ''], l: vu ? l : [], n: vu ? 0 : wait + l.length };
+}
+emois = (id, s, e) => { const r = reactsAt(id, s, e); return r?.n ? `<span class="muted small">${pl(r.n, 'réaction')} à découvrir</span>` : r?.l.length ? `<span class="emos" role="img" aria-label="Réactions de ${esc(names(r.l.map((x) => x.name)))}">${[...new Set(r.l.map((x) => x.emoji || '💬'))].join('')}</span>` : ''; };
+const reactLine = (x) => `${x.emoji ? `<span class="emo">${esc(x.emoji)}</span>` : ''}${x.text ? `<span class="mot">${esc(x.text)}</span>` : ''}`;
+const reactList = (r) => r.l.map((x) => `<div class="reagi">${who(x)}<span class="info"><b class="small">${esc(x.name)}</b><span>${reactLine(x)}</span></span></div>`).join('') + (r.n ? `<p class="muted small">${pl(r.n, 'réaction')} de tes proches. Tu pourras ${r.n > 1 ? 'les' : 'la'} lire une fois l’épisode vu.</p>` : '');
+const reactPick = (r) => EMOJIS.map(([x, l]) => `<button data-a="remoji" data-v="${x}" aria-pressed="${r.mine[0] === x}" aria-label="${l}">${x}</button>`).join('');
+reactions = (id, s, e) => {
+  const r = reactsAt(id, s, e); if (!r) return '';
+  return `<div id="reag" data-id="${id}" data-s="${s}" data-e="${e}">${r.vu ? `<b class="small">Ta réaction</b><div class="emois" role="group" aria-label="Ta réaction">${reactPick(r)}</div><div class="bar"><input type="text" id="remot" class="grow" maxlength="${MOT}" autocomplete="off" placeholder="Un mot sur l’épisode" aria-label="Un mot sur l’épisode" value="${esc(r.mine[1])}" data-was="${esc(r.mine[1])}"><button class="btn" data-a="remot">Envoyer</button></div><p id="reagmsg" class="small err" role="alert"></p><p class="muted small">Seules les personnes qui te suivent et qui ont vu l’épisode voient ta réaction.</p>` : ''}<div id="reagl">${reactList(r)}</div></div>`;
+};
+// Met à jour la fiche ouverte sans effacer un mot en cours d'écriture.
+function drawReacts() {
+  const b = $('#reag'); if (!b) return; const r = reactsAt(b.dataset.id, +b.dataset.s, +b.dataset.e), i = $('#remot'); if (!r) return;
+  $('#reagl').innerHTML = reactList(r);
+  b.querySelectorAll('[data-a=remoji]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.v === r.mine[0]));
+  if (i && i.value === i.dataset.was) i.value = r.mine[1]; if (i) i.dataset.was = r.mine[1];
+}
+let reacting = false;
+async function react(change, done) { // `change` part de la réaction enregistrée : elle est lue d'abord si elle ne l'a pas encore été
+  const b = $('#reag'); if (!b || reacting) return; const { id, s, e } = b.dataset, here = () => $('#reag')?.dataset.e === e && $('#reag').dataset.s === s && $('#reag').dataset.id === id; reacting = true; $('#reagmsg').textContent = '';
+  try {
+    await envoye(); for (let i = 0; i < 80 && RE[id]?.ask; i++) await new Promise((ok) => setTimeout(ok, 100));
+    if (!RE[id]?.v) await loadReacts(id); if (!RE[id].v) throw new Error('Pas de connexion');
+    const [emoji, text] = change(RE[id].v.mine[s + '.' + e] || ['', '']), v = await api('api/people', { do: 'react', id, s: +s, e: +e, emoji, text }); Object.assign(RE[id], { v, at: Date.now(), n: (RE[id].n || 0) + 1 }); if (here()) { drawReacts(); done?.(); } render();
+  } catch (x) { if (here()) $('#reagmsg').textContent = x.message; else snack(x.message); }
+  reacting = false;
+}
+const reactRow = (x) => { const m = meta(x.title); return m ? `<button class="row reagi" data-a="reactep" data-id="${esc(x.title)}" data-s="${x.s}" data-e="${x.e}">${who(x)}<span class="info"><b>${esc(x.name)}</b><span>${reactLine(x)}</span><span class="muted small">${esc(m.title)} ${code(x.s, x.e)}, ${esc(ago(x.at))}</span></span></button>` : ''; };
+
 // morceaux d'écran
 const who = (p, big) => `<span class="ava${big ? ' big' : ''}"${/^[\w-]+$/.test(p.pic) ? ` style="background-image:url('api/people/pic/${encodeURIComponent(p.id)}?v=${p.pic}'),var(--fond)"` : ''} aria-hidden="true">${p.pic ? '' : esc(p.name[0].toUpperCase())}</span>`;
 const dayName = (d) => { const n = until(d); return n >= 0 ? 'aujourd’hui' : n === -1 ? 'hier' : 'le ' + frDate(d); };
@@ -128,10 +173,11 @@ function prochesView(q = '') {
   const find = plain(q.trim()), list = PE.people.filter((p) => plain(p.name).includes(find)).sort((a, b) => a.name.localeCompare(b.name, 'fr')), mine2 = list.filter((p) => p.follow), rest = list.filter((p) => !p.follow);
   const part = (t, l) => l.length ? `<h2>${t}</h2><div class="rows">${l.map(person).join('')}</div>` : '';
   if (find) return part('Résultats', list) || '<p class="empty">Personne de ce nom dans ton cercle.</p>';
-  const feed = mine2.flatMap((p) => p.recent.map((r) => [p, r])).sort((a, b) => a[1][3] < b[1][3] ? 1 : -1), series = together(mine2, 'shows'), films = together(mine2, 'films');
-  return `${demandes().join('')}<div class="bar"><h2 class="grow">Mon cercle</h2><a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}
+  const feed = mine2.flatMap((p) => p.recent.map((r) => [p, r])).sort((a, b) => a[1][3] < b[1][3] ? 1 : -1), series = together(mine2, 'shows'), films = together(mine2, 'films'), reacts = (PE.reacts || []).filter((x) => seen(x.title, x.s, x.e)).slice(0, 8).map(reactRow).join('');
+  return `${demandes().join('')}<div class="bar"><h2 class="grow">Mon cercle</h2><a class="btn lien" href="#/cercle">Gérer</a></div>${nameBox()}${S.show === null ? showBox() : ''}${soiree()}
     ${podium()}${part('À suivre', rest)}
     ${feed.length ? `<h2>Ils viennent de voir</h2><div class="rows">${feed.slice(0, feedAll ? 60 : 8).map(recentRow).join('')}</div>${feed.length > 8 && !feedAll ? '<button class="btn" data-a="pemore">Voir la suite</button>' : ''}` : ''}
+    ${reacts ? `<h2>Leurs réactions</h2><div class="rows">${reacts}</div>` : ''}
     ${series.length ? `<h2>Leurs séries</h2>${addRail('cseries', series)}` : ''}${films.length ? `<h2>Leurs films</h2>${addRail('cfilms', films)}` : ''}${part('Tu suis', mine2)}
     ${list.length ? '' : `<p class="empty">${PE.guests ? 'Ton cercle est vide. Invite un proche : il aura son propre compte, et vous pourrez vous suivre.' : 'Personne d’autre n’a encore ouvert l’appli.'}</p>`}`;
 }
@@ -143,7 +189,7 @@ pages.proche = (id = '') => {
   if (!o?.v) return `<div>${o && !o.ask && o.e ? peWait(o.e, 'peone') : peWait()}</div>`;
   const p = o.v, c = p.card, posters = (t, l, sub) => l?.length ? `<h2>${t}</h2>${addRail(t, l.map((x) => ({ id: x[0], title: x[1], poster: x[2], sub: sub?.(x) })))}` : '', s = c?.stats;
   const none = !p.follow ? `Suis ${p.name} pour voir ce qu’il y a dans son profil.` : !p.show ? `${p.name} n’a pas choisi de montrer son suivi.` : !p.at ? `Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.` : '';
-  return `<div><div class="me pers2">${who(p, true)}<h1>${esc(p.name)}</h1>${p.back ? '<span class="muted small">Te suit</span>' : ''}${followBtn(p)}</div>
+  return `<div><div class="me pers2">${who(p, true)}<h1>${esc(p.name)}</h1>${p.back ? '<span class="muted small">Te suit</span>' : ''}${followBtn(p)}</div>${soiree(p)}
     ${askBox(p)}${none ? `<p class="empty">${esc(none)}</p>` : `<p class="muted small" style="text-align:center">Mis à jour ${esc(ago(p.at))}</p>
     ${s ? `<h2>Statistiques</h2>${stat([[s.shows, 'Séries'], [s.eps, 'Épisodes vus'], [h(s.ms), 'Temps séries'], [s.films, 'Films'], [s.seen, 'Films vus'], [h(s.mf), 'Temps films']])}<h2>Cette année</h2>${stat([[s.yeps, 'Épisodes vus'], [s.yfilms, 'Films vus'], [h(s.ymin), 'Temps de visionnage']])}` : ''}
     ${posters('Vu récemment', [...new Map((c?.recent || []).map((r) => [r[0], r])).values()], (r) => dayName(r[3]))}${posters('Ses séries', c?.shows, (x) => `${x[3]} sur ${x[4]} épisodes`)}${posters('Ses films', c?.films)}${posters('Ses favoris', c?.favs)}${posters('Ses notes', c?.notes, (x) => x[3] + ' sur 10')}
@@ -179,9 +225,12 @@ Object.assign(A, {
     close(); snack(`${m.title} : conseillé à ${names(PE.people.filter((p) => to.includes(p.id)).map((p) => p.name))}`);
   },
   redone: recoDone,
+  remoji: (d) => { const off = d.v === $('#reag [data-a=remoji][aria-pressed=true]')?.dataset.v; react(([, t]) => [off ? '' : d.v, t]); },
+  remot: () => { const t = $('#remot').value.trim(); react(([x]) => [x, t], () => { $('#remot').blur(); snack(t ? 'Réaction envoyée' : 'Mot retiré'); }); },
+  reactep: (d) => withMeta(d.id, () => openViews(d.id, +d.s, +d.e)),
   readd: (d) => withMeta(d.t, async () => { if (!mineToo(d.t)) commit(ensure(d.t), meta(d.t).title + ' : ajouté', [trackOp(d.t, { st: 'off' })]); await recoDone(d); }),
   peavis: (d) => { shut(); tellShow(d.v); },
 });
-document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); });
+document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); if (ev.key === 'Enter' && ev.target.id === 'remot') A.remot(); });
 addEventListener('hashchange', () => { draft = null; });
 publish(); render();

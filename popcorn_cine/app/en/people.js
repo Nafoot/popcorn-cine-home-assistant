@@ -6,6 +6,7 @@ const refuse = (m) => { throw new RangeError(m); };
 const whole = (v, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
 const ASK_DAYS = 30; // délai avant de pouvoir redemander à la même personne
 const RECO_DAYS = 30, MAX_NOTE = 280, MAX_RECOS = 40; // même titre à la même personne : une fois en trente jours ; nombre de conseils par jour
+const EMOJIS = ['😍', '😂', '😢', '😱', '🤯', '😴'], MAX_WORD = 140; // réactions aux épisodes
 const LINK_DAYS = 7, MAX_LINKS = 20;
 const hashOf = async (t) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))].map((x) => x.toString(16).padStart(2, '0')).join('');
 const newId = () => crypto.randomUUID().replace(/-/g, '').slice(0, 16);
@@ -43,27 +44,42 @@ const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS foll
 // Une demande reste affichée « envoyée » même refusée : celui qui demande n'apprend pas le refus.
 const asked = (r) => r.follow && r.asked > new Date(Date.now() - ASK_DAYS * 864e5).toISOString() ? r.asked : '';
 
+// Réactions des personnes suivies. `ok` : on a vu l'épisode soi-même. Sans cela, seul leur nombre sort d'ici, jamais leur contenu ni leur auteur. Un épisode décoché par son auteur ne compte plus.
+const sawIt = (u) => `EXISTS (SELECT 1 FROM watches w WHERE w.user=${u} AND w.title=r.title AND w.s=r.s AND w.e=r.e)`;
+const REACTS = 'FROM follows f JOIN people p ON p.id=f.who JOIN reacts r ON r.user=p.user WHERE f.user=?1';
+async function reactsOf(DB, user, title) {
+  const q = (sql) => DB.prepare(sql).bind(user, title);
+  const [mine, all] = (await DB.batch([q('SELECT s, e, emoji, text FROM reacts WHERE user=?1 AND title=?2'),
+    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, r.s, r.e, r.emoji, r.text, ${sawIt('?1')} AS ok ${REACTS} AND r.title=?2 AND ${sawIt('p.user')} ORDER BY r.at`)])).map((x) => x.results);
+  const out = { mine: {}, seen: {}, hidden: {} };
+  for (const r of mine) out.mine[r.s + '.' + r.e] = [r.emoji, r.text];
+  for (const r of all) { const k = r.s + '.' + r.e; if (!r.name) continue; if (r.ok) (out.seen[k] ||= []).push({ id: r.id, name: r.name, pic: r.pic || '', emoji: r.emoji, text: r.text }); else out.hidden[k] = (out.hidden[k] || 0) + 1; }
+  return out;
+}
+
 const recoSince = () => new Date(Date.now() - RECO_DAYS * 864e5).toISOString();
 
 // Morceau du résumé d'un proche, lu seulement si on le suit et s'il le montre.
 const piece = (letter, key) => `CASE WHEN instr(p.show,'${letter}') AND EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) THEN json_extract(p.card,'$.${key}') END AS ${key}`;
 async function overview(DB, user, owner) {
   const q = (sql) => DB.prepare(sql).bind(user);
-  const [mine, all, wants, recos, sent, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
+  const [mine, all, wants, recos, sent, reacts, guests, links] = (await DB.batch([q('SELECT p.show, ' + NAME + ' AS name FROM people p WHERE user=?1'),
     q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.show, p.card_at, ${piece('v', 'recent')}, ${piece('v', 'shows')}, ${piece('v', 'films')}, ${piece('s', 'stats')} FROM people p WHERE p.user<>?1 AND p.seen IS NOT NULL`),
     q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic FROM asks a JOIN people p ON p.user=a.user JOIN follows f ON f.user=a.user AND f.who=a.who WHERE a.who=(SELECT id FROM people WHERE user=?1) AND a.done=0 ORDER BY a.at`),
     q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, r.id AS title, r.title AS label, r.poster, r.note, r.at FROM recos r JOIN people p ON p.user=r.user WHERE r.who=(SELECT id FROM people WHERE user=?1) AND r.done=0 ORDER BY r.at DESC LIMIT 50`),
     q(`SELECT who, id FROM recos WHERE user=?1 AND at>'${recoSince()}'`),
+    q(`SELECT p.id, ${NAME} AS name, ${PIC} AS pic, r.title, r.s, r.e, r.emoji, r.text, r.at ${REACTS} AND r.at>'${recoSince()}' AND ${sawIt('?1')} AND ${sawIt('p.user')} ORDER BY r.at DESC LIMIT 20`),
     ...(owner ? [q(`SELECT p.id, p.user AS email, p.seen, ${NAME} AS name FROM people p WHERE p.user<>?1 ORDER BY p.added`), DB.prepare('SELECT hash, until FROM invites WHERE until>?1 ORDER BY until').bind(new Date().toISOString())] : [])])).map((x) => x.results);
   const list = (t, max) => t ? JSON.parse(t).slice(0, max) : [];
   const show = mine[0]?.show ?? null, hides = ['v', 's'].filter((k) => !(show || '').includes(k)).join('');
-  return { show, name: mine[0]?.name || '', asks: hides ? wants.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, pic: r.pic || '', want: hides })) : [], recos: recos.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, pic: r.pic || '', title: r.title, label: r.label, poster: r.poster, note: r.note, at: r.at })), people: all.filter((r) => r.name).map((r) => ({ ...face(r), got: sent.filter((x) => x.who === r.id).map((x) => x.id), show: r.show ?? 's', recent: list(r.recent, 20), ...(r.follow && { asked: asked(r), at: r.card_at, shows: list(r.shows, 15), films: list(r.films, 15), stats: r.stats ? JSON.parse(r.stats) : null }) })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
+  return { show, name: mine[0]?.name || '', asks: hides ? wants.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, pic: r.pic || '', want: hides })) : [], recos: recos.filter((r) => r.name).map((r) => ({ id: r.id, name: r.name, pic: r.pic || '', title: r.title, label: r.label, poster: r.poster, note: r.note, at: r.at })), reacts: reacts.filter((r) => r.name).map((r) => ({ ...r, pic: r.pic || '' })), people: all.filter((r) => r.name).map((r) => ({ ...face(r), got: sent.filter((x) => x.who === r.id).map((x) => x.id), show: r.show ?? 's', recent: list(r.recent, 20), ...(r.follow && { asked: asked(r), at: r.card_at, shows: list(r.shows, 15), films: list(r.films, 15), stats: r.stats ? JSON.parse(r.stats) : null }) })), ...(owner && { guests: guests.map((g) => ({ id: g.id, email: g.email, name: g.name || '', seen: !!g.seen })), links: links.map((l) => ({ id: l.hash.slice(0, 16), until: l.until })) }) };
 }
 
 export async function peopleApi(DB, user, owner, path, body, tell) { // `tell(compte, message)` prévient le téléphone de quelqu'un
   const q = (sql, ...v) => DB.prepare(sql).bind(user, ...v);
   if (!body) {
     if (!path) return overview(DB, user, owner);
+    if (/^reacts\/s\d{1,9}$/.test(path)) return reactsOf(DB, user, path.slice(7));
     const r = await q(`SELECT p.id, p.show, ${NAME} AS name, ${PIC} AS pic, ${LINKS}, p.card, p.card_at FROM people p WHERE p.id=?2 AND p.seen IS NOT NULL`, path).first();
     if (!r?.name) return null;
     return { ...face(r), show: r.show ?? 's', asked: asked(r), at: r.card_at, card: r.follow && r.card ? clean(JSON.parse(r.card), r.show || '') : null };
@@ -102,6 +118,16 @@ export async function peopleApi(DB, user, owner, path, body, tell) { // `tell(co
   } else if (body.do === 'recodone') { // ajouté ou écarté : celui qui conseille ne voit pas la réponse
     if (!TITLE.test(body.title)) refuse('Request rejected.');
     await q('UPDATE recos SET done=1 WHERE user=(SELECT user FROM people WHERE id=?2) AND who=(SELECT id FROM people WHERE user=?1) AND id=?3', String(body.id), body.title).run();
+  } else if (body.do === 'react') { // réagir à un épisode que l'on a vu ; sans emoji ni mot, la réaction est retirée
+    const { id, s, e, emoji = '' } = body, text = String(body.text ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim();
+    if (!/^s\d{1,9}$/.test(id) || ![s, e].every((n) => Number.isInteger(n) && n >= 0 && n < 1e5) || emoji && !EMOJIS.includes(emoji)) refuse('Request rejected.');
+    if (text.length > MAX_WORD) refuse(`The text is limited to ${MAX_WORD} characters.`);
+    if (!emoji && !text) await q('DELETE FROM reacts WHERE user=?1 AND title=?2 AND s=?3 AND e=?4', id, s, e).run();
+    else {
+      if (!await q(`SELECT ${NAME} AS name FROM people p WHERE p.user=?1`).first('name')) refuse('Add your first name in Settings first.');
+      if (!(await q('INSERT INTO reacts (user,title,s,e,emoji,text,at) SELECT ?1,?2,?3,?4,?5,?6,?7 WHERE EXISTS (SELECT 1 FROM watches WHERE user=?1 AND title=?2 AND s=?3 AND e=?4) ON CONFLICT (user,title,s,e) DO UPDATE SET emoji=excluded.emoji, text=excluded.text, at=excluded.at RETURNING s', id, s, e, emoji, text, new Date().toISOString()).all()).results.length) refuse('Check off this episode first.');
+    }
+    return reactsOf(DB, user, id);
   } else if (owner && body.do === 'invite') {
     const email = String(body.email || '').trim().toLowerCase();
     if (email.length > 200 || !MAIL.test(email)) refuse('This email address doesn’t look right.');

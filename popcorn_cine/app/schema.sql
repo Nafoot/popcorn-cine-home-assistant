@@ -44,3 +44,10 @@ CREATE INDEX IF NOT EXISTS recos_who ON recos (who, done, at);
 CREATE TABLE IF NOT EXISTS offers (id TEXT NOT NULL, reg TEXT NOT NULL, due INTEGER NOT NULL, day TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', l TEXT NOT NULL DEFAULT '{}', title TEXT NOT NULL DEFAULT '', pic TEXT NOT NULL DEFAULT '', PRIMARY KEY (id, reg)) WITHOUT ROWID;
 -- copies automatiques du suivi (copies.js) : t titres, w0 à w7 visionnages, r notes, l listes, k titres passés, a personnes suivies
 CREATE TABLE IF NOT EXISTS copies (user TEXT NOT NULL, day TEXT NOT NULL, part TEXT NOT NULL, j TEXT NOT NULL, PRIMARY KEY (user, day, part));
+-- soirées à deux (duo.js) : a propose, b est invité ; films communs, réponses de chacun (va, vb), film choisi ; at vide = terminée, effacée deux jours après made
+CREATE TABLE IF NOT EXISTS duos (id TEXT PRIMARY KEY, a TEXT NOT NULL, b TEXT NOT NULL, at TEXT NOT NULL, made TEXT NOT NULL, st TEXT NOT NULL, opts TEXT NOT NULL DEFAULT '{}', films TEXT NOT NULL, n INTEGER NOT NULL, va TEXT NOT NULL DEFAULT '{}', vb TEXT NOT NULL DEFAULT '{}', pick TEXT NOT NULL DEFAULT '', told INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS duos_a ON duos (a, at);
+CREATE INDEX IF NOT EXISTS duos_b ON duos (b, at);
+-- réactions aux épisodes : un emoji, un mot, ou les deux ; people.js ne les montre qu'à ceux qui ont vu l'épisode
+CREATE TABLE IF NOT EXISTS reacts (user TEXT NOT NULL, title TEXT NOT NULL, s INTEGER NOT NULL, e INTEGER NOT NULL, emoji TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (user, title, s, e)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS reacts_at ON reacts (user, at);

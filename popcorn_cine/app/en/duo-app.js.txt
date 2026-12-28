@@ -1,0 +1,133 @@
+'use strict';
+// Soirée à deux (chargé après people-app.js) : on choisit un proche, chacun fait glisser les mêmes films, et l'appli montre ceux qui plaisent aux deux.
+// `DU` : soirée ouverte. `wait` : réponses pas encore envoyées, renvoyées tant que le réseau manque.
+let DU = null, duBusy = false, duMove = Date.now();
+const NEW = { who: '', g: '', gn: '', plats: false, busy: false, err: '' }, LOT = 24;
+const duAll = () => PE?.duos || [], duWith = (id) => duAll().find((x) => x.who === id && (x.st === 'on' || x.st === 'new') && !x.pick);
+const duVotes = () => ({ ...DU.v.votes, ...DU.wait }), duLeft = () => { if (!DU?.films) return []; const v = duVotes(); return DU.films.filter((f) => v[f[0]] == null); };
+const duFilm = (id) => DU.films.find((f) => f[0] === id), duInfo = (f) => [f[3], f[4] && f[4].toFixed(1) + '/10'].filter(Boolean).join(' · ');
+
+// --- échanges avec le serveur
+function duTake(v) {
+  if (v.over || v.st === 'no') { DU.over = true; DU.v = v.name ? v : DU.v; return; }
+  const first = !DU.v, old = JSON.stringify(DU.v); DU.v = v; if (v.films) { DU.films = v.films; delete v.films; }
+  // Un film déjà vu ne se propose pas à celui qui l'a vu ; l'autre ne sait pas pourquoi il n'est pas retenu.
+  const votes = duVotes(); for (const f of DU.films) if (votes[f[0]] == null && seen(f[0])) DU.wait[f[0]] = 0;
+  if (first) DU.told = new Set(v.both); else if (old !== JSON.stringify(v)) duMove = Date.now();
+  duTell();
+}
+// Un film trouvé s'annonce une fois, quand la carte a fini de partir.
+function duTell() {
+  if (swiping || $('#modal').innerHTML) return void setTimeout(() => DU?.v && duTell(), 400);
+  const id = DU.v.both.find((x) => !DU.told.has(x)); if (!id || DU.v.pick || route()[1] !== DU.id) return;
+  DU.told.add(id); const f = duFilm(id); if (!f) return;
+  modal(`<div class="duo"><span class="affiche"${bg(f[2], 342)}></span></div><h2 style="text-align:center">${esc(f[1])}</h2><p style="text-align:center">You and ${esc(DU.v.name)} both like it.</p><button class="btn y" data-a="dupick" data-v="${id}">Let’s watch it tonight</button><button class="btn" data-a="close">Keep looking</button>`);
+}
+async function duSend(body) { // une seule demande à la fois
+  if (!DU || duBusy) return false; duBusy = true;
+  const d = DU, sent = { ...d.wait }, n = d.films?.length || 0, votes = Object.keys(sent).length; let ok = true;
+  try {
+    const v = body ? await api('api/duo', { ...body, id: d.id, n }) : votes ? await api('api/duo', { do: 'vote', id: d.id, n, votes: sent }) : await api(`api/duo/${d.id}?n=${n}`);
+    if (d === DU) { if (!body) for (const k in sent) if (d.wait[k] === sent[k]) delete d.wait[k]; d.err = ''; duTake(v); }
+  } catch (e) { ok = false; if (e.status === 404 || e.status === 400 && !body) d.over = true; else if (body) snack(e.message); else d.err = e.message; }
+  duBusy = false; if (d === DU) { render(); if (ok && Object.keys(d.wait).length && !d.over) duSend(); }
+  return ok;
+}
+const duAct = async (body) => { while (duBusy) await new Promise((r) => setTimeout(r, 80)); return duSend(body); };
+const duOpen = (id) => { DU = { id, v: null, films: null, wait: {}, told: new Set(), done: [], err: '', over: false }; duMove = Date.now(); duSend(); };
+// Relue toutes les quatre secondes tant que ça bouge, puis plus rarement, puis plus du tout.
+let duTick = 0;
+setInterval(() => { const calm = Date.now() - duMove; duTick++; if (!DU || DU.over || document.hidden || route()[0] !== 'soiree' || route()[1] !== DU.id || calm > 18e5 || calm > 18e4 && duTick % 5) return; duSend(); }, 4000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && DU && !DU.over && route()[1] === DU.id) { duMove = Date.now(); duSend(); } });
+
+duo = { vote: (yes) => { const f = duLeft()[0]; if (!f) return; duMove = Date.now(); DU.wait[f[0]] = yes ? 1 : 0; DU.done.push([f[0], yes]); duSend(); } };
+
+// --- films proposés : quelques-uns de la liste de celui qui propose, des idées proches de ses goûts, et des films connus
+const duMix = (l) => { for (let i = l.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [l[i], l[j]] = [l[j], l[i]]; } return l; };
+async function duFilms(o, have, own) {
+  const names2 = Object.fromEntries((await tmdb('genre/movie/list')).genres.map((g) => [g.id, g.name])), got = new Set(have), day = today(), out = [];
+  const take = (x) => { const id = 'f' + x.id, g = x.genre_ids || (x.genres || []).map((y) => y.id); if (got.has(id) || !x.title || !x.poster_path || x.adult || seen(id) || S.skips[id] || S.tracks[id]?.st === 'off' || !x.release_date || x.release_date > day || o.g && !g.includes(+o.g)) return false; got.add(id); out.push([id, x.title, x.poster_path, x.release_date.slice(0, 4), x.vote_count >= 20 ? x.vote_average : 0, g.map((y) => names2[y]).filter(Boolean).slice(0, 2).join(', '), x.overview || '']); return true; };
+  const soft = (p) => tmdb(p).catch(() => null), films = tracked('f').filter((id) => S.tracks[id].st === 'on' && meta(id));
+  if (own) {
+    const l = duMix(films.filter((id) => !seen(id) && (!o.g || (meta(id).genres || []).includes(o.gn)))).slice(0, 16); let n = 0;
+    for (const x of await Promise.all(l.map((id) => soft(kindPath(id) + '?append_to_response=watch/providers')))) { const on = x?.['watch/providers']?.results?.US; if (x && n < 8 && (!o.p.length || (on?.flatrate || []).concat(on?.free || [], on?.ads || []).some((p) => o.p.includes(String(p.provider_id)))) && take(x)) n++; }
+  }
+  if (!o.p.length) {
+    const seeds = duMix(films.filter((id) => S.tracks[id].fav || S.ratings[id] >= 8)).slice(0, 3);
+    for (const x of await Promise.all(seeds.map((id) => soft(kindPath(id) + '?append_to_response=recommendations')))) { let n = 0; for (const y of duMix((x?.recommendations?.results || []).slice())) if (n < 3 && take(y)) n++; }
+  }
+  const q = (page) => discover('f', [o.g && 'with_genres=' + o.g, o.p.length && 'watch_region=US&with_watch_providers=' + o.p.join('%7C'), 'primary_release_date.lte=' + day, `vote_count.gte=${o.p.length ? 100 : 300}`, 'page=' + page].filter(Boolean).join('&'));
+  const one = await tmdb(q(1)), pages2 = [0, ...duMix(Array.from({ length: Math.min(one.total_pages || 1, 15) - 1 }, (_, i) => i + 2)).slice(0, 7)];
+  for (const p of pages2) { if (out.length >= LOT) break; let n = 0; for (const x of duMix(((p ? await soft(q(p)) : one)?.results || []).slice())) if (n < 6 && out.length < LOT && take(x)) n++; }
+  if (out.length < LOT) for (const x of one.results || []) if (out.length < LOT) take(x);
+  return duMix(out);
+}
+
+// --- écrans
+const duState = (x) => x.pick ? 'Movie picked' : x.st === 'new' ? x.own ? 'Waiting for their answer' : 'Waiting for you' : x.common ? pl(x.common, 'match', 'matches') : 'Ongoing';
+const duCard = (x) => `<div class="box demande"><div class="bar">${who(x)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small">invites you to a movie night for two, ${esc(ago(x.at))}</span></span></div><p class="small">You both swipe the same movies. The app only shows the ones you both like.</p><div class="bar"><button class="btn y grow" data-a="duyes" data-id="${x.id}">Join</button><button class="btn grow" data-a="duno" data-id="${x.id}">Not tonight</button></div></div>`;
+const duDem = demandes;
+demandes = () => [...duAll().filter((x) => x.st === 'new' && !x.own).map(duCard), ...duDem()];
+// Sans personne : encadré de la Communauté. Avec une personne : bouton de sa fiche.
+soiree = (p) => {
+  if (p) return `<a class="btn lien" href="#/soiree${duWith(p.id) ? '/' + duWith(p.id).id : ''}" data-a="duwho" data-id="${esc(p.id)}">${duWith(p.id) ? 'Resume movie night' : 'Pick a movie together'}</a>`;
+  if (!PE?.people.length) return '';
+  const l = duAll().filter((x) => x.own ? x.st !== 'no' : x.st === 'on');
+  return `<div class="box"><b>Movie night for two</b><p class="muted small">Pick someone: you each swipe movies, and the app shows the ones you both like.</p>${l.map((x) => `<a class="destin" style="color:inherit;text-decoration:none" href="#/soiree/${x.id}">${who(x)}<span class="grow">${esc(x.name)}<br><span class="muted small">${duState(x)}</span></span></a>`).join('')}<a class="btn y lien" href="#/soiree">Pick a movie together</a></div>`;
+};
+function duForm() {
+  if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0);
+  const top = '<a href="#/communaute">Community</a><h1>Movie night for two</h1>';
+  if (!PE) return top + peWait(peErr, 'peretry');
+  const l = PE.people.slice().sort((a, b) => b.follow - a.follow || a.name.localeCompare(b.name, 'en')), genres = use('genre/movie/list').v?.genres || [], plats = myPlats();
+  if (!l.length) return top + '<p class="empty">Nobody else is here yet.</p>';
+  if (!l.some((p) => p.id === NEW.who)) NEW.who = l.length === 1 ? l[0].id : '';
+  const on = duWith(NEW.who);
+  return `${top}<p class="muted">You both swipe the same movies, each on your own device. Only the ones you both like show up.</p>${nameBox()}
+    <div class="box"><b id="duqui">Who with?</b><div class="destins" role="group" aria-labelledby="duqui">${l.map((p) => `<button class="destin" data-a="dusel" data-v="${esc(p.id)}" aria-pressed="${p.id === NEW.who}">${who(p)}<span class="grow">${esc(p.name)}${duWith(p.id) ? '<br><span class="muted small">Movie night in progress</span>' : ''}</span><i aria-hidden="true">${ico('ok')}</i></button>`).join('')}</div></div>
+    ${on ? `<a class="btn y lien" href="#/soiree/${on.id}">Resume movie night</a>` : `<div class="box"><label for="dugenre"><b>In the mood for?</b></label><select id="dugenre"><option value="">Anything</option>${genres.map((g) => `<option value="${g.id}"${String(g.id) === NEW.g ? ' selected' : ''}>${esc(g.name)}</option>`).join('')}</select>
+    ${plats.length ? `<button class="opt" role="switch" data-a="duplats" aria-checked="${NEW.plats}"><span class="grow"><b>Only on my streaming services</b><small class="muted">${esc(names(plats.map((p) => p[1])))}</small></span><i aria-hidden="true"></i></button>` : '<button class="btn" data-a="xplats">Choose my services</button>'}
+    <p class="muted small">The deck mixes movies from your list, ideas close to your taste and well-known movies. Movies you’ve seen are left out.</p></div>
+    ${NEW.err ? `<p class="small err" role="alert">${esc(NEW.err)}</p>` : ''}<button class="btn y" data-a="dunew"${NEW.who && S.name.trim() && !NEW.busy ? '' : ' disabled'}>${NEW.busy ? 'Preparing the movies…' : 'Send the invitation'}</button>`}`;
+}
+const duRow = (f, more) => `<div class="row"><a class="go" href="${link(f[0])}"><span class="thumb"${bg(f[2], 185)}></span><span class="info"><b>${esc(f[1])}</b><span class="muted small">${esc([duInfo(f), f[5]].filter(Boolean).join(' · '))}</span></span></a>${more}</div>`;
+function duPlay(id) {
+  if (DU?.id !== id) setTimeout(() => { if (DU?.id !== id && route()[1] === id) duOpen(id); }, 0);
+  const d = DU?.id === id ? DU : null, v = d?.v, top = `<a href="#/communaute">Community</a><h1>${v ? `Movie night with ${esc(v.name)}` : 'Movie night for two'}</h1>`;
+  if (d?.over) return `${top}<p class="empty">${v?.st === 'no' ? v.own ? `${esc(v.name)} isn’t available tonight.` : 'You declined this movie night.' : 'This movie night is over.'}</p><a class="btn y lien" href="#/soiree">New movie night</a>`;
+  if (!v || !d.films) return top + `<p class="empty">${d?.err ? `${esc(d.err)}. <button class="btn link" data-a="duretry">Try again</button>` : 'Loading…'}</p>`;
+  const end = '<button class="btn link" data-a="duend">End movie night</button>', pick = v.pick && duFilm(v.pick);
+  if (pick) return `${top}<div class="box soir"><b>Tonight you’re watching</b><div class="duo"><a class="affiche" href="${link(pick[0])}" aria-label="${esc(pick[1])}"${bg(pick[2], 342)}></a></div><h2>${esc(pick[1])}</h2><p class="muted small">${esc([duInfo(pick), pick[5]].filter(Boolean).join(' · '))}</p>${mineToo(pick[0]) ? '<p class="small">In your list</p>' : `<button class="btn y" data-a="peadd" data-id="${pick[0]}">Add to my list</button>`}<a class="btn lien" href="${link(pick[0])}">See details</a><button class="btn" data-a="dupick" data-v="">Pick another movie</button></div>${end}`;
+  const left = duLeft(), f = left[0], done = d.films.length - left.length, last = d.done[d.done.length - 1], both = v.both.map(duFilm).filter(Boolean), vus = d.films.filter((x) => seen(x[0])).length;
+  for (const y of left.slice(1, 4)) if (!AHEAD.has(y[2])) { AHEAD.add(y[2]); new Image().src = img(y[2], 342); }
+  const his = v.st === 'new' ? v.own ? `${esc(v.name)} hasn’t joined yet.` : '' : v.his >= v.n ? `${esc(v.name)} has answered every movie.` : `${esc(v.name)} has answered ${pl(v.his, 'movie')} out of ${v.n}.`;
+  return `${top}<p class="muted small">${f ? `Movie ${done + 1} of ${d.films.length}. ` : ''}${his}${vus ? ` ${vus > 1 ? `The ${vus} movies you’ve already seen were skipped` : 'The movie you’ve already seen was skipped'}.` : ''}</p>${d.err ? `<p class="small err">${esc(d.err)}. Your answers will be sent as soon as possible.</p>` : ''}
+    <section class="deck">${f ? `<div class="pioche"><button class="fleche" data-a="swipe" data-v=""><i>${ico('left')}</i>Skip</button><div class="swipe billet carte" id="swipe"><a class="go" draggable="false" href="${link(f[0])}"><img src="${esc(img(f[2], 342))}" alt="" draggable="false"><span class="info"><b>${esc(f[1])}</b><small>${esc(duInfo(f))}</small><small>${esc(f[5])}</small><span class="res">${esc(f[6])}</span></span></a><button class="souche" data-a="swipe" data-v="1" aria-label="${esc(f[1])}: I’m in"><span class="case plus">${ico('plus')}${ico('case')}</span>I’m in</button>${CREASES}</div><button class="fleche oui" data-a="swipe" data-v="1"><i>${ico('right')}</i>I’m in</button>${left.slice(1, 3).map((y) => `<span class="apres"${bg(y[2], 342)}></span>`).join('')}</div>`
+    : `<div class="box"><b>${both.length ? 'You’ve been through them all' : v.his >= v.n ? 'No match this time' : 'You’ve been through them all'}</b><p class="muted small">${v.his >= v.n ? both.length ? 'Choose one of your matches, or add more movies.' : 'Add more movies to keep going.' : `Your matches will show up here once ${esc(v.name)} has answered.`}</p><button class="btn${both.length ? '' : ' y'}" data-a="dumore"${d.more ? ' disabled' : ''}>${d.more ? 'Preparing the movies…' : 'Add movies'}</button></div>`}
+    <div class="acts"><button data-a="duundo"${last ? '' : ' disabled'}>Undo last</button><span class="muted small said">${last ? `${esc(duFilm(last[0])?.[1])}: ${last[1] ? 'tempting' : 'skipped'}` : ''}</span></div></section>
+    ${both.length ? `<h2>${both.length > 1 ? 'You both like these' : 'You both like this one'}</h2><div class="rows">${both.map((x) => duRow(x, `<button class="btn y" data-a="dupick" data-v="${x[0]}" aria-label="Watch ${esc(x[1])} tonight">Tonight</button>`)).join('')}</div>` : ''}${end}`;
+}
+pages.soiree = (id) => `<div class="setup soiree" style="padding-top:16px">${id && /^[0-9a-f]{16}$/.test(id) ? duPlay(id) : duForm()}</div>`;
+
+const duForget = () => { peAt = 0; };
+Object.assign(A, {
+  duwho: (d) => { NEW.who = d.id; }, dusel: (d) => { NEW.who = d.v; NEW.err = ''; render(); }, duplats: () => { NEW.plats = !NEW.plats; render(); }, duretry: () => { DU.err = ''; duSend(); },
+  dunew: async () => {
+    if (NEW.busy) return; NEW.busy = true; NEW.err = ''; render();
+    const o = { g: NEW.g, gn: NEW.gn, p: NEW.plats ? myPlats().map((p) => String(p[0])) : [] };
+    try {
+      const films = await duFilms(o, [], true); if (!films.length) throw new Error('No movie matches that. Change the genre or the services');
+      const v = await api('api/duo', { do: 'new', who: NEW.who, opts: o, films }); duForget(); DU = { id: v.id, v: null, films: null, wait: {}, told: new Set(), done: [], err: '', over: false }; duMove = Date.now(); duTake(v); if (route()[0] === 'soiree' && !route()[1]) location.replace('#/soiree/' + v.id);
+    } catch (e) { NEW.err = e.message; }
+    NEW.busy = false; render();
+  },
+  duyes: async (d) => { DU = null; duOpen(d.id); if (!DU.v) await duAct(); if (DU.over || !DU.v) { snack(DU.err || 'This movie night is over.'); return people(); } await duAct({ do: 'answer', yes: true }); duForget(); location.hash = '#/soiree/' + d.id; },
+  duno: async (d) => { try { await api('api/duo', { do: 'answer', id: d.id }); PE.duos = duAll().filter((x) => x.id !== d.id); snack('Movie night declined'); render(); } catch (e) { snack(e.message); people(); } },
+  duundo: () => { if (swiping || !DU) return; const x = DU.done.pop(); if (!x) return; const i = DU.films.findIndex((f) => f[0] === x[0]); DU.films.unshift(...DU.films.splice(i, 1)); DU.told.delete(x[0]); DU.wait[x[0]] = null; unfold = !x[1]; duMove = Date.now(); render(); duSend(); },
+  dumore: async () => { const d = DU; if (d.more) return; d.more = true; render(); try { const films = await duFilms(d.v.opts, d.films.map((f) => f[0]), false); if (!films.length) snack('No more movies like that'); else if (d === DU) await duAct({ do: 'more', films }); } catch (e) { snack(e.message); } d.more = false; render(); },
+  dupick: async (d) => { close(); if (await duAct({ do: 'pick', film: d.v }) && d.v) pluie(motif()); },
+  duend: () => modal(`<h2>End movie night?</h2><p class="muted small">Your answers will be deleted, for ${esc(DU?.v?.name)} too.</p><button class="btn y" data-a="duover">End it</button>`),
+  duover: async () => { close(); if (!await duAct({ do: 'end' })) return; duForget(); location.hash = '#/communaute'; },
+});
+document.addEventListener('change', (ev) => { if (ev.target.id === 'dugenre') { NEW.g = ev.target.value; NEW.gn = NEW.g ? ev.target.selectedOptions[0].textContent : ''; } });
+render();

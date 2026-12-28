@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.0
+
+- React to an episode with an emoji, a few words, or both. People who follow you see it only once they have watched the episode; until then, the app just says that a reaction is waiting.
+- Movie night for two: pick someone from your home, you each swipe the same movies on your own device, and the app shows the ones you both like. Open Discover, then Community. Answers stay private: only matches are shown.
+- Réagis à un épisode avec un emoji, un mot, ou les deux. Les personnes qui te suivent ne voient ta réaction qu’une fois l’épisode vu ; d’ici là, l’appli dit seulement qu’une réaction les attend.
+- Soirée à deux : choisis une personne de la maison, chacun fait glisser les mêmes films sur son appareil, et l’appli montre ceux qui vous plaisent à tous les deux. Ouvre Découvrir, puis Communauté. Les réponses restent secrètes : seuls les films en commun s’affichent.
+
 ## 0.17.0
 
 - Swipe a ticket to the right in Shows or Movies to check it off. The stub tears under your finger, and letting go early closes it again.

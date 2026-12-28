@@ -9,7 +9,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const names = (l) => new Intl.ListFormat('en').format(l);
 const each = (list, n, fn) => { let i = 0; return Promise.all(Array.from({ length: n }, async () => { while (i < list.length) await fn(list[i++]); })); };
 const say = (m) => { throw new RangeError(m); };
-const FIRST = { on: false, to: [], eps: true, films: true, plats: true, people: true, eve: false, act: true, recos: true, hour: 9 };
+const FIRST = { on: false, to: [], eps: true, films: true, plats: true, people: true, eve: false, act: true, recos: true, duos: true, hour: 9 };
 const cut = (t) => t.length > 22 ? t.slice(0, 21).trimEnd() + '…' : t;
 
 // Demandé à Home Assistant : les appareils qui ont son application, leur nom, et les comptes à qui ils appartiennent.
@@ -128,8 +128,8 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
   }
   async function status(user) {
     const p = await load(user), list = await phones(user);
-    const { on, to, eps, films, plats, people, eve, act, recos, last } = p, name = (id) => list.find((x) => x.id === id)?.name || id.slice(11).replace(/_/g, ' ');
-    return { on, to, eps, films, plats, people, eve, act, recos, hour: p.hour, last: last || '', lost: (p.lost || []).filter((x) => to.includes(x)).map(name), gone: to.filter((x) => !list.some((y) => y.id === x)).map((id) => ({ id, name: name(id) })), phones: list };
+    const { on, to, eps, films, plats, people, eve, act, recos, duos, last } = p, name = (id) => list.find((x) => x.id === id)?.name || id.slice(11).replace(/_/g, ' ');
+    return { on, to, eps, films, plats, people, eve, act, recos, duos, hour: p.hour, last: last || '', lost: (p.lost || []).filter((x) => to.includes(x)).map(name), gone: to.filter((x) => !list.some((y) => y.id === x)).map((id) => ({ id, name: name(id) })), phones: list };
   }
 
   return {
@@ -143,7 +143,7 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
       }
       if (body.do !== 'save') say('Request rejected.');
       const p = await load(user), patch = {};
-      for (const k of ['on', 'eps', 'films', 'plats', 'people', 'eve', 'act', 'recos']) if (typeof body[k] === 'boolean') patch[k] = body[k];
+      for (const k of ['on', 'eps', 'films', 'plats', 'people', 'eve', 'act', 'recos', 'duos']) if (typeof body[k] === 'boolean') patch[k] = body[k];
       if (Number.isInteger(body.hour) && body.hour >= 0 && body.hour < 24) patch.hour = body.hour;
       const list = await phones(user);
       if (Array.isArray(body.to)) { patch.to = [...new Set(body.to)].filter((x) => p.to.includes(x) || list.some((y) => y.id === x)).slice(0, 20); patch.lost = []; }
@@ -153,9 +153,9 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
       }
       later.delete(user); await keep(user, patch); return status(user);
     },
-    // Un titre conseillé par un proche : envoyé tout de suite, si la personne a activé les notifications. Ne lève jamais d'erreur.
-    async tell(user, { title, body, image, tag }) {
-      try { const p = await load(user); if (p.on && p.to.length && p.recos) await push(p.to, tag, { title, message: body, image: /^\/[\w-]{1,80}\.(jpg|png|webp)$/.test(image || '') ? image : '' }); } catch (e) { console.error('téléphone', e.message); }
+    // Un titre conseillé ou une soirée à deux : envoyé tout de suite, si la personne a activé les notifications et ce type (`kind`). Ne lève jamais d'erreur.
+    async tell(user, { kind = 'recos', title, body, image, tag }) {
+      try { const p = await load(user); if (p.on && p.to.length && p[kind]) await push(p.to, tag, { title, message: body, image: /^\/[\w-]{1,80}\.(jpg|png|webp)$/.test(image || '') ? image : '' }); } catch (e) { console.error('téléphone', e.message); }
     },
     // Bouton touché dans une notification. Le code, connu de cette seule notification, dit à quel compte elle appartient.
     async act(user, action) {

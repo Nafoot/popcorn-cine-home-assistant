@@ -46,9 +46,11 @@ const seen = (id, s = 0, e = 0) => W.get(id)?.get(s + '.' + e);
 // un autre compte s'est connecté dans ce navigateur : on oublie la copie et les envois du précédent
 function forget() { OF = { at: 0, l: [] }; pref.set('dispo', OF); pref.set('plats', []); S = blank(); Q = []; loaded = false; index(); save(); render(); }
 let demandes = () => []; // redéfini par people-app.js : demandes de partage reçues, affichées avec les notifications
+let soiree = () => '', duo = null; // redéfinis par duo-app.js : encadré ou bouton « Soirée à deux », et réponse à un film de la soirée
 let conseil = () => ''; // redéfini par people-app.js : bouton d'une fiche pour conseiller ce titre à un proche
 let calBtn = () => ''; // redéfini par calendrier-app.js : bouton en haut de « À venir »
 let souvBtn = () => '', souvenir = () => null; // redéfinis par bilan-app.js : ticket d'un film ou d'une saison terminés, à partager
+let emois = () => '', reactions = () => ''; // redéfinis par people-app.js : réactions des proches sur le ticket et sur la fiche d'un épisode
 let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
 
@@ -475,7 +477,7 @@ function toss(c, p, dx, way) { // 1 : froisse et jette ; -1 : la boule revient e
 }
 let swiping = false, late = false; // pendant un geste, l'écran n'est pas redessiné
 // Casting : mêmes gestes, pour suivre une personne. Celles passées restent sur l'appareil : la synchro avec Home Assistant n'accepte que des titres passés.
-const PASS = pref.get('passes', {}), deckKind = () => U.disc === 'f' || U.disc === 'p' ? U.disc : 's';
+const PASS = pref.get('passes', {}), deckKind = () => route()[0] === 'soiree' ? 'd' : U.disc === 'f' || U.disc === 'p' ? U.disc : 's';
 const taken = (id) => id[0] === 'p' ? S.stars[id] || PASS[id] : S.tracks[id] || S.skips[id];
 const JOBS = { Acting: 'À l’écran', Directing: 'Réalisation', Writing: 'Scénario' };
 const pass = (ids, on) => { for (const id of ids) if (on) PASS[id] = 1; else delete PASS[id]; pref.set('passes', PASS); render(); };
@@ -517,6 +519,7 @@ function deckView(k, genres) {
     ${past ? `<button class="btn link" data-a="deckall">Revoir ${folk ? past > 1 ? `les ${past} personnes passées` : 'la personne passée' : past > 1 ? `les ${past} titres passés` : 'le titre passé'}</button>` : ''}</section>`;
 }
 function decide(k, add) {
+  if (k === 'd') return duo.vote(add); // soirée à deux
   const d = deckOf(k), x = deckLeft(d)[0];
   if (!x) return;
   d.back.delete(x.id); d.done.push({ id: x.id, title: x.title, add });
@@ -705,7 +708,7 @@ function episodes(id, m, p) {
   const seats = list.length > 40 ? '' : `<div class="salle"><span class="ecran"></span><div class="rang">${list.map(([e, , air]) => { const w = seen(id, n, e); return `<button class="siege${w ? ' on' : ''}${e === next ? ' next' : ''}" data-a="tick" data-k="siege" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}"${w || aired({ air }) ? '' : ' disabled'}><span>${e}</span></button>`; }).join('')}</div><div class="legende"><span><i style="background:var(--accent)"></i>Vu</span><span><i style="background:#7c66bd"></i>À voir</span><span><i style="border:1px solid #7d7694"></i>Pas encore sorti</span></div></div>`;
   return `<div class="saisons" data-rail="saisons">${m.seasons.map(([k, l]) => `<button data-a="open" data-v="${k}" aria-pressed="${k === n}">${k ? 'Saison ' + k : 'Épisodes spéciaux'}<small>${count(k, l)}/${l.length}</small></button>`).join('')}</div>${seats}
     <div class="bar cocher">${out.length ? `<button class="btn" data-a="all" data-id="${id}" data-s="${n}">${full ? 'Décocher' : 'Cocher'} ${n ? 'la saison ' + n : 'les épisodes spéciaux'}</button>` : ''}${p.out.length ? `<button class="btn" data-a="all" data-id="${id}">${p.left.length ? 'Tout marquer comme vu' : 'Tout marquer comme non vu'}</button>` : ''}</div>
-    <div class="plan">${list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e), ok = aired({ air }); return `<div class="ep billet${w ? ' vu fini' : ok ? '' : ' attend'}"><button class="go" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 300)}></span><span class="info"><b>${e}. ${esc(title)}</b><span class="muted small">${[frDate(air), dur(rt), w && w.length > 1 && 'vu ' + w.length + ' fois'].filter(Boolean).join(' · ')}</span></span></button>${ok || w ? `<button class="souche check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}">${caseOk}</button>` : '<span class="souche">à<br>venir</span>'}</div>`; }).join('')}</div>
+    <div class="plan">${list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e), ok = aired({ air }); return `<div class="ep billet${w ? ' vu fini' : ok ? '' : ' attend'}"><button class="go" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 300)}></span><span class="info"><b>${e}. ${esc(title)}</b><span class="muted small">${[frDate(air), dur(rt), w && w.length > 1 && 'vu ' + w.length + ' fois'].filter(Boolean).join(' · ')}</span>${emois(id, n, e)}</span></button>${ok || w ? `<button class="souche check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}">${caseOk}</button>` : '<span class="souche">à<br>venir</span>'}</div>`; }).join('')}</div>
     ${noteOf(id + '/' + n, n ? 'Ta note pour la saison ' + n : 'Ta note')}${scores(id + '/' + n)}${n && list.every((e) => seen(id, n, e[0])) ? souvBtn(id, n) : ''}`;
 }
 pages.serie = (n) => fiche('s' + n);
@@ -888,7 +891,7 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Explorer</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone', 'bilan', 'calendrier'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone', 'bilan', 'calendrier'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
   pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
@@ -920,7 +923,7 @@ function views(id, s, e) {
 }
 function openViews(id, s, e) {
   const m = meta(id), x = s || id[0] === 's' ? use(`${kindPath(id)}/season/${s}`).v?.episodes?.find((y) => y.episode_number === e) : null, ep = m?.seasons?.find((y) => y[0] === s)?.[1].find((y) => y[0] === e);
-  modal(ep ? `${x?.still_path ? `<img class="wide" src="${esc(img(x.still_path, 780))}" alt="">` : ''}<span class="muted small">${code(s, e)} · ${esc(frDate(ep[2]))}</span><h2>${esc(ep[1])}</h2><p class="muted small">${esc(x?.overview || 'Pas de résumé disponible.')}</p><b class="small">Ta note</b>${scores(`${id}/${s}/${e}`)}<b class="small">Tes visionnages</b>${views(id, s, e)}` : `<h2>${esc(m?.title)}</h2>${views(id, s, e)}`);
+  modal(ep ? `${x?.still_path ? `<img class="wide" src="${esc(img(x.still_path, 780))}" alt="">` : ''}<span class="muted small">${code(s, e)} · ${esc(frDate(ep[2]))}</span><h2>${esc(ep[1])}</h2><p class="muted small">${esc(x?.overview || 'Pas de résumé disponible.')}</p><b class="small">Ta note</b>${scores(`${id}/${s}/${e}`)}${reactions(id, s, e)}<b class="small">Tes visionnages</b>${views(id, s, e)}` : `<h2>${esc(m?.title)}</h2>${views(id, s, e)}`);
 }
 async function withMeta(id, fn) { try { await needMeta(id); } catch (e) { snack(e.message); return; } fn(); }
 
