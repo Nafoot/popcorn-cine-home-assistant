@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.0
+
+- Recommend a movie or show to another account of your home: open its page, tap Recommend, pick who and add a short note. It shows up in their notifications, where they add it in one tap or dismiss it. The app doesn’t tell you what they chose.
+- If they turned on phone notifications, their phone is told right away. A switch in Settings > Notifications turns this off.
+- Conseille un film ou une série à un autre compte de la maison : ouvre sa fiche, touche Conseiller, choisis la personne et ajoute un petit mot. Le conseil arrive dans ses notifications, où elle l’ajoute en un geste ou l’écarte. L’appli ne te dit pas ce qu’elle a choisi.
+- Si elle a activé les notifications sur son téléphone, il est prévenu tout de suite. Un interrupteur dans Réglages > Notifications permet de couper ces envois.
+
 ## 0.12.0
 
 - Community: your statistics are now visible by default to the people who follow you. The app tells you first and lets you hide them right away. Choices already made are kept, and shows, movies and history stay hidden unless you share them.

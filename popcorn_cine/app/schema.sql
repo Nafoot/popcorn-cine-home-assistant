@@ -37,3 +37,6 @@ CREATE TRIGGER IF NOT EXISTS reads_del AFTER DELETE ON reads BEGIN INSERT INTO c
 -- demandes de partage : `user` (compte) demande à `who` (identifiant du cercle) de montrer son suivi ; done = 1 si la personne a refusé
 CREATE TABLE IF NOT EXISTS asks (user TEXT NOT NULL, who TEXT NOT NULL, at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, who)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS asks_who ON asks (who, done);
+-- titres conseillés : `user` (compte) conseille à `who` (identifiant du cercle) ; done = 1 quand la personne a répondu
+CREATE TABLE IF NOT EXISTS recos (user TEXT NOT NULL, who TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, poster TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, who, id)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS recos_who ON recos (who, done, at);

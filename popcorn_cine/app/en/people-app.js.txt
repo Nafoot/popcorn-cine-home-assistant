@@ -60,7 +60,24 @@ publish = () => { setTimeout(avis, 0); if (!S.show) return; clearTimeout(pubTime
 const PARTS = { s: 'statistics', v: 'shows and movies' }, partsOf = (l, own) => names(['s', 'v'].filter((k) => l.includes(k)).map((k) => own + ' ' + PARTS[k])), hides = (p) => ['v', 's'].filter((k) => !p.show.includes(k)).join('');
 const askBtn = (p) => p.asked ? '<span class="muted small">Request sent</span>' : `<button class="btn y" data-a="peask" data-id="${esc(p.id)}" data-n="${esc(p.name)}" aria-label="Ask ${esc(p.name)} to share ${partsOf(hides(p), 'their')}">Ask</button>`;
 const askBox = (p) => p.follow && hides(p) ? `<div class="box"><b>See ${partsOf(hides(p), 'their')}</b><p class="muted small">${p.asked ? `Request sent. ${esc(p.name)} will see it in their notifications.` : `${esc(p.name)} will get your request in the app and choose whether to share them.`}</p>${p.asked ? '' : askBtn(p)}</div>` : '';
-demandes = () => (PE?.asks || []).map((p) => `<div class="box demande"><div class="bar">${who(p)}<span class="grow"><b>${esc(p.name)}</b><br><span class="small">would like to see ${partsOf(p.want, 'your')}</span></span></div><p class="muted small">If you accept, everyone who follows you will see them. You can change your mind in My circle.</p><div class="bar"><button class="btn y grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="${p.want}">Accept</button><button class="btn grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="">Decline</button></div></div>`);
+const askCards = () => (PE?.asks || []).map((p) => `<div class="box demande"><div class="bar">${who(p)}<span class="grow"><b>${esc(p.name)}</b><br><span class="small">would like to see ${partsOf(p.want, 'your')}</span></span></div><p class="muted small">If you accept, everyone who follows you will see them. You can change your mind in My circle.</p><div class="bar"><button class="btn y grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="${p.want}">Accept</button><button class="btn grow" data-a="peanswer" data-id="${esc(p.id)}" data-v="">Decline</button></div></div>`);
+
+// Conseils : un titre envoyé à quelqu'un du cercle, avec un petit mot. Il arrive dans ses notifications.
+const NOTE = 280;
+conseil = (id) => PE?.people.length ? `<button class="btn conseil" data-a="reopen" data-id="${id}" aria-label="Recommend to someone">${ico('send')}<span>Recommend</span></button>` : '';
+const recoCard = (r) => {
+  const film = r.title[0] === 'f', had = mineToo(r.title), data = `data-id="${esc(r.id)}" data-t="${esc(r.title)}"`;
+  return `<div class="box demande reco"><div class="bar">${who(r)}<span class="grow"><b>${esc(r.name)}</b><br><span class="small">recommends ${film ? 'a movie' : 'a show'}, ${esc(ago(r.at))}</span></span></div>
+    <a class="go" href="${link(r.title)}"><span class="thumb"${bg(r.poster, 185)}></span><span class="info"><b>${esc(r.label)}</b>${r.note ? `<span class="mot">${esc(r.note)}</span>` : ''}${had ? '<span class="muted small">Already in your tracking</span>' : ''}</span></a>
+    <div class="bar">${had ? `<button class="btn y grow" data-a="redone" ${data}>OK</button>` : `<button class="btn y grow" data-a="readd" ${data} aria-label="Add ${esc(r.label)} to your tracking">Add</button><button class="btn grow" data-a="redone" ${data} aria-label="Dismiss ${esc(r.label)}">No thanks</button>`}</div></div>`;
+};
+demandes = () => [...askCards(), ...(PE?.recos || []).map(recoCard)];
+// Un envoi attend la fin de la lecture en cours, au lieu d'être perdu.
+const sendPeople = async (body) => { while (peAsk) await new Promise((ok) => setTimeout(ok, 80)); return people(body); };
+const recoDone = async (d) => { const ok = await sendPeople({ do: 'recodone', id: d.id, title: d.t }); return ok; };
+const reReady = () => { const b = $('[data-a=resend]'); if (b) b.disabled = !$('.dialog [data-a=reto][aria-pressed=true]'); };
+const notifs = pages.notifications;
+pages.notifications = () => { if (!peAsk && !peErr && Date.now() - peAt > 6e4) setTimeout(people, 0); return notifs(); };
 
 // morceaux d'écran
 const who = (p, big) => `<span class="ava${big ? ' big' : ''}"${/^[\w-]+$/.test(p.pic) ? ` style="background-image:url('api/people/pic/${encodeURIComponent(p.id)}?v=${p.pic}'),var(--fond)"` : ''} aria-hidden="true">${p.pic ? '' : esc(p.name[0].toUpperCase())}</span>`;
@@ -148,6 +165,21 @@ Object.assign(A, {
   pesave: async () => { if (!await people({ do: 'show', show: draft ?? S.show ?? 's' })) return; draft = null; pref.set('resume', ''); snack('Choice saved'); render(); sendCard(); },
   peask: async (d) => { if (!await people({ do: 'ask', id: d.id })) return; snack(`Request sent to ${d.n}`); if (ONE[d.id]) loadOne(d.id); },
   peanswer: async (d) => { if (!await people({ do: 'answer', id: d.id, add: d.v })) return; if (d.v) { draft = null; pref.set('resume', ''); sendCard(); } snack(d.v ? `You now share ${partsOf(d.v, 'your')}` : 'Request declined. The person isn’t told.'); },
+  reopen: (d) => withMeta(d.id, () => {
+    const m = mine(d.id), l = PE.people.slice().sort((a, b) => b.follow - a.follow || a.name.localeCompare(b.name, 'en')), free = l.filter((p) => !p.got.includes(d.id));
+    if (!S.name.trim()) return modal('<h2>Add your first name</h2><p class="small">Without a first name, they wouldn’t know who is recommending this title.</p><a class="btn y lien" href="#/reglages" data-a="close">Open settings</a>');
+    $('#snack').innerHTML = ''; // il cacherait le bouton Envoyer sur téléphone
+    modal(`<h2>Recommend ${esc(m.title)}</h2><p class="small" id="retol"><b>Who to?</b></p><div class="destins" role="group" aria-labelledby="retol">${l.map((p) => { const got = p.got.includes(d.id); return `<button class="destin" data-a="reto" data-v="${esc(p.id)}" aria-pressed="${!got && free.length === 1}"${got ? ' disabled' : ''}>${who(p)}<span class="grow">${esc(p.name)}${got ? '<br><span class="muted small">Already recommended</span>' : ''}</span><i aria-hidden="true">${ico('ok')}</i></button>`; }).join('')}</div>
+      <label class="small" for="renote"><b>A short note</b> <span class="muted">(optional)</span></label><textarea id="renote" rows="3" maxlength="${NOTE}" placeholder="Why they’ll like it"></textarea><p id="remsg" class="small err" role="alert"></p><button class="btn y" data-a="resend" data-id="${d.id}">Send</button>`); reReady();
+  }),
+  reto: (d, el) => { el.setAttribute('aria-pressed', el.getAttribute('aria-pressed') !== 'true'); reReady(); },
+  resend: async (d, el) => {
+    const m = mine(d.id), to = [...document.querySelectorAll('.dialog [data-a=reto][aria-pressed=true]')].map((b) => b.dataset.v), note = $('#renote').value; el.disabled = true;
+    try { PE = await api('api/people', { do: 'reco', to, id: d.id, label: m.title, poster: m.poster || '', note }); peAt = Date.now(); render(); } catch (e) { if ($('#remsg')) { $('#remsg').textContent = e.message; el.disabled = false; } return; }
+    close(); snack(`${m.title}: recommended to ${names(PE.people.filter((p) => to.includes(p.id)).map((p) => p.name))}`);
+  },
+  redone: recoDone,
+  readd: (d) => withMeta(d.t, async () => { if (!mineToo(d.t)) commit(ensure(d.t), meta(d.t).title + ': added', [trackOp(d.t, { st: 'off' })]); await recoDone(d); }),
   peavis: (d) => { shut(); tellShow(d.v); },
 });
 document.addEventListener('keydown', (ev) => { if (ev.key === 'Enter' && ev.target.id === 'pemail') $('[data-a=pesend]').click(); });

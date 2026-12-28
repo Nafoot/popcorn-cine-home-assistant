@@ -130,7 +130,7 @@ async function api(request, env, url, user) {
     if (path === '/api/access') return json({ ...await access(DB, user, body || {}), port: await env.publicPort() });
     if (path === '/api/pair') { try { return json(await env.pair.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/phone') { try { return json(await env.phone.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-    if (path === '/api/people') { try { return json(await peopleApi(DB, user, false, '', body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (path === '/api/people') { try { return json(await peopleApi(DB, user, false, '', body || {}, (to, m) => env.phone.tell(to, m))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (!owner && ['/api/key', '/api/assistant'].includes(path)) return json({ error: 'Réservé au propriétaire de l’appli' }, 400);
     if (path === '/api/key') {
