@@ -34,7 +34,7 @@ const RAW = {
     ["past > 1 ? `les ${past} personnes passées` : 'la personne passée'", "past > 1 ? `the ${past} skipped people` : 'the skipped person'", 1], ["'Dans ' + sub", "'In ' + sub", 1],
     ["prev.length > 1 ? `les ${prev.length} précédents` : 'le précédent'", "prev.length > 1 ? `the ${prev.length} earlier ones` : 'the earlier one'", 1],
     ["` et ${miss.length - 12} autres`", "` and ${miss.length - 12} more`", 1],
-    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], [", 'titre')", ", 'title')", 4], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
+    ["(p.soon.s, p.soon.e)} arrive`", "(p.soon.s, p.soon.e)} is coming soon`", 1], ["''} !`); } }, 1500", "''}!`); } }, 1500", 1], [", 'titre')", ", 'title')", 5], [", 'saison')", ", 'season')", 1], ["'TF1'", "'TF1 (France)'", 1],
   ],
   'bilan-app.js.txt': [
     ["+ ' h' :", "+ 'h' :", 2], ["'film', 'films'", "'movie', 'movies'", 1], ["'films' : 'film'", "'movies' : 'movie'", 2], ["'journée')", "'day')", 1], ["'jour')", "'day')", 1],

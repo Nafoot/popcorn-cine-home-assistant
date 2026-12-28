@@ -34,7 +34,7 @@ const idb = (mode, fn) => new Promise((ok, no) => {
   o.onsuccess = () => { const t = o.result.transaction('kv', mode), r = fn(t.objectStore('kv')); t.oncomplete = () => { ok(r.result); o.result.close(); }; t.onerror = () => no(t.error); };
 }).catch(() => undefined);
 
-const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, read: {}, name: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
+const blank = () => ({ tracks: {}, watches: [], ratings: {}, lists: {}, skips: {}, stars: {}, read: {}, name: '', bday: '', pics: {}, hasKey: false, rev: '', me: '', guest: false, show: null });
 let S = blank(), Q = [], loaded = false, net = '', W = new Map(), saveTimer;
 const save = () => { clearTimeout(saveTimer); saveTimer = setTimeout(() => idb('readwrite', (s) => { s.put(S, 'state'); return s.put(Q, 'queue'); }), 150); };
 function index() {
@@ -52,6 +52,7 @@ let calBtn = () => ''; // redéfini par calendrier-app.js : bouton en haut de «
 let souvBtn = () => '', souvenir = () => null; // redéfinis par bilan-app.js : ticket d'un film ou d'une saison terminés, à partager
 let emois = () => '', reactions = () => ''; // redéfinis par people-app.js : réactions des proches sur le ticket et sur la fiche d'un épisode
 let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
+let coulisses = () => ''; // redéfini par effets-app.js, en ligne seulement : la liste des effets, pour le propriétaire
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
 
 // serveur
@@ -93,7 +94,7 @@ async function pull() {
     if (Q.length || sending) return;
     if (v.me && S.me && v.me !== S.me) { forget(); return pull(); }
     if (v.same) { Object.assign(S, { me: v.me || '', guest: !!v.guest, show: v.show ?? null }); save(); publish(); S.hasKey = v.hasKey; net = ''; loaded = true; pulled = Date.now(); render(); refresh(); return; }
-    const n = { ...blank(), name: v.name, pics: v.pics || {}, hasKey: v.hasKey, rev: v.rev, me: v.me || '', guest: !!v.guest, show: v.show ?? null, watches: v.watches.sort((x, y) => x[4] < y[4] ? -1 : 1) };
+    const n = { ...blank(), name: v.name, bday: v.bday || '', pics: v.pics || {}, hasKey: v.hasKey, rev: v.rev, me: v.me || '', guest: !!v.guest, show: v.show ?? null, watches: v.watches.sort((x, y) => x[4] < y[4] ? -1 : 1) };
     for (const [[id, st, fav, added, at], m] of v.tracks) { const old = S.tracks[id]; n.tracks[id] = { st, fav: !!fav, added, meta: m || old?.meta, at: m || old?.at === at ? at : 0 }; }
     for (const r of v.ratings) n.ratings[r.key] = r.score;
     for (const l of v.lists) n.lists[l.id] = { name: l.name, items: JSON.parse(l.items) };
@@ -119,6 +120,7 @@ function apply(op) {
   else if (n === 'unstar') delete S.stars[a];
   else if (n === 'read') for (const k of a) { if (b) S.read[k] = 1; else delete S.read[k]; }
   else if (n === 'name') S.name = a;
+  else if (n === 'bday') S.bday = a;
 }
 function commit(ops, text, undo, more) {
   ops.forEach(apply); Q.push(...ops); index(); save(); publish(); render(); flush();
@@ -447,7 +449,7 @@ const crumple = (c, p) => { c.querySelector('.plis').style.opacity = Math.min(1,
 const JAG = [7.7, 7.5, 6.9, 4.5, 2.6, 3.9, 4.5, 3.1, 6, 7.6, 5.2, 5.1, 4.1, 4.6, 5, 6.7, 4.5, 6, 4.1, 4.4, 7.2, 7.9, 7.7, 7.6, 9.2, 7, 7.9, 8.7, 9.3, 9.2, 8.9, 8.7, 7.2, 4, 5.3, 4.2, 5.1, 6.2, 6.1, 8.7, 9, 8.7, 8.8, 6.4, 3.6, 3.4, 3.1, 3.9, 6.8, 9.1, 8.7, 8.7, 5.6, 3.5, 2.4, 3.5, 6.6, 6.5, 5.3, 6.3, 5.1, 3.7, 2.8, 2.2, 2.7];
 function rip(c, p) {
   const top = c.querySelector('.go'), stub = c.querySelector('.souche'), n = JAG.length - 1, far = Math.min(1, p * 1.6), cut = (i) => i / n <= far ? JAG[i] : 0;
-  c.style.setProperty('--r', far * 100 + '%');
+  c.style.setProperty('--r', far * 100 + '%'); c.classList.toggle('entame', p > 0); // les bords clairs n'existent qu'une fois la déchirure commencée : au repos, ils coûtaient très cher à chaque doigt posé
   if (!p) { top.style.clipPath = stub.style.clipPath = stub.style.transform = ''; return; }
   top.style.clipPath = `polygon(0 0,100% 0,${JAG.map((_, i) => `${((n - i) / n * 100).toFixed(1)}% calc(100% - ${cut(n - i)}px)`).join(',')})`;
   stub.style.clipPath = `polygon(${JAG.map((_, i) => `${(i / n * 100).toFixed(1)}% ${cut(i) && +(11 - cut(i)).toFixed(1)}px`).join(',')},100% 100%,0 100%)`;
@@ -541,6 +543,9 @@ function fly(add, p = 0, dx = 0) {
   setTimeout(end, add ? 1380 : 720);
 }
 let hold = null, moved = false;
+// Un effleurement part souvent un peu de travers et finit vite : le geste est pris tôt, et un petit coup rapide suffit.
+const tient = (ev) => { if (moved && ev.cancelable) ev.preventDefault(); }; // carte déjà prise : la page ne défile plus dessous
+const lance = (dx, ms) => Math.abs(dx) > 75 || Math.abs(dx) > 18 && Math.abs(dx) / Math.max(1, ms) > .25;
 // Doigt posé sur une carte ou un ticket : si la page se redessinait, l'élément touché disparaîtrait et le geste avec lui. Le dessin attend que le doigt se lève, et que l'appui soit traité.
 let doigt = false;
 document.addEventListener('pointerdown', (ev) => { if (ev.isPrimary) doigt = !!ev.target.closest?.('#swipe,[data-oter]'); });
@@ -548,15 +553,17 @@ for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (ev
 document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
 document.addEventListener('pointermove', (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
-  const { el } = hold, dx = hold.dx = ev.clientX - hold.x;
-  if (!moved) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(ev.clientY - hold.y)) return; if (!el.isConnected) { hold = null; return; } moved = swiping = true; el.setPointerCapture(ev.pointerId); el.style.transition = 'none'; }
+  const { el } = hold, tout = hold.dx = ev.clientX - hold.x;
+  if (!moved) { if (Math.abs(tout) < 4 || Math.abs(tout) * 1.5 < Math.abs(ev.clientY - hold.y)) return; hold.pris = tout; if (!el.isConnected) { hold = null; return; } moved = swiping = true; el.setPointerCapture(ev.pointerId); el.style.transition = 'none'; }
+  const dx = tout - hold.pris; // la carte part de sa place, sans sauter jusqu'au doigt
   el.style.transform = `translateX(${dx}px) rotate(${dx / 40}deg)`; crumple(el, dx < 0 ? hold.p = Math.min(.6, -dx / 260) : 0); rip(el, dx > 0 ? hold.p = Math.min(.7, dx / 200) : 0);
 });
 const letGo = (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
-  const { el, dx, t, p = 0 } = hold; hold = null;
-  if (!moved) return;
-  if (ev.type === 'pointerup' && (Math.abs(dx) > 90 || Math.abs(dx) > 30 && Math.abs(dx) / (ev.timeStamp - t) > 0.5)) return fly(dx > 0, p, dx);
+  const { el, t, p = 0, y, pris = 0 } = hold, leve = ev.type === 'pointerup', dx = leve ? ev.clientX - hold.x : hold.dx; hold = null;
+  const oui = leve && lance(dx, ev.timeStamp - t) && (!pris || dx * pris > 0);
+  if (!moved) { if (oui && el.isConnected && Math.abs(dx) > Math.abs(ev.clientY - y)) { moved = true; fly(dx > 0, 0, dx); } return; } // parti si vite qu'aucun mouvement n'est arrivé
+  if (oui) return fly(dx > 0, p, dx - pris || Math.sign(dx));
   el.style.transition = 'transform .18s'; el.style.transform = ''; crumple(el, 0); if (dx > 0) ripTo(el, p, 0, 150); setTimeout(endSwipe, 180);
 };
 document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
@@ -612,11 +619,11 @@ document.addEventListener('pointermove', (ev) => {
   if (!prise || ev.pointerId !== prise.id) return;
   const { el } = prise, x = ev.clientX - prise.x, dy = Math.abs(ev.clientY - prise.y);
   if (!moved) {
-    if (dy > 12 && dy > Math.abs(x)) { prise = null; return; } if (Math.abs(x) < 10 || Math.abs(x) < dy * 1.3) return;
+    if (dy > 12 && dy > Math.abs(x)) { prise = null; return; } if (Math.abs(x) < 6 || Math.abs(x) < dy) return; prise.pris = x;
     prise.oui = x > 0; if (!el.isConnected || prise.oui && !el.querySelector(':scope>.souche[data-a=tick]')) { prise = null; return; }
     moved = swiping = true; el.setPointerCapture(ev.pointerId); if (!still()) prise.oui ? prise.bords = entamer(el) : plier(el);
   }
-  const dx = prise.dx = prise.oui ? Math.max(0, x) : Math.min(0, x);
+  const de = x - prise.pris, dx = prise.dx = prise.oui ? Math.max(0, de) : Math.min(0, de);
   if (still()) { el.style.transform = `translateX(${dx}px)`; return; }
   if (prise.oui) { arracher(el, prise.bords, prise.p = Math.min(1, dx / LARGEUR)); el.classList.toggle('lache', dx > LACHE); return; }
   accordeon(el, prise.p = Math.min(.9, -dx * 1.5 / el.getBoundingClientRect().width)); el.classList.toggle('lache', -dx > LACHE);
@@ -624,7 +631,7 @@ document.addEventListener('pointermove', (ev) => {
 const pose = (ev) => {
   if (!prise || ev.pointerId !== prise.id) return;
   const { el, dx, t, p, oui, bords } = prise, d = Math.abs(dx); prise = null; if (!moved) return;
-  if (ev.type === 'pointerup' && (d > LACHE || d > 40 && d / (ev.timeStamp - t) > .5)) return oui ? cocher(el) : enlever(el, p);
+  if (ev.type === 'pointerup' && (d > LACHE || d > 24 && d / (ev.timeStamp - t) > .3)) return oui ? cocher(el) : enlever(el, p);
   if (still()) { el.style.transform = ''; return endSwipe(); }
   if (oui) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / 200); arracher(el, bords, p * (1 - q) ** 2); if (q < 1) return requestAnimationFrame(step); recoller(el); endSwipe(); }; return step(); }
   plierVers(el, p, 0, 200, () => { aPlat(el); endSwipe(); });
@@ -805,16 +812,18 @@ const keyForm = '<label class="small" for="key"><b>Clé TMDB</b></label><input i
 // logo officiel de TMDB, demandé par ses règles, sans aucune modification
 const credit = '<img class="tmdb" alt="TMDB" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHhtbG5zOnhsaW5rPSJodHRwOi8vd3d3LnczLm9yZy8xOTk5L3hsaW5rIiB2aWV3Qm94PSIwIDAgMjczLjQyIDM1LjUyIj48ZGVmcz48c3R5bGU+LmNscy0xe2ZpbGw6dXJsKCNsaW5lYXItZ3JhZGllbnQpO308L3N0eWxlPjxsaW5lYXJHcmFkaWVudCBpZD0ibGluZWFyLWdyYWRpZW50IiB5MT0iMTcuNzYiIHgyPSIyNzMuNDIiIHkyPSIxNy43NiIgZ3JhZGllbnRVbml0cz0idXNlclNwYWNlT25Vc2UiPjxzdG9wIG9mZnNldD0iMCIgc3RvcC1jb2xvcj0iIzkwY2VhMSIvPjxzdG9wIG9mZnNldD0iMC41NiIgc3RvcC1jb2xvcj0iIzNjYmVjOSIvPjxzdG9wIG9mZnNldD0iMSIgc3RvcC1jb2xvcj0iIzAwYjNlNSIvPjwvbGluZWFyR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5Bc3NldCAzPC90aXRsZT48ZyBpZD0iTGF5ZXJfMiIgZGF0YS1uYW1lPSJMYXllciAyIj48ZyBpZD0iTGF5ZXJfMS0yIiBkYXRhLW5hbWU9IkxheWVyIDEiPjxwYXRoIGNsYXNzPSJjbHMtMSIgZD0iTTE5MS44NSwzNS4zN2g2My45QTE3LjY3LDE3LjY3LDAsMCwwLDI3My40MiwxNy43aDBBMTcuNjcsMTcuNjcsMCwwLDAsMjU1Ljc1LDBoLTYzLjlBMTcuNjcsMTcuNjcsMCwwLDAsMTc0LjE4LDE3LjdoMEExNy42NywxNy42NywwLDAsMCwxOTEuODUsMzUuMzdaTTEwLjEsMzUuNDJoNy44VjYuOTJIMjhWMEgwdjYuOUgxMC4xWm0yOC4xLDBINDZWOC4yNWguMUw1NS4wNSwzNS40aDZMNzAuMyw4LjI1aC4xVjM1LjRoNy44VjBINjYuNDVsLTguMiwyMy4xaC0uMUw1MCwwSDM4LjJaTTg5LjE0LjEyaDExLjdhMzMuNTYsMzMuNTYsMCwwLDEsOC4wOCwxLDE4LjUyLDE4LjUyLDAsMCwxLDYuNjcsMy4wOCwxNS4wOSwxNS4wOSwwLDAsMSw0LjUzLDUuNTIsMTguNSwxOC41LDAsMCwxLDEuNjcsOC4yNSwxNi45MSwxNi45MSwwLDAsMS0xLjYyLDcuNTgsMTYuMywxNi4zLDAsMCwxLTQuMzgsNS41LDE5LjI0LDE5LjI0LDAsMCwxLTYuMzUsMy4zNywyNC41MywyNC41MywwLDAsMS03LjU1LDEuMTVIODkuMTRabTcuOCwyOC4yaDRhMjEuNjYsMjEuNjYsMCwwLDAsNS0uNTVBMTAuNTgsMTAuNTgsMCwwLDAsMTEwLDI2YTguNzMsOC43MywwLDAsMCwyLjY4LTMuMzUsMTEuOSwxMS45LDAsMCwwLDEtNS4wOCw5Ljg3LDkuODcsMCwwLDAtMS00LjUyLDkuMTcsOS4xNywwLDAsMC0yLjYzLTMuMThBMTEuNjEsMTEuNjEsMCwwLDAsMTA2LjIyLDhhMTcuMDYsMTcuMDYsMCwwLDAtNC42OC0uNjNoLTQuNlpNMTMzLjA5LjEyaDEzLjJhMzIuODcsMzIuODcsMCwwLDEsNC42My4zMywxMi42NiwxMi42NiwwLDAsMSw0LjE3LDEuMyw3Ljk0LDcuOTQsMCwwLDEsMywyLjcyLDguMzQsOC4zNCwwLDAsMSwxLjE1LDQuNjUsNy40OCw3LjQ4LDAsMCwxLTEuNjcsNSw5LjEzLDkuMTMsMCwwLDEtNC40MywyLjgyVjE3YTEwLjI4LDEwLjI4LDAsMCwxLDMuMTgsMSw4LjUxLDguNTEsMCwwLDEsMi40NSwxLjg1LDcuNzksNy43OSwwLDAsMSwxLjU3LDIuNjIsOS4xNiw5LjE2LDAsMCwxLC41NSwzLjIsOC41Miw4LjUyLDAsMCwxLTEuMiw0LjY4LDkuMzIsOS4zMiwwLDAsMS0zLjEsM0ExMy4zOCwxMy4zOCwwLDAsMSwxNTIuMzIsMzVhMjIuNSwyMi41LDAsMCwxLTQuNzMuNWgtMTQuNVptNy44LDE0LjE1aDUuNjVhNy42NSw3LjY1LDAsMCwwLDEuNzgtLjIsNC43OCw0Ljc4LDAsMCwwLDEuNTctLjY1LDMuNDMsMy40MywwLDAsMCwxLjEzLTEuMiwzLjYzLDMuNjMsMCwwLDAsLjQyLTEuOEEzLjMsMy4zLDAsMCwwLDE1MSw4LjZhMy40MiwzLjQyLDAsMCwwLTEuMjMtMS4xM0E2LjA3LDYuMDcsMCwwLDAsMTQ4LDYuOWE5LjksOS45LDAsMCwwLTEuODUtLjE4aC01LjNabTAsMTQuNjVoN2E4LjI3LDguMjcsMCwwLDAsMS44My0uMiw0LjY3LDQuNjcsMCwwLDAsMS42Ny0uNywzLjkzLDMuOTMsMCwwLDAsMS4yMy0xLjMsMy44LDMuOCwwLDAsMCwuNDctMS45NSwzLjE2LDMuMTYsMCwwLDAtLjYyLTIsNCw0LDAsMCwwLTEuNTgtMS4xOCw4LjIzLDguMjMsMCwwLDAtMi0uNTUsMTUuMTIsMTUuMTIsMCwwLDAtMi4wNS0uMTVoLTUuOVoiLz48L2c+PC9nPjwvc3ZnPg=="><p class="muted small">This product uses the TMDB API but is not endorsed or certified by TMDB. Titres et images : <a href="https://www.themoviedb.org" target="_blank" rel="noopener">TMDB</a>. Offres de visionnage : JustWatch.</p>';
 pages.reglages = () => `<div class="setup"><h1>Réglages</h1><div class="box"><label class="small" for="name"><b>Ton prénom</b></label><input id="name" type="text" maxlength="50" value="${esc(S.name)}"><button class="btn" data-a="name">Enregistrer</button></div>
+  <div class="box"><b>Ton anniversaire</b><p class="muted small">Indique-le pour avoir une surprise ce jour-là. Personne d’autre ne voit cette date.</p><div class="bar"><select id="bjour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option${+S.bday.slice(3) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bmois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${+S.bday.slice(0, 2) === i + 1 ? ' selected' : ''}>${new Date(2024, i, 15).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select></div><button class="btn" data-a="bday">Enregistrer</button></div>
   <div class="box"><b>Notifications</b><p class="muted small">Reçois les nouveaux épisodes et les sorties sur ton téléphone, même quand l’appli est fermée.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/telephone">Gérer les notifications</a><button class="btn" data-a="xplats">Choisir mes plateformes</button></div>
-  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Neige en hiver</b><small class="muted">Du 15 décembre au 15 janvier, la neige tombe et s’entasse dans l’appli. Secoue ton téléphone ou touche le logo en haut à gauche pour faire tomber les tas. Ce choix vaut pour cet appareil.</small></span><i aria-hidden="true"></i></button>${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Autoriser la secousse sur cet iPhone</button>' : ''}</div>
+  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Effets de saisons et d’événements</b><small class="muted">Ce choix vaut pour cet appareil.</small></span><i aria-hidden="true"></i></button>${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Autoriser la secousse sur cet iPhone</button>' : ''}${coulisses()}</div>
   <div class="box"><b>Langue</b><p class="muted small">Change aussi la langue des titres et le pays des plateformes.</p><div class="pills">${[['fr', 'Français (France)'], ['en', 'English (US)']].map(([v, l]) => `<button class="pill" data-a="lang" data-v="${v}" aria-pressed="${v === document.documentElement.lang}">${l}</button>`).join('')}</div></div>
-  <div class="box"><b>Sauvegarde</b><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes et les personnes que tu suis.</p><button class="btn" data-a="export">Télécharger une sauvegarde</button><label class="btn" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Restaurer une sauvegarde<input id="restore" type="file" accept="application/json,.json" style="position:absolute;opacity:0;width:1px;height:1px"></label><p class="small"><b>Copies automatiques</b></p><p class="muted small">L’appli en fait une chaque semaine et garde les quatre dernières.</p><div id="copies">${coView()}</div></div>
+  <div class="box"><b>Tes données</b><p class="muted small">Choisis le fichier exporté de ton ancienne appli ou de Popcorn Ciné : il est reconnu tout seul.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Importer tes données<input id="import" type="file" multiple accept=".zip,.csv,.json,application/zip,text/csv,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${impView()}</div>
+    <details class="small"><summary>Fichiers acceptés</summary><p class="muted">Popcorn Ciné : le fichier obtenu avec « Exporter tes données ».</p><p class="muted">Suite TV : dans l’appli, Réglages, Données, Exporter mes données, puis le fichier ZIP.</p><p class="muted">TV Time : le fichier ZIP téléchargé avant la fermeture, ou les fichiers de l’extension TV Time Out.</p><p class="muted">Tout est lu sur cet appareil. Le compte et le mot de passe de l’ancienne appli ne sont jamais lus.</p></details>
+    <button class="btn" data-a="export">Exporter tes données</button><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes, les personnes que tu suis, ton prénom, ton anniversaire, tes images de profil et tes plateformes. Il ne contient ni ton cercle, ni tes réactions, ni tes connexions.</p>
+    <p class="small"><b>Copies automatiques</b></p><p class="muted small">L’appli en fait une chaque semaine et garde les quatre dernières.</p><div id="copies">${coView()}</div></div>
   <div class="box"><b>Lecteurs vidéo</b><p class="muted small">Plex, Jellyfin ou Emby cochent tout seuls ce que tu as fini de regarder.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/lecteurs">Connecter un lecteur</a></div>
   <div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
   <div class="box"><b>Mon cercle</b><p class="muted small">Choisis ce que tes proches voient de ton suivi.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/cercle">Ouvrir mon cercle</a></div>
   ${S.guest ? '' : `<div class="box"><b>Connecter une IA</b><p class="muted small">Claude ou ChatGPT peuvent lire ton suivi et cocher tes épisodes.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/connexion">Voir comment faire</a></div>`}
-  <div class="box"><b>Importer depuis Suite TV</b><p class="muted small">Dans Suite TV : Réglages, Données, Exporter mes données. Choisis ensuite le fichier ZIP ici. Ton profil et ton compte ne sont pas lus.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choisir le fichier ZIP<input id="suite" type="file" accept=".zip,application/zip" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${IMP?.tt ? '' : impView()}</div></div>
-  <div class="box"><b>Importer depuis TV Time</b><p class="muted small">TV Time a fermé en juillet 2026. Si tu avais téléchargé tes données avant, choisis ici le fichier ZIP tel quel, ou les fichiers de l’extension TV Time Out. Seul ton suivi est lu, sur cet appareil : ni ton compte, ni ton mot de passe.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Choisir les fichiers TV Time<input id="tvtime" type="file" multiple accept=".zip,.csv,.json,application/zip,text/csv,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imptt" role="status">${IMP?.tt ? impView() : ''}</div></div>
   ${S.guest ? '' : `<div class="box">${keyForm}</div>`}${credit}</div>`;
 // lecteurs vidéo
 let SY = null, syErr = '', syAsk = false;
@@ -885,7 +894,7 @@ function draw() {
   if (swiping || doigt) { late = true; return; }
   const main = $('#main'); let [p, a] = route();
   if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Ta session a expiré. <button class="btn y" data-a="login">Se reconnecter</button>' : net ? WHY[net]() + ' <button class="btn link" data-a="sync">Réessayer</button>' : 'Chargement…'}</p>`; return; }
-  if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
+  if (S.guest && ['assistant', 'connexion', 'effets'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
   $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' notifications non lues' : '1 notification non lue'}"></b>` : ''}</a>`).join('');
@@ -898,11 +907,12 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Explorer</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'telephone', 'bilan', 'calendrier'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
-  pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'bilan', 'calendrier'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
+  feter();
 }
 let snackTimer, snackActs = [];
 function snack(text, undo, more) {
@@ -948,29 +958,40 @@ const disque=(g,x,y,q,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,q,0,7);g.fill()
 const flocon=c=>g=>{g.strokeStyle=c;g.lineWidth=1.7;g.lineCap='round';for(let i=0;i<6;i++){g.stroke(new Path2D('M0 0V-10M0-6L3-9M0-6L-3-9'));g.rotate(Math.PI/3)}},boule=g=>disque(g,0,0,5,'#fff');
 const citrouille=g=>{g.fillStyle='#4f8a3a';g.fillRect(-1.5,-11,3,6);[-5,5,0].forEach((x,i)=>{g.fillStyle=i<2?'#e8741a':'#f98d2b';g.beginPath();g.ellipse(x,1,5.5,7.5,0,0,7);g.fill()});g.fillStyle='#2b1200';g.fill(new Path2D('M-6-1L-2-1-4-4zM2-1L6-1 4-4zM-6 2L-3 3-1 2 1 3 3 2 6 2C4 7-4 7-6 2z'))},chauve=g=>{g.fillStyle='#b9a2ff';g.fill(new Path2D('M0-3L2-6 3-3C6-7 9-7 12-5 9-3 9 0 9 3 7 1 5 1 4 3 2 3 1 5 0 7-1 5-2 3-4 3-5 1-7 1-9 3-9 0-9-3-12-5-9-7-6-7-3-3L-2-6z'))};
 const soleil=g=>{g.strokeStyle='#ffd400';g.lineWidth=2;g.lineCap='round';for(let i=0;i<8;i++){g.stroke(new Path2D('M0-8V-11'));g.rotate(Math.PI/4)}disque(g,0,0,5.5,'#ffd400')},oeuf=c=>g=>{const p=new Path2D(OEUF);g.fillStyle=c;g.fill(p);g.save();g.clip(p);g.strokeStyle='#ffffffd0';g.lineWidth=2;g.stroke(new Path2D('M-10 0L-6-3-2 0 2-3 6 0 10-3M-10 6H10'));g.restore()};
-const PLUIES={ // nom, dessins, vitesse de chute, balancement, élan de départ (canon à confettis)
+const cadeau=(c,r)=>g=>{g.fillStyle=c;g.fillRect(-8.5,-1,17,11);g.fillRect(-10,-5,20,5);g.fillStyle='#0002';g.fillRect(-8.5,0,17,1.5);g.fillStyle=r;g.fillRect(-1.7,-5,3.4,15);g.strokeStyle=r;g.lineWidth=2;g.lineJoin='round';g.stroke(new Path2D('M0-5C-3-12-9-11-7-7-6-5-3-5 0-5 3-5 6-5 7-7 9-11 3-12 0-5z'))};
+const PLUIES={ // nom, dessins, vitesse de chute, balancement, élan de départ (canon à confettis), longue pluie de gros dessins
+ anniversaire:['Anniversaire',[cadeau('#7c3aed','#ffd400'),cadeau('#ffd400','#6d28d9'),cadeau('#ff4f79','#fff'),cadeau('#22c7e8','#fff')],95,14,0,1],
  an:['Nouvel An',plein(BRIN,['#ffd400','#8b5cf6','#ff5d8f','#4cc9f0','#fff','#5fd38d']),190,14,1],noel:['Noël',[flocon('#fff'),flocon('#bfe6ff'),boule,flocon('#ffd400')],75,22],hiver:['Hiver',[flocon('#fff'),flocon('#bfe6ff'),boule,boule],80,20],valentin:['Saint-Valentin',plein(COEUR,['#ff4d6d','#ff8fa3','#e11d48','#ffc2d1']),90,20],
  printemps:['Printemps',plein(PETALE,['#ffc2dd','#ff9ec7','#fff','#ffe3ef']),80,34],paques:['Pâques',['#ffd400','#8b5cf6','#ff8fb8','#6fd3c0'].map(oeuf),140,8],juillet:['14 Juillet',[...plein(ETOILE,['#3b6cff','#fff','#ff3b4e']),...plein(BRIN,['#3b6cff','#fff','#ff3b4e'])],180,14,1],ete:['Été',[soleil,...plein(ETOILE,['#ffd400','#ff9f43'])],95,16],
  automne:['Automne',plein(FEUILLE,['#f98d2b','#d9541e','#ffb703','#a63c06'],'#0003'),85,38],halloween:['Halloween',[citrouille,chauve],100,26]};
 const paques=a=>{const b=a%19,c=a/100|0,e=(c-(c>>2)-((8*c+13)/25|0)+19*b+15)%30,f=e-(e/28|0)*(1-(e/28|0)*(29/(e+1)|0)*((21-b)/11|0)),j=f-(a+(a>>2)+f+2-c+(c>>2))%7,m=3+((j+40)/44|0);return new Date(a,m-1,j+28-31*(m/4|0))};
-const motif=(d=new Date())=>{const n=(d.getMonth()+1)*100+d.getDate(),p=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-paques(d.getFullYear()))/864e5);
+// jour de l'anniversaire ; né un 29 février : fêté le 28 les autres années
+const jourJ=(d=new Date())=>{if(!S.bday)return false;const[m,j]=S.bday.split('-').map(Number),b=new Date(d.getFullYear(),m-1,j);if(b.getMonth()!==m-1)b.setDate(0);return b.getMonth()===d.getMonth()&&b.getDate()===d.getDate()};
+const motif=(d=new Date())=>jourJ(d)?'anniversaire':saisonDe(d);
+const saisonDe=d=>{const n=(d.getMonth()+1)*100+d.getDate(),p=Math.round((new Date(d.getFullYear(),d.getMonth(),d.getDate())-paques(d.getFullYear()))/864e5);
  if(n>=1227||n<=105)return'an';if(n>=1201)return'noel';if(n>=207&&n<=215)return'valentin';if(p>=-3&&p<=1)return'paques';if(n>=712&&n<=715)return'juillet';if(n>=1024&&n<=1101)return'halloween';return n<320?'hiver':n<621?'printemps':n<922?'ete':'automne'};
 let stopRain = () => {};
-function pluie(nom){
- stopRain();if(matchMedia('(prefers-reduced-motion:reduce)').matches)return;
- const[,des,vit,bal,canon]=PLUIES[nom],W=innerWidth,H=innerHeight,R=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas'),g=c.getContext('2d'),N=Math.min(120,Math.round(W/360*64)),h=Math.random;c.id='pluie';c.dataset.nom=nom;c.setAttribute('aria-hidden','true');c.width=W*R;c.height=H*R;document.body.append(c);
+function pluie(nom,essai){
+ stopRain();if(matchMedia('(prefers-reduced-motion:reduce)').matches||!essai&&!pref.get('neige',true))return; // réglage « Effets de saisons et d’événements »
+ const[,des,vit,bal,canon,gros]=PLUIES[nom],W=innerWidth,H=innerHeight,R=Math.min(2,devicePixelRatio||1),c=document.createElement('canvas'),g=c.getContext('2d'),N=Math.min(120,Math.round(W/360*64)),h=Math.random;c.id='pluie';c.dataset.nom=nom;c.setAttribute('aria-hidden','true');c.width=W*R;c.height=H*R;document.body.append(c);
  const img=des.map(d=>{const k=document.createElement('canvas'),q=k.getContext('2d');k.width=k.height=56*R;q.scale(2*R,2*R);q.translate(14,14);d(q);return k});
- const l=Array.from({length:N},(_,i)=>({i:img[i%img.length],t:15+h()*13,x:canon?(i%2?W+8:-8):h()*W,y:canon?H*.72:-20-h()*H*.75,vx:canon?(i%2?-1:1)*(60+h()*W*.95):0,vy:canon?-(H*.55+h()*H*.75):vit*(1+h()*.9)*H/420,a:h()*7,va:(h()-.5)*(canon?9:2.6),p:h()*7,f:1+h()*1.4}));
- let t0=0,av=0,id=0;const fin=4200;stopRain=()=>{cancelAnimationFrame(id);c.remove();stopRain=()=>{}};
+ const l=Array.from({length:N},(_,i)=>({i:img[i%img.length],t:(15+h()*13)*(gros?1.7:1),x:canon?(i%2?W+8:-8):h()*W,y:canon?H*.72:-20-h()*H*(gros?2:.75),vx:canon?(i%2?-1:1)*(60+h()*W*.95):0,vy:canon?-(H*.55+h()*H*.75):vit*(1+h()*.9)*H/420,a:h()*7,va:(h()-.5)*(canon?9:2.6),p:h()*7,f:1+h()*1.4}));
+ let t0=0,av=0,id=0;const fin=gros?8500:4200;stopRain=()=>{cancelAnimationFrame(id);c.remove();stopRain=()=>{}};
  const pas=t=>{t0||=t;const e=t-t0,dt=Math.min(.05,av?(t-av)/1000:0);av=t;if(e>fin)return stopRain();g.setTransform(R,0,0,R,0,0);g.clearRect(0,0,W,H);const voile=Math.min(1,(fin-e)/700);
-  for(const o of l){if(canon){o.vy+=H*1.25*dt;if(o.vy>vit*1.6)o.vy=vit*1.6;o.vx*=1-1.3*dt}o.x+=(o.vx+Math.cos(e/1000*o.f+o.p)*bal)*dt;o.y+=o.vy*dt;o.a+=o.va*dt;if(o.y>H+30||o.y<-40)continue;const q=Math.cos(o.a),s=Math.sin(o.a),ap=canon||bal>30?.35+.65*Math.abs(Math.cos(e/330*o.f+o.p)):1;g.globalAlpha=voile;g.setTransform(q*R,s*R,-s*ap*R,q*ap*R,o.x*R,o.y*R);g.drawImage(o.i,-o.t/2,-o.t/2,o.t,o.t)}
+  for(const o of l){if(canon){o.vy+=H*1.25*dt;if(o.vy>vit*1.6)o.vy=vit*1.6;o.vx*=1-1.3*dt}o.x+=(o.vx+Math.cos(e/1000*o.f+o.p)*bal)*dt;o.y+=o.vy*dt;o.a+=o.va*dt;if(o.y>H+30||o.y<-50)continue;const q=Math.cos(o.a),s=Math.sin(o.a),ap=canon||bal>30?.35+.65*Math.abs(Math.cos(e/330*o.f+o.p)):1;g.globalAlpha=voile;g.setTransform(q*R,s*R,-s*ap*R,q*ap*R,o.x*R,o.y*R);g.drawImage(o.i,-o.t/2,-o.t/2,o.t,o.t)}
   id=requestAnimationFrame(pas)};id=requestAnimationFrame(pas)}
+// surprise du jour de l'anniversaire : des cadeaux tombent à chaque ouverture, le message n'est montré qu'une fois
+let surprise = '';
+function feter() {
+  if (surprise === today() || !jourJ() || !pref.get('neige', true)) return; surprise = today();
+  setTimeout(() => { pluie('anniversaire'); if (pref.get('anniv') !== surprise) { pref.set('anniv', surprise); snack(`Joyeux anniversaire${S.name.trim() ? ' ' + S.name.trim() : ''} !`); } }, 1500);
+}
 // neige d'hiver : des flocons tombent sur la page et s'entassent en haut des tickets, cadres, affiches et du menu
 const hiver = (d = new Date()) => { const n = (d.getMonth() + 1) * 100 + d.getDate(); return n >= 1215 || n <= 115; };
 const neige = (() => {
   const POSE = '#main .billet:not(.swipe),#swipe,#main .box:not(.suite *),#main .hero,#main .salle,#main .banner,#main .stats,#main .grid .poster,#nav', PAS = 3, HAUT = 14, BAS = 12, PLEIN = 90; // PLEIN : secondes pour un tas presque complet
   const R = Math.min(2, devicePixelRatio || 1), h = Math.random, tas = new Map();
-  let ciel, g, couche, flocons = [], dessins, vus = [], actif = false, id = 0, av = 0, duree = 0, minuteur, W, H, mottes = [], coup = null, demi = [], fini = 0;
+  let ciel, g, couche, flocons = [], dessins, vus = [], actif = false, id = 0, av = 0, duree = 0, minuteur, W, H, mottes = [], coup = null, demi = [], fini = 0, essai = 0;
   const toile = (w, y) => { const c = document.createElement('canvas'); c.width = Math.round(w * R); c.height = Math.round(y * R); return c; };
   const naitre = (y) => { const z = h(); return { d: z > .8 ? 1 + (h() * 2 | 0) : 0, t: z > .8 ? 8 + h() * 4 : 2.5 + z * 4, x: h() * W, y, v: 26 + z * 34, o: .4 + z * .5, b: 8 + h() * 14, f: .4 + h() * .7, p: h() * 7, a: h() * 7, r: (h() - .5) * .8 }; };
   function ajoute(k, x, v) { // une bosse, arrondie, sans dépasser la hauteur permise à cet endroit
@@ -1007,8 +1028,9 @@ const neige = (() => {
     });
     const garde = new Set(vus); for (const [n, k] of tas) if (!garde.has(k)) { k.c.remove(); if (tas.size > 250) tas.delete(n); }
   }
+  const saison = () => Date.now() < essai || hiver() && pref.get('neige', true);
   function battre() {
-    if (document.hidden) return; if (!hiver()) return regler(); duree += .5;
+    if (document.hidden) return; if (!saison()) return regler(); duree += .5;
     if (!still()) for (const k of vus) if (h() < k.l / 330) ajoute(k, h() * k.l, .9);
     poser();
   }
@@ -1048,18 +1070,20 @@ const neige = (() => {
   const relance = () => { cancelAnimationFrame(id); av = 0; if (actif && !document.hidden && !still()) id = requestAnimationFrame(tomber); };
   const page = new MutationObserver(poser), cadre = new ResizeObserver(poser);
   function regler() {
-    const oui = hiver() && pref.get('neige', true); if (oui === actif) return; actif = oui;
+    const oui = saison(); if (oui === actif) return; actif = oui;
     if (!oui) { cancelAnimationFrame(id); clearInterval(minuteur); page.disconnect(); cadre.disconnect(); removeEventListener('resize', taille); removeEventListener('devicemotion', bouge); mottes = []; ciel.remove(); couche.remove(); tas.forEach((k) => k.c.remove()); tas.clear(); vus = []; duree = 0; return; }
     dessins ||= [(q) => disque(q, 0, 0, 11, '#fff'), flocon('#fff'), flocon('#cfe6ff')].map((d) => { const c = toile(24, 24), q = c.getContext('2d'); q.scale(R, R); q.translate(12, 12); d(q); return c; });
     ciel = document.createElement('canvas'); ciel.id = 'neige'; ciel.setAttribute('aria-hidden', 'true'); g = ciel.getContext('2d'); couche = document.createElement('div'); couche.id = 'tas'; document.body.append(ciel, couche);
     addEventListener('resize', taille); addEventListener('devicemotion', bouge); page.observe($('#main'), { childList: true, subtree: true }); cadre.observe($('#main')); minuteur = setInterval(battre, 500); taille(); relance();
   }
   document.addEventListener('visibilitychange', relance);
-  return { regler, secouer };
+  // essai depuis la page « Tous les effets », même hors saison
+  function montrer() { essai = Date.now() + 3e4; regler(); tas.forEach((k) => k.c.remove()); tas.clear(); duree = PLEIN * .7; poser(); }
+  return { regler, secouer, montrer };
 })();
 const A = {
-  neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); },
-  tombe: () => neige.secouer(),
+  neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); if (!on) stopRain(); },
+  tombe: () => { neige.secouer(); if (jourJ()) pluie('anniversaire'); },
   secousse: () => DeviceMotionEvent.requestPermission().then((r) => snack(r === 'granted' ? 'C’est autorisé : secoue ton téléphone.' : 'Ton téléphone a refusé. Tu peux réessayer en rouvrant l’appli.'), () => snack('Ton téléphone n’a pas répondu.')),
   time: (d) => { U.time = d.v; render(); }, grid: () => { U.grid = !U.grid; pref.set('grid', U.grid); render(); }, shut: (d) => { U.shut[d.v] = !U.shut[d.v]; render(); },
   disc: (d) => { U.disc = d.v; U.filter = null; U.more = 0; pref.set('disc', d.v); render(); }, more: () => { U.more++; render(); }, act: (d) => { U.act = d.v; U.more = 0; render(); }, actF: (d) => { U.actF = d.v; U.more = 0; render(); },
@@ -1109,17 +1133,37 @@ const A = {
   palink: () => { const url = $('#paurl').value.trim(); if (url) pairing({ do: 'link', url }); }, panow: () => pairing({ do: 'now' }), paoff: () => pairing({ do: 'off' }), paretry: () => { paErr = ''; render(); },
   sycopy: async (d) => { const t = $('#' + d.v); try { await navigator.clipboard.writeText(t.value); snack('Copié'); } catch { t.focus(); t.select(); snack('Texte sélectionné : copie-le.'); } },
   read: (d) => { if (!S.read[d.k]) commit([['read', [d.k], 1]]); }, readall: () => { const l = unread(); if (l.length) commit([['read', l, 1]], 'Tout est marqué comme lu', [['read', l, 0]]); },
+  bday: () => {
+    const j = +$('#bjour').value, m = +$('#bmois').value; if (!j !== !m) return snack('Choisis le jour et le mois.');
+    if (j && new Date(2024, m - 1, j).getDate() !== j) return snack('Cette date n’existe pas.');
+    commit([['bday', j ? String(m).padStart(2, '0') + '-' + String(j).padStart(2, '0') : '']], j ? 'Anniversaire enregistré' : 'Anniversaire effacé');
+  },
   name: () => commit([['name', $('#name').value.trim()]], 'Prénom enregistré'),
   key: async (d, el) => { el.disabled = true; try { await api('api/key', { key: $('#key').value.trim() }); R.clear(); snack('Clé enregistrée'); if (!S.hasKey) { S.hasKey = true; save(); location.hash = '#/decouvrir'; render(); } else $('#key').value = ''; $('#keymsg') && ($('#keymsg').textContent = ''); refresh(); } catch (e) { $('#keymsg').textContent = e.message; } el.disabled = false; },
-  export: () => saveFile({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars }, today()),
+  export: async (d, el) => {
+    el.disabled = true;
+    try { const pics = {}; for (const k of ['banner', 'avatar']) if (S.pics?.[k]) pics[k] = await picData(k); saveFile({ format: 'suivi-1', date: new Date().toISOString(), name: S.name, bday: S.bday, pics, plats: myPlats(), tracks: S.tracks, watches: S.watches, ratings: S.ratings, lists: S.lists, skips: Object.keys(S.skips), stars: S.stars }, today()); } catch (e) { snack(e.message); }
+    el.disabled = false;
+  },
   coget: async (d) => { try { saveFile(await api('api/copies/' + d.v), d.v); } catch (e) { snack(e.message); } },
   coask: (d) => modal(`<h2>Restaurer cette copie ?</h2><p><b>${esc(frDate(d.v))}</b></p><p class="muted">Ce qui manque à ton suivi revient, et ce que tu as coché depuis reste. Les notes, les listes et l’état des titres reprennent leur valeur de ce jour-là.</p><button class="btn y" data-a="coback" data-v="${esc(d.v)}">Restaurer</button>`),
   coback: async (d) => { close(); try { bringBack(await api('api/copies/' + d.v)); } catch (e) { snack(e.message); } },
 };
 const saveFile = (v, day) => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(v)], { type: 'application/json' })); a.download = `popcorn-cine-${day}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); };
-async function restore(file) { try { bringBack(JSON.parse(await file.text())); } catch { snack('Ce fichier n’est pas une sauvegarde de l’appli.'); } }
+async function picData(slot) {
+  let r; try { r = await fetch(`api/pic/${slot}?v=${S.pics[slot]}`); } catch { throw new Error('Pas de connexion'); }
+  if (!r.ok) throw new Error('Une image de profil n’a pas pu être lue. Réessaie.');
+  const b = new Uint8Array(await r.arrayBuffer()); let t = ''; for (let i = 0; i < b.length; i += 8192) t += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(t);
+}
+// Prénom, anniversaire, images et plateformes d'un fichier exporté : repris seulement s'ils manquent ici.
+async function bringSelf(v) {
+  if (v.name && !S.name) commit([['name', String(v.name).slice(0, 50)]]);
+  if (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v.bday) && !S.bday) commit([['bday', v.bday]]);
+  if (Array.isArray(v.plats) && v.plats.length && !myPlats().length) savePlats(v.plats);
+  for (const k of ['banner', 'avatar']) if (v.pics?.[k] && !S.pics?.[k]) await picSend(k, v.pics[k]);
+}
 // Envoie seulement ce qui diffère du suivi actuel : tout réécrire userait la limite gratuite du jour.
-function bringBack(v) {
+function bringBack(v, done = 'Copie restaurée') {
   if (v.format !== 'suivi-1') throw new Error('Copie illisible');
   const ops = [], same = (a, b) => JSON.stringify(a) === JSON.stringify(b), have = new Map(S.watches.map((w) => [w[0], w])), watches = v.watches.filter((w) => !same(have.get(w[0]), w)), skips = (v.skips || []).filter((id) => !S.skips[id]);
   for (const [id, t] of Object.entries(v.tracks)) { const o = S.tracks[id]; if (!o || o.st !== t.st || !!o.fav !== !!t.fav || o.added !== t.added) ops.push(['track', id, t.st, !!t.fav, t.added]); if (t.meta && !o?.meta) ops.push(['meta', id, t.meta, t.at || 0]); }
@@ -1129,24 +1173,24 @@ function bringBack(v) {
   if (skips.length) ops.push(['skip', skips, 1]);
   for (const [k, p] of Object.entries(v.stars || {})) if (S.stars[k]?.name !== p.name || S.stars[k].pic !== p.pic || S.stars[k].added !== p.added) ops.push(['star', k, p.name, p.pic, p.added]);
   if (!ops.length) return snack('Rien à restaurer : ton suivi contient déjà tout.');
-  commit(ops, 'Sauvegarde restaurée'); refresh();
+  commit(ops, done); refresh();
 }
 // copies automatiques, faites par le serveur (copies.js)
 let CO = null, coErr = '', coAsk = false;
 const coView = () => { if (!CO && !coErr) loadCopies(); return CO?.length ? CO.map((c) => `<p class="small" style="margin:14px 0 8px"><b>${esc(frDate(c.day))}</b><br><span class="muted">${pl(c.titles, 'titre')} · ${pl(c.views, 'visionnage')}</span></p><div class="bar"><button class="btn grow" data-a="coget" data-v="${esc(c.day)}">Télécharger</button><button class="btn grow" data-a="coask" data-v="${esc(c.day)}">Restaurer</button></div>`).join('') : `<p class="muted small">${coErr ? esc(coErr) : CO ? 'La première copie arrive dans l’heure.' : 'Chargement…'}</p>`; };
 async function loadCopies() { if (coAsk) return; coAsk = true; coErr = ''; try { CO = await api('api/copies'); } catch (e) { coErr = e.message; } coAsk = false; const p = $('#copies'); if (p) p.innerHTML = coView(); }
 
-// import Suite TV
+// import : un seul bouton, le fichier est reconnu à son contenu
 let IMP = null;
 const impView = () => IMP ? `<p class="small"><b>${esc(IMP.text)}</b></p>${IMP.on ? `<span class="meter" style="margin:8px 0"><i style="width:${Math.round(IMP.pct * 100)}%"></i></span><p class="muted small">Garde l’appli ouverte à l’écran jusqu’à la fin.</p>` : ''}${IMP.left?.length ? `<details class="small"><summary>Non retrouvés</summary>${IMP.left.map((x) => `<p class="muted">${esc(x)}</p>`).join('')}</details>` : ''}${IMP.check?.length ? `<details class="small"><summary>À vérifier</summary><p class="muted">Retrouvés par leur titre, sans certitude.</p>${IMP.check.map((x) => `<p class="muted">${esc(x)}</p>`).join('')}</details>` : ''}` : '';
-const say = (o) => { IMP = { ...IMP, ...o }; for (const [q, own] of [['#imp', !IMP.tt], ['#imptt', IMP.tt]]) { const p = $(q); if (p) p.innerHTML = own ? impView() : ''; } };
+const say = (o) => { IMP = { ...IMP, ...o }; const p = $('#imp'); if (p) p.innerHTML = impView(); };
 async function unzip(file, names) {
   const b = new Uint8Array(await file.arrayBuffer()), v = new DataView(b.buffer), out = {};
   let i = b.length - 22; while (i >= 0 && v.getUint32(i, true) !== 0x06054b50) i--;
   if (i < 0) throw new Error('Ce fichier n’est pas un ZIP lisible.');
   for (let n = v.getUint16(i + 10, true), p = v.getUint32(i + 16, true); n > 0; n--) {
     const how = v.getUint16(p + 10, true), size = v.getUint32(p + 20, true), nl = v.getUint16(p + 28, true), at = v.getUint32(p + 42, true), name = new TextDecoder().decode(b.subarray(p + 46, p + 46 + nl)).split('/').pop();
-    if (names.test(name)) { if (v.getUint16(p + 8, true) & 1) throw new Error('Ce ZIP est protégé par un mot de passe. Décompresse-le, puis choisis les fichiers CSV qu’il contient.'); const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = new Blob([b.subarray(from, from + size)]); out[name] = how ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : await raw.text(); }
+    if (names.test(name)) { if (v.getUint16(p + 8, true) & 1) throw new Error('Ce ZIP est protégé par un mot de passe. Décompresse-le, puis choisis les fichiers qu’il contient.'); const from = at + 30 + v.getUint16(at + 26, true) + v.getUint16(at + 28, true), raw = new Blob([b.subarray(from, from + size)]); out[name] = how ? await new Response(raw.stream().pipeThrough(new DecompressionStream('deflate-raw'))).text() : await raw.text(); }
     p += 46 + nl + v.getUint16(p + 30, true) + v.getUint16(p + 32, true);
   }
   return out;
@@ -1189,9 +1233,8 @@ async function align(id, m, watched) {
   });
   return { rows: [...out.values()], miss };
 }
-const importSuite = (file) => bring(false, async () => {
-  const z = await unzip(file, /^(shows|movies|lists)\.ndjson$/), read = (n) => (z[n] || '').split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x));
-  if (!z['shows.ndjson'] && !z['movies.ndjson']) throw new Error('Ce ZIP n’est pas un export de Suite TV.');
+const importSuite = (z) => bring(false, async () => {
+  const read = (n) => (z[n] || '').split('\n').filter((x) => x.trim()).map((x) => JSON.parse(x));
   return { shows: read('shows.ndjson'), films: read('movies.ndjson'), lists: read('lists.ndjson') };
 });
 
@@ -1269,17 +1312,29 @@ function ttJson(text) {
   }
   return out;
 }
-const importTvTime = (files) => bring(true, async () => {
-  const z = {}, json = [], put = (name, text) => { const n = name.replace(/ ?\(\d+\)(?=\.\w+$)/, '').toLowerCase(); if (TT_CSV.test(n)) z[n] = text; else json.push(text); };
-  for (const f of files) if (/\.(csv|json)$/i.test(f.name)) { const n = f.name.replace(/ ?\(\d+\)(?=\.\w+$)/, ''); if (TT_FILES.test(n)) put(n, await f.text()); } else for (const [n, text] of Object.entries(await unzip(f, TT_FILES))) put(n, text);
-  const all = [ttCsv(z), ...json.map(ttJson)], got = { shows: all.flatMap((x) => x.shows), films: all.flatMap((x) => x.films), lists: all.flatMap((x) => x.lists) };
-  if (!got.shows.length && !got.films.length && !got.lists.length) throw new Error('Aucun suivi TV Time trouvé dans ce fichier.');
-  return got;
-});
+const importTvTime = (got) => bring(true, async () => got);
+const isCopy = (text) => { try { return JSON.parse(text)?.format === 'suivi-1'; } catch { return false; } };
+async function importAny(files) {
+  if (IMP?.on) return;
+  IMP = null; say({ on: true, pct: 0, text: 'Lecture du fichier…', left: [] });
+  const z = {}, json = [], own = []; let suite = null;
+  const put = (name, text) => { const n = name.replace(/ ?\(\d+\)(?=\.\w+$)/, '').toLowerCase(); if (TT_CSV.test(n)) z[n] = text; else if (isCopy(text)) own.push(text); else if (/\.json$/.test(n)) json.push(text); };
+  try {
+    for (const f of files) {
+      if (/\.(csv|json)$/i.test(f.name)) { if (TT_FILES.test(f.name.replace(/ ?\(\d+\)(?=\.\w+$)/, ''))) put(f.name, await f.text()); continue; }
+      const s = await unzip(f, /^(shows|movies|lists)\.ndjson$/); // Suite TV d'abord : rien d'autre n'est ouvert dans son fichier
+      if (s['shows.ndjson'] || s['movies.ndjson']) suite = s; else for (const [n, text] of Object.entries(await unzip(f, TT_FILES))) put(n, text);
+    }
+    const all = [ttCsv(z), ...json.map(ttJson)], got = { shows: all.flatMap((x) => x.shows), films: all.flatMap((x) => x.films), lists: all.flatMap((x) => x.lists) }, tv = got.shows.length || got.films.length || got.lists.length;
+    if (!own.length && !suite && !tv) throw new Error('Aucun suivi reconnu dans ce fichier. Regarde « Fichiers acceptés » ci-dessous.');
+    for (const x of own) { const v = JSON.parse(x); bringBack(v, 'Données importées'); await bringSelf(v); say({ on: false, text: `Import terminé : ${pl(Object.keys(v.tracks).length, 'titre')}, ${pl(v.watches.length, 'visionnage')} dans ce fichier.` }); }
+    if (suite) await importSuite(suite);
+    if (tv) await importTvTime(got);
+  } catch (e) { say({ on: false, text: 'Import impossible : ' + e.message }); }
+}
 
 async function bring(tt, open) {
-  if (IMP?.on) return;
-  let lock; IMP = { tt, on: true, pct: 0, text: 'Lecture du fichier…', left: [] }; say({});
+  let lock; IMP = { on: true, pct: 0, text: 'Lecture du fichier…', left: [] }; say({});
   try {
     const { shows, films, lists } = await open(), total = shows.length * 3 + films.length, left = [], check = [], ids = {}, now = Date.now();
     let done = 0, eps = 0, vus = 0, okS = 0, okF = 0;
@@ -1350,9 +1405,7 @@ let typing;
 document.addEventListener('input', (ev) => { if (ev.target.id === 'taille') { pref.set('taille', +ev.target.value); ev.target.setAttribute('aria-valuetext', ev.target.value + ' %'); setSize(); return; } if (ev.target.id === 'q') { clearTimeout(typing); typing = setTimeout(() => { U.q = ev.target.value; U.more = 0; render(); }, 350); } });
 document.addEventListener('change', (ev) => {
   const t = ev.target;
-  if (t.id === 'restore' && t.files[0]) { restore(t.files[0]); t.value = ''; }
-  if (t.id === 'suite' && t.files[0]) { importSuite(t.files[0]); t.value = ''; }
-  if (t.id === 'tvtime' && t.files[0]) { importTvTime([...t.files]); t.value = ''; }
+  if (t.id === 'import' && t.files[0]) { importAny([...t.files]); t.value = ''; }
   if (t.dataset.w && t.value && t.value <= today()) { const w = S.watches.find((x) => x[0] === t.dataset.w); if (w) commit([['watch', [[...w.slice(0, 4), noon(t.value)]]]], 'Date modifiée', [['watch', [w]]]); }
 });
 document.addEventListener('keydown', (ev) => {

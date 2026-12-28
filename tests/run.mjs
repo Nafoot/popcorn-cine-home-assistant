@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { spawn, execFileSync } from 'node:child_process';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 const { chromium } = createRequire(process.env.PLAYWRIGHT || '/opt/node22/lib/node_modules/')('playwright');
@@ -101,8 +101,11 @@ user = B; const [p2, f2] = await visit(c1); await p2.waitForTimeout(500); await 
 
 // import TV Time : des fichiers CSV inventés, dans un compte vide
 user = 'd'.repeat(32); { const c4 = await ctx(390, 844), [q, e] = await visit(c4); await e.evaluate(() => { location.hash = '#/series'; }); await e.click('text=Importe ton suivi');
-  await e.setInputFiles('#tvtime', [{ name: 'tracking-prod-records-v2.csv', mimeType: 'text/csv', buffer: Buffer.from('key,s_id,series_name,s_no,ep_no,ep_id,created_at,is_followed\nuser-series-1,0,Sel et Fer,,,,2021-01-01 08:00:00,true\nwatch-episode-1,0,Sel et Fer,1,2,0,2021-02-03 20:15:00,\n') }]);
-  await e.waitForSelector('#imptt >> text=/Import terminé : 1 séries, 1 épisodes/'); const v = await state(user); assert.deepEqual(v.watches.map((w) => w.slice(1)), [['s3', 1, 2, '2021-02-03T20:15:00.000Z']]); await shot(q, 'tvtime'); await c4.close(); } user = A;
+  await e.setInputFiles('#import', [{ name: 'tracking-prod-records-v2.csv', mimeType: 'text/csv', buffer: Buffer.from('key,s_id,series_name,s_no,ep_no,ep_id,created_at,is_followed\nuser-series-1,0,Sel et Fer,,,,2021-01-01 08:00:00,true\nwatch-episode-1,0,Sel et Fer,1,2,0,2021-02-03 20:15:00,\n') }]);
+  await e.waitForSelector('#imp >> text=/Import terminé : 1 séries, 1 épisodes/'); const v = await state(user); assert.deepEqual(v.watches.map((w) => w.slice(1)), [['s3', 1, 2, '2021-02-03T20:15:00.000Z']]); await shot(q, 'tvtime');
+  // exporter puis réimporter ses données, images de profil comprises
+  const pic = '/9j/' + 'AbCd'.repeat(3e3); await send('/api/pic', { slot: 'avatar', data: pic }, user); await e.evaluate(() => pull()); await q.waitForTimeout(500); const [dl] = await Promise.all([q.waitForEvent('download'), e.click('[data-a=export]')]); await dl.saveAs(data + '/export.json'); const x = JSON.parse(readFileSync(data + '/export.json', 'utf8')); assert.equal(x.pics.avatar, pic); assert.equal(x.watches.length, 1);
+  await send('/api/ops', [['unwatch', v.watches.map((w) => w[0])]], user); await e.evaluate(() => pull()); await e.setInputFiles('#import', data + '/export.json'); await e.waitForSelector('#imp >> text=/Import terminé/'); await q.waitForTimeout(500); assert.equal((await state(user)).watches.length, 1); await c4.close(); } user = A;
 
 // les comptes de la maison peuvent se suivre, sans invitation par e-mail
 { const headers = { 'content-type': 'application/json' }, ops = (u, name) => app('/api/ops', { method: 'POST', headers, body: JSON.stringify([['name', name]]) }, u), people = async (u, body) => (await app('/api/people', body && { method: 'POST', headers, body: JSON.stringify(body) }, u)).json();

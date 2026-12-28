@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.19.0
+
+- Settings now have a single “Import your data” button: it recognizes files from Suite TV, TV Time or Popcorn Ciné by itself. “Export your data” saves your tracking, ratings, lists, the people you follow, your first name, profile pictures and streaming services in one file.
+- Swiping a card or ticket starts right away and follows a light touch.
+- Enter your birthday (day and month) in Settings to get a surprise that day. Only you see it.
+- Winter snow is now called Seasonal and holiday effects, and also turns off the drawings that fall when you finish a season or a movie.
+- Réglages n’a plus qu’un bouton « Importer tes données » : il reconnaît tout seul les fichiers de Suite TV, de TV Time ou de Popcorn Ciné. « Exporter tes données » enregistre dans un seul fichier ton suivi, tes notes, tes listes, les personnes suivies, ton prénom, tes images de profil et tes plateformes.
+- Glisser une carte ou un ticket démarre tout de suite et suit même un effleurement.
+- Indique ton anniversaire (jour et mois) dans Réglages pour avoir une surprise ce jour-là. Personne d’autre ne le voit.
+- Neige en hiver s’appelle maintenant Effets de saisons et d’événements, et coupe aussi les dessins qui tombent à la fin d’une saison ou d’un film.
+
 ## 0.18.2
 
 - The monthly calendar now has its own place in the main menu, between Discover and Activity. Activity has a new icon, a clock.

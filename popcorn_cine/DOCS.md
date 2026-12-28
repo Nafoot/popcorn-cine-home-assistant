@@ -6,7 +6,7 @@
 
 1. Install the app, start it, then turn on “Show in sidebar”.
 2. Open Popcorn Ciné and follow the steps to get a free TMDB key. One key serves the whole home.
-3. Add titles from “Discover”, or import your tracking from TV Time, Suite TV or a backup in Profile, Settings.
+3. Add titles from “Discover”, or import your tracking from TV Time, Suite TV or Popcorn Ciné with “Import your data” in Profile, Settings.
 
 Each Home Assistant account has its own tracking. The language follows your browser; you can change it in Profile, Settings. English shows titles, release dates and streaming services for the United States.
 
@@ -55,7 +55,7 @@ This product uses the TMDB API but is not endorsed or certified by TMDB. Streami
 
 1. Installe l’application, démarre-la, puis active « Afficher dans la barre latérale ».
 2. Ouvre Popcorn Ciné et suis les étapes pour obtenir une clé TMDB gratuite. Une seule clé sert à toute la maison.
-3. Ajoute tes titres depuis « Découvrir », ou importe ton suivi depuis TV Time, Suite TV ou une sauvegarde dans Profil, Réglages.
+3. Ajoute tes titres depuis « Découvrir », ou importe ton suivi depuis TV Time, Suite TV ou Popcorn Ciné avec « Importer tes données » dans Profil, Réglages.
 
 Chaque compte Home Assistant a son propre suivi.
 
