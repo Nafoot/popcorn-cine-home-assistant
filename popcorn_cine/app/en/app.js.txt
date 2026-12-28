@@ -161,7 +161,9 @@ async function refresh() {
   refreshing = true;
   const old = (t) => { const over = t.meta && ['Ended', 'Canceled'].includes(t.meta.status) || t.meta?.date && until(t.meta.date) < -60; return Date.now() - (t.at || 0) > (over ? 14 : 0.8) * 864e5; };
   const todo = Object.keys(S.tracks).filter((id) => S.tracks[id].st !== 'off' && old(S.tracks[id])).sort((a, b) => (S.tracks[a].at || 0) - (S.tracks[b].at || 0));
-  await Promise.all([0, 1, 2].map(async () => { while (todo.length && !net) { const id = todo.shift(); try { const m = await fetchMeta(id); if (S.tracks[id]) commit([['meta', id, m, Date.now()]]); } catch {} } }));
+  // enregistrées par paquets : une par une, l'écran se redessinait sans arrêt pendant toute la mise à jour
+  let lot = [], paquet = Date.now(); const poste = () => { const l = lot.filter((o) => S.tracks[o[1]]); lot = []; paquet = Date.now(); if (l.length) commit(l); };
+  await Promise.all([0, 1, 2].map(async () => { while (todo.length && !net) { const id = todo.shift(); try { lot.push(['meta', id, await fetchMeta(id), Date.now()]); if (lot.length >= 12 || Date.now() - paquet > 5000) poste(); } catch {} } })); poste();
   refreshing = false;
 }
 
@@ -464,7 +466,7 @@ function snap(c) {
   const top = c.querySelector('.go'), stub = c.querySelector('.souche'), o = { duration: 950, fill: 'forwards' };
   stub.animate([{ transform: 'rotate(-12deg)' }, { transform: 'translate(-10px,34px) rotate(-17deg) scale(1.04)', offset: .14, easing: 'linear' }, { transform: 'translate(-12px,42px) rotate(-18deg) scale(1.04)', opacity: 1, offset: .68, easing: 'ease-in' }, { transform: 'translate(-40px,190px) rotate(-42deg)', opacity: 0 }], o);
   const go = [{ transform: 'none' }, { transform: 'translateY(-34px) rotate(3.5deg)', offset: .14 }, { transform: 'translateY(-30px) rotate(3deg)', opacity: 1, offset: .68, easing: 'ease-in' }, { transform: 'translate(55%,-60px) rotate(14deg)', opacity: 0 }];
-  top.animate(go, o); const tas = c.querySelector('.tas'); if (tas) { tas.style.transformOrigin = `50% ${top.offsetHeight / 2}px`; tas.animate(go, { ...o, composite: 'add' }); } // la neige posée dessus suit le haut du ticket
+  top.animate(go, o); const tas = c.querySelector('.tas'); if (tas) { tas.style.transformOrigin = `50% ${top.offsetHeight / 2}px`; tas.animate(go, o); } // la neige posée dessus suit le haut du ticket
   scraps(c, 14, (i) => [3 + i * 6.8 + '%', top.offsetHeight + 'px'], 950);
 }
 let unfold = false; // la prochaine carte affichée revient en boule et se déplie
@@ -539,6 +541,10 @@ function fly(add, p = 0, dx = 0) {
   setTimeout(end, add ? 1380 : 720);
 }
 let hold = null, moved = false;
+// Doigt posé sur une carte ou un ticket : si la page se redessinait, l'élément touché disparaîtrait et le geste avec lui. Le dessin attend que le doigt se lève, et que l'appui soit traité.
+let doigt = false;
+document.addEventListener('pointerdown', (ev) => { if (ev.isPrimary) doigt = !!ev.target.closest?.('#swipe,[data-oter]'); });
+for (const n of ['pointerup', 'pointercancel']) document.addEventListener(n, (ev) => { if (!ev.isPrimary || !doigt) return; doigt = false; setTimeout(() => { if (late && !swiping && !doigt) { late = false; render(); } }, 300); });
 document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; moved = false; const el = ev.target.closest?.('#swipe'); if (el && ev.isPrimary && !ev.button && !el.dataset.out && !swiping && !ev.target.closest('.souche')) hold = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, dx: 0 }; });
 document.addEventListener('pointermove', (ev) => {
   if (!hold || ev.pointerId !== hold.id) return;
@@ -875,7 +881,7 @@ addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || '
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
 function draw() {
-  if (swiping) { late = true; return; }
+  if (swiping || doigt) { late = true; return; }
   const main = $('#main'); let [p, a] = route();
   if (!loaded) { main.innerHTML = `<p class="empty">${net === 'login' ? 'Your session has expired. <button class="btn y" data-a="login">Sign in again</button>' : net ? WHY[net]() + ' <button class="btn link" data-a="sync">Try again</button>' : 'Loading…'}</p>`; return; }
   if (S.guest && ['assistant', 'connexion'].includes(p)) p = 'series';
@@ -993,7 +999,7 @@ const neige = (() => {
       const r = e.getBoundingClientRect(), abri = dessus.some((q) => Math.abs(r.top - q.bottom) < 16 && r.left < q.right && r.right > q.left); dessus.push(r); if (r.width < 40 || r.bottom < -H || r.top > 2 * H) return;
       const d = e.querySelector('[data-id]')?.dataset, s = e.id || (d ? [d.id, d.s, d.e].join('.') : 'n' + i), rang = fois[s] = (fois[s] || 0) + 1, nom = (e.id === 'nav' ? '' : shown) + '|' + s + '|' + rang, carte = e.id === 'swipe', l = Math.round(carte ? e.offsetWidth : r.width);
       let k = tas.get(nom); if (!k || k.l !== l || k.abri !== abri) { k?.c.remove(); tas.set(nom, k = creer(l, e.id === 'nav' ? 11 : e.matches('.poster') ? 7 : 9, e.matches('.billet') ? (carte ? 16 : 13) : parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0, abri)); }
-      const hote = carte ? e : couche; if (k.c.parentNode !== hote) hote.append(k.c);
+      const hote = carte ? e : couche; if (k.c.parentNode !== hote) { hote.append(k.c); k.c.getAnimations().forEach((x) => x.cancel()); } // un tas repris par la carte suivante ne garde pas le mouvement de la précédente
       k.x = r.left; k.y = r.top; k.w = r.width; k.fixe = e.id === 'nav'; k.dy = scrollY; vus.push(k);
       const st = k.c.style; st.position = k.fixe ? 'fixed' : 'absolute'; st.width = carte ? '100%' : l + 'px'; st.left = carte ? 0 : r.left + (k.fixe ? 0 : scrollX) + 'px'; st.top = carte ? -HAUT + 'px' : r.top - HAUT + (k.fixe ? 0 : scrollY) + 'px';
       if (k.neuf) peindre(k);
@@ -1353,7 +1359,7 @@ document.addEventListener('keydown', (ev) => {
   if (ev.key === 'Enter' && ev.target.id === 'q') ev.target.blur();
   if (ev.key === 'Tab' && $('.dialog')) { const f = [...$('.dialog').querySelectorAll('button,input')], a = f[0], z = f[f.length - 1]; if (ev.shiftKey && (document.activeElement === a || document.activeElement === $('.dialog'))) { z.focus(); ev.preventDefault(); } else if (!ev.shiftKey && document.activeElement === z) { a.focus(); ev.preventDefault(); } }
 });
-addEventListener('hashchange', () => { trail++; swiping = false; close();  const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'reglages') loadCopies(); if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
+addEventListener('hashchange', () => { trail++; swiping = doigt = false; close();  const p = route()[0]; if (p === 'lecteurs') { SY = null; syErr = ''; } if (p === 'synchro') { PA = null; paErr = ''; } if (p === 'reglages') loadCopies(); if (p === 'serie' || p === 'film') { U.ftab = null; U.open = {}; U.chart = null; } if (p !== 'decouvrir') U.more = 0; render(); });
 addEventListener('online', () => pull());
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && Date.now() - pulled > 3e4) pull(); });
 

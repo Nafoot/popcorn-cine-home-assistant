@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.18.1
+
+- Swiping cards and tickets no longer freezes while the app is updating your titles.
+- The snow of a card you just swiped no longer stays floating at the top of the page, and summaries on cards are cut cleanly.
+- Glisser les cartes et les tickets ne bloque plus pendant que l’appli met tes titres à jour.
+- La neige d’une carte partie ne reste plus en haut de la page, et les résumés des cartes sont coupés proprement.
+
 ## 0.18.0
 
 - React to an episode with an emoji, a few words, or both. People who follow you see it only once they have watched the episode; until then, the app just says that a reaction is waiting.
