@@ -1,5 +1,6 @@
 // Prévient les téléphones des sorties, une fois par jour, même quand l'appli est fermée. N'existe que dans Home Assistant.
 // Les mêmes règles que la page Notifications (app.js.txt) : titres suivis, pas encore vus, et personnes suivies.
+import { arrivals } from './offers.js';
 const ZONE = process.env.TZ || 'Europe/Paris', LATE = 3; // jours rattrapés si Home Assistant était éteint
 const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: ZONE });
 const hour = () => Number(new Date().toLocaleTimeString('en-GB', { timeZone: ZONE, hour: '2-digit' }).slice(0, 2));
@@ -8,7 +9,7 @@ const pad = (n) => String(n).padStart(2, '0');
 const names = (l) => new Intl.ListFormat('en').format(l);
 const each = (list, n, fn) => { let i = 0; return Promise.all(Array.from({ length: n }, async () => { while (i < list.length) await fn(list[i++]); })); };
 const say = (m) => { throw new RangeError(m); };
-const FIRST = { on: false, to: [], eps: true, films: true, people: true, eve: false, act: true, recos: true, hour: 9 };
+const FIRST = { on: false, to: [], eps: true, films: true, plats: true, people: true, eve: false, act: true, recos: true, hour: 9 };
 const cut = (t) => t.length > 22 ? t.slice(0, 21).trimEnd() + '…' : t;
 
 // Demandé à Home Assistant : les appareils qui ont son application, leur nom, et les comptes à qui ils appartiennent.
@@ -86,6 +87,12 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
       });
       for (const [id, o] of more) add(id, o.d, [id + '.0.0'], { title: o.title, pic: o.pic, text: `${o.d === next ? o.tv ? 'Tomorrow, show with' : 'Tomorrow, movie with' : o.tv ? 'New show with' : 'New movie with'} ${names(o.by)}` });
     }
+    // arrivé sur une plateforme de la personne : remplace la sortie du même film, s'il y en a une
+    for (const { id, d, title, pic, on } of p.plats ? await arrivals(DB, user, from) : []) {
+      const key = `${id}@${d}`, twin = out.findIndex((x) => x.id === id); if (d > now || sent[key] || read.has(`${id}.${d}`)) continue;
+      if (twin >= 0) out.splice(twin, 1);
+      add(id, d, [id + '.0.0'], { title, pic, can: true, text: `Available on ${names(on)}`, mark: [key, id + '.0.0'] });
+    }
     return out.sort((a, b) => a.eve - b.eve || (a.d < b.d ? 1 : a.d > b.d ? -1 : a.title < b.title ? -1 : 1));
   }
   const TOKEN = () => [...crypto.getRandomValues(new Uint8Array(8))].map((b) => pad(b.toString(16))).join('').toUpperCase();
@@ -115,14 +122,14 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
     const p = await load(user); if (!p.on || !p.to.length) return; // coupé entre-temps
     const token = TOKEN(), lost = l.length ? await push(p.to, now, await compose(user, token, l, p.act)) : [];
     if (lost.length && lost.length === p.to.length) { later.set(user, Date.now() + 6e5); await keep(user, { lost }); return; } // nouvel essai dans dix minutes
-    const old = shift(now, -30), sent = Object.fromEntries(Object.entries((await load(user)).sent || {}).filter(([, d]) => d > old)); for (const x of l) for (const k of x.keys) sent[k] = x.d;
+    const old = shift(now, -30), sent = Object.fromEntries(Object.entries((await load(user)).sent || {}).filter(([, d]) => d > old)); for (const x of l) for (const k of x.mark || x.keys) sent[k] = x.d;
     const notes = Object.fromEntries(Object.entries((await load(user)).notes || {}).filter(([, n]) => n.day > shift(now, -7))); if (l.some((x) => x.can)) notes[token] = { day: now, l: l.map(({ title, pic, can, text, line, keys }) => ({ title, pic, can, text, line, keys })) };
     await keep(user, { day: now, sent, lost, notes, ...(l.length && { last: new Date().toISOString() }) });
   }
   async function status(user) {
     const p = await load(user), list = await phones(user);
-    const { on, to, eps, films, people, eve, act, recos, last } = p, name = (id) => list.find((x) => x.id === id)?.name || id.slice(11).replace(/_/g, ' ');
-    return { on, to, eps, films, people, eve, act, recos, hour: p.hour, last: last || '', lost: (p.lost || []).filter((x) => to.includes(x)).map(name), gone: to.filter((x) => !list.some((y) => y.id === x)).map((id) => ({ id, name: name(id) })), phones: list };
+    const { on, to, eps, films, plats, people, eve, act, recos, last } = p, name = (id) => list.find((x) => x.id === id)?.name || id.slice(11).replace(/_/g, ' ');
+    return { on, to, eps, films, plats, people, eve, act, recos, hour: p.hour, last: last || '', lost: (p.lost || []).filter((x) => to.includes(x)).map(name), gone: to.filter((x) => !list.some((y) => y.id === x)).map((id) => ({ id, name: name(id) })), phones: list };
   }
 
   return {
@@ -136,7 +143,7 @@ export function phoneApi({ DB, core, link, soon }, catalogue) {
       }
       if (body.do !== 'save') say('Request rejected.');
       const p = await load(user), patch = {};
-      for (const k of ['on', 'eps', 'films', 'people', 'eve', 'act', 'recos']) if (typeof body[k] === 'boolean') patch[k] = body[k];
+      for (const k of ['on', 'eps', 'films', 'plats', 'people', 'eve', 'act', 'recos']) if (typeof body[k] === 'boolean') patch[k] = body[k];
       if (Number.isInteger(body.hour) && body.hour >= 0 && body.hour < 24) patch.hour = body.hour;
       const list = await phones(user);
       if (Array.isArray(body.to)) { patch.to = [...new Set(body.to)].filter((x) => p.to.includes(x) || list.some((y) => y.id === x)).slice(0, 20); patch.lost = []; }

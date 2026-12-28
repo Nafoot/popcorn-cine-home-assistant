@@ -40,3 +40,5 @@ CREATE INDEX IF NOT EXISTS asks_who ON asks (who, done);
 -- titres conseillés : `user` (compte) conseille à `who` (identifiant du cercle) ; done = 1 quand la personne a répondu
 CREATE TABLE IF NOT EXISTS recos (user TEXT NOT NULL, who TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, poster TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, who, id)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS recos_who ON recos (who, done, at);
+-- où regarder les films des listes (offers.js), par pays : l = plateformes et jour d'arrivée, last = arrivée la plus récente, day = jour de lecture
+CREATE TABLE IF NOT EXISTS offers (id TEXT NOT NULL, reg TEXT NOT NULL, due INTEGER NOT NULL, day TEXT NOT NULL DEFAULT '', last TEXT NOT NULL DEFAULT '', l TEXT NOT NULL DEFAULT '{}', title TEXT NOT NULL DEFAULT '', pic TEXT NOT NULL DEFAULT '', PRIMARY KEY (id, reg)) WITHOUT ROWID;

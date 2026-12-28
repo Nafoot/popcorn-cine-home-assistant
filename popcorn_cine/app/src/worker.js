@@ -8,6 +8,7 @@ import phoneApp from './phone-app.js.txt';
 import { toolbox, mcp, assistant, access } from './ia.js';
 import { hook, syncApi } from './sync.js';
 import { relay, picture, setPicture } from './images.js';
+import { offersApi, offersTick } from './offers.js';
 import { self, peopleApi, accountOf } from './people.js';
 import { phoneApi } from './phone.js';
 
@@ -105,6 +106,7 @@ async function api(request, env, url, user) {
   }
   if (request.method === 'GET' && path === '/api/sync') return json({ ...await syncApi(null, env, user, catalogue(env)), port: await env.publicPort() });
   if (request.method === 'GET' && path === '/api/access') return json({ ...await access(DB, user), port: await env.publicPort() });
+  if (request.method === 'GET' && path === '/api/offers') return json(await offersApi(DB, user));
   if (request.method === 'GET' && path === '/api/pair') return json(await env.pair.status(user));
   if (request.method === 'GET' && path === '/api/phone') { try { return json(await env.phone.status(user)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
   if (request.method === 'GET' && path.startsWith('/api/people/pic/')) { const of = await accountOf(DB, path.slice(16)); return (of && await picture(DB, of, 'avatar', SECURITY)) || json({ error: 'Aucune image' }, 404); }
@@ -131,6 +133,7 @@ async function api(request, env, url, user) {
     if (path === '/api/pair') { try { return json(await env.pair.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/phone') { try { return json(await env.phone.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/people') { try { return json(await peopleApi(DB, user, false, '', body || {}, (to, m) => env.phone.tell(to, m))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (path === '/api/offers') { try { return json(await offersApi(DB, user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (!owner && ['/api/key', '/api/assistant'].includes(path)) return json({ error: 'Réservé au propriétaire de l’appli' }, 400);
     if (path === '/api/key') {
@@ -163,6 +166,9 @@ async function api(request, env, url, user) {
 
 // Notifications sur le téléphone, dans la langue de cette version.
 export const phone = (env) => phoneApi(env, () => catalogue(env));
+
+// Relit où regarder les films des listes, dans le pays de cette version. Rend true s'il y avait à faire.
+export const dispo = (env) => offersTick(env.DB, catalogue(env), 10);
 
 // Page de l'appli, ouverte dans Home Assistant.
 export async function page(request, env) {

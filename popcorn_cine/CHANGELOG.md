@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.14.0
+
+- Know when a movie on your list arrives on one of your streaming services. Pick your services in Settings > Notifications, or in Notifications. Each movie you have not watched is checked once a day, and the news shows up in Notifications and in the daily message on your phone. What is already available when you start is not announced.
+- “My services” is now saved with your account instead of on each device.
+- Sois prévenu quand un film de ta liste arrive sur une de tes plateformes de streaming. Choisis tes plateformes dans Réglages > Notifications, ou dans Notifications. Chaque film pas encore vu est vérifié une fois par jour, et la nouvelle apparaît dans Notifications et dans le message du jour sur ton téléphone. Ce qui est déjà disponible au départ n’est pas annoncé.
+- « Mes plateformes » est maintenant gardé avec ton compte, et non plus sur chaque appareil.
+
 ## 0.13.0
 
 - Recommend a movie or show to another account of your home: open its page, tap Recommend, pick who and add a short note. It shows up in their notifications, where they add it in one tap or dismiss it. The app doesn’t tell you what they chose.

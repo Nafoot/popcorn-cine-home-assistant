@@ -44,6 +44,7 @@ const RAW = {
     ["${code(s1, e1)} à ${code(s2, e2)}", "${code(s1, e1)} to ${code(s2, e2)}", 1], ["${code(r[5], r[6])} à ${code(r[7], r[8])}", "${code(r[5], r[6])} to ${code(r[7], r[8])}", 1],
     ["${x[3]} sur ${x[4]} épisodes", "${x[3]} of ${x[4]} episodes", 1], ["Le profil de ${p.name} apparaîtra à sa prochaine ouverture de l’appli.", "${p.name}’s profile will appear the next time they open the app.", 1],
   ],
+  'offers.js': [["const REGION = 'FR'", "const REGION = 'US'", 1]],
   'phone.js': [["iso_3166_1 === 'FR'", "iso_3166_1 === 'US'", 1], ["ListFormat('fr')", "ListFormat('en')", 1]],
   'images.js': [["'trop lourde'", "'too large'", 0]],
   'ia.js': [
