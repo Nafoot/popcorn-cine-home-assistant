@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.1
+
+- On a show's page, “About” and “Episodes” are now two clearly visible buttons.
+- Sur la page d’une série, « À propos » et « Épisodes » sont maintenant deux boutons bien visibles.
+
 ## 0.23.0
 
 - Sort forgotten shows: in Shows, a button goes through the shows you have not watched for two months, one card at a time. Swipe right to resume, left to remove, up to pause.
