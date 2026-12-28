@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.23.2
+
+- Moving between pages and tabs is smoother: the new page slides in gently from the side you are heading to. Turned off when your device reduces animations.
+- Le passage entre les pages et les onglets est plus fluide : la nouvelle page arrive en douceur, du côté où tu vas. Coupé si ton appareil réduit les animations.
+
 ## 0.23.1
 
 - On a show's page, “About” and “Episodes” are now two clearly visible buttons.

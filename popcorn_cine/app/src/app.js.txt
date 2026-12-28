@@ -905,6 +905,24 @@ let shown = '', queued = false, trail = 0; const TOPS = {}; // où chaque page d
 addEventListener('scroll', () => { const [p, a] = route(), k = p + '/' + (a || ''); if (k === shown && ['series', 'films', 'decouvrir', 'activite', 'profil', 'liste', 'calendrier'].includes(p)) TOPS[k] = scrollY; }, { passive: true });
 const route = () => { const [p, a] = location.hash.replace(/^#\/?/, '').split('/'); return [pages[p] ? p : 'decouvrir', a]; };
 function render() { if (!queued) { queued = true; setTimeout(() => { queued = false; draw(); }, 0); } }
+// Passage d'une page ou d'un onglet à l'autre : le nouveau contenu arrive en douceur, du côté où l'on va. Il est utilisable tout de suite ; le haut de page et le menu ne bougent pas.
+const DUREE = 220, fil = []; let passe = null, onglet = null;
+document.addEventListener('click', (ev) => { const b = ev.target.closest?.('.seg button,.saisons button'); onglet = null; if (!b || b.getAttribute('aria-pressed') === 'true') return; const l = [...b.parentNode.children]; onglet = { a: b.dataset.a, x: l.indexOf(b) > l.findIndex((y) => y.getAttribute('aria-pressed') === 'true') ? 18 : -18, t: ev.timeStamp }; }, true);
+function sens(p, here) { // d'une page du menu à l'autre : de côté ; vers une fiche : par le bas ; retour : par le haut
+  const i = NAV.findIndex((x) => x[0] === p), j = NAV.findIndex((x) => x[0] === shown.split('/')[0]), retour = fil[fil.length - 2] === here;
+  retour ? fil.pop() : fil.push(here); if (fil.length > 50) fil.shift();
+  return i >= 0 && j >= 0 && !shown.split('/')[1] ? { x: i > j ? 24 : -24, y: 0 } : { x: 0, y: retour ? -12 : 16 };
+}
+const charge = () => /^Chargement/.test($('#main>div>p.empty:only-child,#dyn>p.empty:only-child')?.textContent || '');
+function passer() { // rappelée à chaque dessin : si des données arrivent en route, le mouvement reprend où il en était
+  if (!passe || still()) return passe = null;
+  const du = performance.now() - (passe.t0 ||= performance.now()); if (du > DUREE) return passe = null;
+  let l = [...$('#main').children]; const haut = passe.a && document.querySelector(`#main [data-a="${passe.a}"]`)?.closest('.entete,.prem,.saisons');
+  if (haut && !haut.matches('.entete')) { l = []; for (let e = haut.nextElementSibling; e; e = e.nextElementSibling) l.push(e); }
+  else l = l.flatMap((e) => [...e.children].some((x) => x.matches('.entete')) ? [...e.children] : [e]).flatMap((e) => getComputedStyle(e).display === 'contents' ? [...e.children] : [e]).filter((e) => !e.matches('.entete'));
+  const k = [{ opacity: .1, transform: `translate(${passe.x}px,${passe.y}px)` }, { opacity: 1, transform: 'none' }], o = { duration: DUREE, easing: 'cubic-bezier(.2,.7,.3,1)' };
+  neige.suivre(l, k, o, du); for (const e of l) e.animate(k, o).currentTime = du;
+}
 function draw() {
   if (swiping || doigt) { late = true; return; }
   const main = $('#main'); let [p, a] = route();
@@ -914,7 +932,8 @@ function draw() {
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
   $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' notifications non lues' : '1 notification non lue'}"></b>` : ''}</a>`).join('');
   if (same && STILL[p]) return;
-  shown = here;
+  if (!same) passe = shown ? sens(p, here) : (fil.push(here), null); else if (onglet && performance.now() - onglet.t < 1500) passe = { ...onglet, t: 0, y: 0 }; onglet = null;
+  const vide = same && charge(); shown = here;
   const act = document.activeElement, key = act && act.dataset?.a && main.contains(act) ? act : null, rails = {};
   if (same) main.querySelectorAll('[data-rail]').forEach((r) => { rails[r.dataset.rail] = r.scrollLeft; });
   const warn = net === 'login' ? '<div class="box small" style="margin-bottom:8px"><span>Session expirée. Tes modifications sont gardées sur cet appareil.</span><button class="btn y" data-a="login">Se reconnecter</button></div>' : net ? `<p class="muted small" style="text-align:center;padding:4px">${net === 'offline' ? 'Hors ligne : tes modifications partiront à la prochaine connexion.' : WHY[net]() + ' Tes modifications sont gardées ici et partiront ensuite.'}</p>` : '';
@@ -927,7 +946,8 @@ function draw() {
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
-  feter();
+  if (vide && !charge()) passe = { x: 0, y: 8 }; // la page attendait ses données
+  passer(); feter();
 }
 let snackTimer, snackActs = [];
 function snack(text, undo, more) {
@@ -1061,7 +1081,7 @@ const neige = (() => {
   }
   // replace les tas sur la page : appelé quand elle est redessinée, et deux fois par seconde
   function poser() {
-    if (!actif) return; const fois = {}, dessus = []; vus = [];
+    if (!actif || performance.now() < fige) return; const fois = {}, dessus = []; vus = [];
     document.querySelectorAll(POSE).forEach((e, i) => {
       if (e.closest('[data-rail],.rail,.carrousel,.plie')) return;
       // un autre élément juste au-dessus abrite celui-ci : il ne reçoit qu'un peu de neige
@@ -1076,6 +1096,13 @@ const neige = (() => {
     const garde = new Set(vus); for (const [n, k] of tas) if (!garde.has(k)) { k.c.remove(); if (tas.size > 250) tas.delete(n); }
   }
   const saison = () => Date.now() < essai || hiver() && pref.get('neige', true);
+  // la page glisse : les tas posés dessus glissent avec, et ne sont replacés qu'à l'arrivée
+  let fige = 0;
+  function suivre(l, k, o, du) {
+    if (!actif || !l.length) return; if (!du) { fige = 0; poser(); } const y = Math.min(...l.map((e) => e.getBoundingClientRect().top)) - 2;
+    if (!du) for (const t of vus) if (!t.fixe && t.y >= y && t.y < H && t.c.parentNode === couche) t.c.animate(k, o);
+    fige = performance.now() + o.duration - du + 30; setTimeout(poser, o.duration - du + 40);
+  }
   function battre() {
     if (document.hidden) return; if (!saison()) return regler(); duree += .5;
     if (!still()) for (const k of vus) if (h() < k.l / 330) ajoute(k, h() * k.l, .9);
@@ -1126,7 +1153,7 @@ const neige = (() => {
   document.addEventListener('visibilitychange', relance);
   // essai depuis la page « Tous les effets », même hors saison
   function montrer() { essai = Date.now() + 3e4; regler(); tas.forEach((k) => k.c.remove()); tas.clear(); duree = PLEIN * .7; poser(); }
-  return { regler, secouer, montrer };
+  return { regler, suivre, secouer, montrer };
 })();
 const A = {
   neige: (d, el) => { const on = !pref.get('neige', true); pref.set('neige', on); el.setAttribute('aria-checked', on); neige.regler(); if (!on) stopRain(); },
