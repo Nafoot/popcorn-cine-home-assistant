@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.1
+
+- Shake your phone to knock the piles of snow down. On iPhone, allow it first in Settings, under “Winter snow”. Phones only share their movements when Home Assistant is opened over HTTPS.
+- Snow now falls from December 15 to January 15.
+- Secoue ton téléphone pour faire tomber les tas de neige. Sur iPhone, autorise-le d’abord dans Réglages, sous « Neige en hiver ». Les téléphones ne transmettent leurs mouvements que si Home Assistant est ouvert en HTTPS.
+- La neige tombe maintenant du 15 décembre au 15 janvier.
+
 ## 0.15.0
 
 - Your year in review: time spent, shows, movies, genres and months, with three images to share or save. Open Profile, then “See my 2026 in review”. Days with over 16 hours of viewing are titles checked off all at once, such as an import: they are left out, and a button counts them anyway. “This year” on your profile follows the same rule.
