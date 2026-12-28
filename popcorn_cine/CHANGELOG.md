@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.2
+
+- The monthly calendar now has its own place in the main menu, between Discover and Activity. Activity has a new icon, a clock.
+- Le calendrier du mois a maintenant sa place dans le menu principal, entre Découvrir et Activité. Activité a une nouvelle icône, une horloge.
+
 ## 0.18.1
 
 - Swiping cards and tickets no longer freezes while the app is updating your titles.

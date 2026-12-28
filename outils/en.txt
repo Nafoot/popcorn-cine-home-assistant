@@ -1002,3 +1002,4 @@ Réaction envoyée => Reaction sent
 Mot retiré => Text removed
 Le mot est limité à => The text is limited to
 Coche d’abord cet épisode comme vu. => Check off this episode first.
+Calendrier => Calendar
