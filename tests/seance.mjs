@@ -78,6 +78,12 @@ await to('seance/demandes'); await tire('[data-oter=f4]', -190); await f.click('
 await to('serie/5'); await f.click('[data-a=ftab][data-v=eps]'); await f.click('.saisons [data-v="1"]'); await f.waitForSelector('.ep[data-q=nas]'); await tire('.ep[data-q=nas]', -190, '44-episode'); await f.waitForSelector('text=Le fichier de cet épisode'); await f.click('[data-a=oterok]'); await until(() => /sonarr DELETE \/api\/v3\/episodefile\/\d+/.test(said), 'épisode supprimé'); await wait(600); assert.equal(await f.locator('.plie').count(), 0);
 await tire('.ep[data-q=nas]', 130); await f.waitForSelector('.ep.vu'); await wait(1200);
 await to('activite'); await tire('[data-q=vu]', -190); await f.waitForSelector('text=Retirer ce'); await f.click('[data-a=oterok]'); await wait(900); await to('series'); await wait(400); if (await f.locator('[data-q=suivi]').count()) { await tire('[data-q=suivi]', -190); await f.waitForSelector('text=Enlever de ton suivi ?'); await shot('45-suivi'); await f.click('[data-a=close]'); await wait(500); }
+// neige : le logo de Séance et le téléphone secoué font tomber les tas
+if (await f.evaluate(() => hiver())) {
+  await to('seance'); const tas = () => f.evaluate(() => [...document.querySelectorAll('.tas')].reduce((t, c) => { const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; for (let i = 3; i < d.length; i += 4) t += d[i] > 128; return t; }, 0));
+  await wait(900); let q = await tas(); assert.ok(q > 300, 'tas ' + q); await f.click('.sc-logo'); assert.ok(await tas() < q / 3, 'logo'); await shot('46-neige');
+  await to('seance/nas'); await wait(6000); q = await tas(); assert.ok(q > 100, 'tas ' + q); await f.evaluate(() => { for (let i = 0; i < 6; i++) { const e = new Event('devicemotion'); e.acceleration = { x: i % 2 ? 20 : -20, y: 0, z: 0 }; dispatchEvent(e); } }); assert.ok(await tas() < q / 3, 'secousse');
+}
 const avant = said.length;
 
 // supprimer : confirmation, réservé aux administrateurs, puis de nouveau demandable
