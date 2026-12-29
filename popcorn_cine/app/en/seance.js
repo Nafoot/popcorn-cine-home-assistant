@@ -225,7 +225,9 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     const t = x.title || '', r = x.quality?.quality?.resolution || 0, src = x.quality?.quality?.source || ''; if (!x.size || !min) return null;
     const [base, bon] = r >= 2160 ? [10, 28] : r >= 1080 ? [8.5, 8] : r >= 720 ? [6.5, 4] : [4, 1.8], format = { AV1: 2, H265: 1.7 }[code(t)] || 1;
     const heure = x.size / 1073741824 / (min / 60), debit = x.size * 8 / (min * 60) / 1e6 * format / bon, source = /\b(CAM|HDCAM|TS|HDTS|TELESYNC|TC|SCREENER)\b/i.test(t) || /^(cam|telesync|telecine|workprint)$/i.test(src) ? 0.3 : /webrip/i.test(src) ? 0.95 : /^(tv|television|dvd)/i.test(src) ? 0.85 : 1;
-    return Math.round(Math.min(10, Math.max(1, base * Math.min(1, Math.sqrt(debit)) * source - Math.log2(1 + heure) - Math.max(0, 1.2 * Math.log2(debit / 1.5)) + 1.5 * source)) * 10) / 10;
+    // im : la qualité d'image seule, sans la taille, pour conseiller aussi la version la plus belle
+    const im = Math.round((base * Math.min(1, Math.sqrt(debit)) + 0.4 * Math.max(0, Math.log2(debit)) + (/\b(DV|DoVi|HDR(10)?(Plus|P|\+)?)\b/i.test(t) ? 0.3 : 0)) * source * 100) / 100;
+    const note = Math.round(Math.min(10, Math.max(1, base * Math.min(1, Math.sqrt(debit)) * source - Math.log2(1 + heure) - Math.max(0, 1.2 * Math.log2(debit / 1.5)) + 1.5 * source)) * 10) / 10; return { note, im };
   };
   const langue = (x) => {
     const t = x.title || '', l = (x.languages || []).map((y) => y.name).filter((n) => n && n !== 'Unknown'), fr = LANGUE.startsWith('fr') ? l.includes('French') : l.includes('English');
@@ -256,8 +258,8 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     }
     if (c.err) { versions.delete(k); say(c.err); } if (!c.l) return { attend: true };
     const l = c.l.map((x, i) => {
-      const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0, multi = id[0] === 's' && !x.fullSeason && !/E\d{1,3}/i.test(x.title || ''), note = multi ? null : noter(x, c.min * (x.fullSeason ? c.eps || 0 : Math.max(1, x.mappedEpisodeNumbers?.length || x.episodeNumbers?.length || 1)));
-      return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', lg, fr, vo: original(x, c.vo, lg, fr), go: x.size || 0, ...(note && { note }), ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, ...(multi && { multi }), f: code(x.title || ''), j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []), hq: raison(x.rejections || []) === 'Outside the chosen quality' }) };
+      const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0, multi = id[0] === 's' && !x.fullSeason && !/E\d{1,3}/i.test(x.title || ''), n = multi ? null : noter(x, c.min * (x.fullSeason ? c.eps || 0 : Math.max(1, x.mappedEpisodeNumbers?.length || x.episodeNumbers?.length || 1)));
+      return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', lg, fr, vo: original(x, c.vo, lg, fr), go: x.size || 0, ...n, ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, ...(multi && { multi }), f: code(x.title || ''), j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []), hq: raison(x.rejections || []) === 'Outside the chosen quality' }) };
     });
     return { la: c.la, l };
   }

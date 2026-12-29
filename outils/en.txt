@@ -1308,5 +1308,6 @@ Toutes les langues => Any language
 Langue préférée => Preferred language
 Sous-titres non indiqués => Subtitles not listed
 Conseillée => Recommended
+Qualité max => Best quality
 Plusieurs épisodes => Several episodes
 AV1 : ta télé ne sait peut-être pas le lire => AV1: your TV may not be able to play it

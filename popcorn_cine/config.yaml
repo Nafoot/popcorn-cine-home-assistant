@@ -1,5 +1,5 @@
 name: Popcorn Ciné (test)
-version: "0.28.10"
+version: "0.28.11"
 slug: popcorn_cine_test
 url: https://github.com/Nafoot/popcorn-cine-home-assistant
 description: Test version with the optional Séance part. Track movies and TV shows, with automatic check-off from Plex, Jellyfin or Emby
