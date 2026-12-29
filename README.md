@@ -1,3 +1,5 @@
+> **Branche d’essai.** Elle s’installe à côté de Popcorn Ciné, sous le nom « Popcorn Ciné (test) », avec ses propres données. Elle ajoute Séance, une partie facultative : demander un titre, suivre son arrivée, le lancer sur la télé. Ce n’est pas la version publiée.
+
 # Popcorn Ciné for Home Assistant
 
 Track the movies and TV shows you watch, right from Home Assistant.

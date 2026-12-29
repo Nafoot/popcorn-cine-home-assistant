@@ -72,6 +72,10 @@ const RAW = {
   'offers.js': [["const REGION = 'FR'", "const REGION = 'US'", 1]],
   'phone.js': [["iso_3166_1 === 'FR'", "iso_3166_1 === 'US'", 1], ["ListFormat('fr')", "ListFormat('en')", 1]],
   'images.js': [["'trop lourde'", "'too large'", 0]],
+  'seance-app.js.txt': [
+    ["'encore ' + encore(x.time)", "encore(x.time) + ' left'", 2], ["${go(d.libre)} libres", "${go(d.libre)} free", 1], ["pl(l.length, 'titre')", "pl(l.length, 'title')", 1], ["localeCompare(b.t, 'fr')", "localeCompare(b.t, 'en')", 1], [">Demander<", ">Request<", 0], ["Demander${film", "Request${film", 1], ["<h2>Demander ${", "<h2>Request ${", 1], ["<small>Relancer", "<small>Retry", 1], ["? 'Terminer'", "? 'Finish'", 1], ["['cours', 'En cours']", "['cours', 'In progress']", 1],
+    ["pl(r.sais.length, 'saison')", "pl(r.sais.length, 'season')", 1],
+  ],
   'ia.js': [
     ["l[0].e)} à ${code(l[l.length", "l[0].e)} to ${code(l[l.length", 1],
     ["on: 'suivi', paused: 'en pause' }", "on: 'tracked', paused: 'paused' }", 1], ["Période ${du || 'du début'} à ${au || 'aujourd’hui'}", "Period from ${du || 'the start'} to ${au || 'today'}", 1],
@@ -95,7 +99,7 @@ Today is \${new Date().toLocaleDateString('en-US', { timeZone: ZONE, weekday: 'l
 // La ponctuation française a des espaces que l'anglais n'a pas.
 const typo = (t) => /[<{]|--/.test(t) && !/ : | ; |« | »/.test(t) ? t : t.replace(/ ([:;])(?= |$|\\n)/g, '$1').replace(/« ?/g, '“').replace(/ ?»/g, '”');
 const FRENCH = /[àâçéèêëîïôûùœÀÂÇÉÈÊÎÔÛŒ«»]|\b([ldnscj]|qu)’|\b(le|la|les|des|du|un|une|et|ou|de|dans|sur|avec|pour|ton|tes|ta|pas|est|sont|aucune?|vus?|lue?s?|non|tout|comme|jours?|hier|demain|suivie?s?|séries?|aussi|mes|mon|ma|son|ses|qui|que|au|aux)\b/;
-const names = new Set(['vu', 'vu fini', 'Noël', 'Pâques', 'Été', 'téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', '{"format":"suivi-1","date":"', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
+const names = new Set(['la', 'non', 'séance', 'vu', 'vu fini', 'Noël', 'Pâques', 'Été', 'téléphone', 'tout', '--non', 'Shows (series), movies (films) or both (tout)', 'Français (France)', 'Wanted status: suivi (tracked), en_pause (paused) or retire (removed)', 'suivi', 'suivis', 'p-suivis', 'une', 'suivi-1', '{"format":"suivi-1","date":"', 'Popcorn Ciné', 'Léa Drucker', 'César', 'Timothée Chalamet', 'Stellan Skarsgård']);
 const suspects = [];
 function english(file, src, html) {
   for (const [a, b, n] of [...US.map((x) => [...x, 0]), ...(RAW[file] || [])]) {
@@ -114,7 +118,7 @@ function english(file, src, html) {
   if (html) return out;
   // ponctuation des morceaux restants
   const again = segments.quasis(out); let res = '', p = 0; for (const [a, b] of again) { const q = out.slice(a, b), f = typo(q); if (f !== q) { res += out.slice(p, a) + f; p = b; } } res += out.slice(p);
-  for (const { text } of segments(res)) if (FRENCH.test(text.replaceAll('Popcorn Ciné', '')) && !names.has(text) && !/^(SELECT|INSERT|UPDATE|DELETE|WITH|>|AND|WHEN) ?|FROM |WHERE |a_voir|OR t\.st/.test(text)) suspects.push(`${file} : ${text}`);
+  for (const { text } of segments(res)) if (FRENCH.test(text.replaceAll('Popcorn Ciné', '').replaceAll('Séance', '')) && !names.has(text) && !/^(SELECT|INSERT|UPDATE|DELETE|WITH|>|AND|WHEN) ?|FROM |WHERE |a_voir|OR t\.st/.test(text)) suspects.push(`${file} : ${text}`);
   return res;
 }
 

@@ -7,6 +7,7 @@ const season = (id, n) => ({ season_number: n, episodes: Array.from({ length: 8 
 const pageOf = (f) => ({ page: 1, total_pages: 2, results: Array.from({ length: 12 }, (_, i) => f(i + 1)) });
 function mock(u) {
   const p = u.pathname.slice(2); let m;
+  if (p === '/find/9005') return [200, { tv_results: [{ id: 5 }] }];
   if (p === '/find/9001') return [200, { tv_episode_results: [{ show_id: 5, season_number: 1, episode_number: 6 }], tv_results: [], movie_results: [] }];
   if (u.searchParams.get('api_key') !== 'a'.repeat(32)) return [401, {}];
   if (p.startsWith('/genre')) return [200, { genres: u.searchParams.get('language') === 'en-US' ? [{ id: 18, name: 'Drama' }, { id: 35, name: 'Comedy' }] : [{ id: 18, name: 'Drame' }, { id: 35, name: 'Comédie' }] }];
@@ -22,12 +23,15 @@ function mock(u) {
   return [200, pageOf(/movie/.test(p) ? mv : tv)];
 }
 // faux Home Assistant : le bouton de l'essai est touché dès que l'appli écoute
-globalThis.WebSocket = class { readyState = 1; constructor(u) { this.u = u; globalThis.ear = this; setTimeout(() => this.say({ type: 'auth_required' }), 10); } say(m) { this.onmessage?.({ data: JSON.stringify(m) }); } close() { this.readyState = 3; this.onclose?.(); } send(t) { const m = JSON.parse(t); if (m.type === 'auth') this.say({ type: m.access_token === 'x' && this.u === 'ws://supervisor/core/websocket' ? 'auth_ok' : 'auth_invalid' }); else if (m.type.startsWith('lovelace/')) { if (m.type.endsWith('create')) globalThis.mod = [{ id: 'm', url: m.url }]; if (m.type.endsWith('delete')) globalThis.mod = []; console.log('tableau', m.type); this.say({ id: m.id, type: 'result', success: true, result: globalThis.mod || [] }); } else if (m.type === 'subscribe_events') { this.on = m.event_type; } else this.say({ id: m.id, type: 'pong' }); } };
+globalThis.WebSocket = class { readyState = 1; constructor(u) { this.u = u; globalThis.ear = this; setTimeout(() => this.say({ type: 'auth_required' }), 10); } say(m) { this.onmessage?.({ data: JSON.stringify(m) }); } close() { this.readyState = 3; this.onclose?.(); } send(t) { const m = JSON.parse(t); if (m.type === 'auth') this.say({ type: m.access_token === 'x' && this.u === 'ws://supervisor/core/websocket' ? 'auth_ok' : 'auth_invalid' }); else if (m.type.startsWith('lovelace/')) { if (m.type.endsWith('create')) globalThis.mod = [{ id: 'm', url: m.url }]; if (m.type.endsWith('delete')) globalThis.mod = []; console.log('tableau', m.type); this.say({ id: m.id, type: 'result', success: true, result: globalThis.mod || [] }); } else if (m.type.startsWith('config/')) this.say({ id: m.id, type: 'result', success: true, result: m.type.endsWith('auth/list') ? [{ id: 'a'.repeat(32), is_owner: true, is_active: true, group_ids: ['system-admin'] }, { id: 'b'.repeat(32), is_active: true, group_ids: ['system-users'] }] : [{ entity_id: 'media_player.tele', platform: 'androidtv' }, { entity_id: 'media_player.enceinte', platform: 'cast' }] }); else if (m.type === 'subscribe_events') { this.on = m.event_type; } else this.say({ id: m.id, type: 'pong' }); } };
 let step = 0; const real = globalThis.fetch;
 globalThis.fetch = async (x, o) => {
   const u = new URL(x);
   if (u.host === 'api.themoviedb.org') { const [s, v] = mock(u); return Response.json(v, { status: s }); }
   if (u.host === 'enligne.test') return real('http://127.0.0.1:8790' + u.pathname, o);
+  const maison = await services(u, o); if (maison) return maison;
+  if (u.pathname === '/core/api/states') return Response.json([{ entity_id: 'media_player.tele', state: 'off', attributes: { friendly_name: 'Télé du salon' } }, { entity_id: 'media_player.enceinte', state: 'idle', attributes: {} }]);
+  if (/services\/(androidtv|media_player)\//.test(u.pathname)) { console.log('télé', u.pathname.slice(19), o.body); return Response.json([]); }
   if (u.pathname === '/core/api/services') return Response.json([{ domain: 'notify', services: { mobile_app_telephone_d_ana: {}, mobile_app_tablette: {}, persistent_notification: {} } }]);
   if (u.pathname.startsWith('/core/api/states/')) { const k = u.pathname.slice(17), all = globalThis.capteurs ||= {}; if (o.method === 'DELETE') { delete all[k]; return Response.json({}); } if (o.body) { all[k] = JSON.parse(o.body); console.log('capteur', k, all[k].state); } return Response.json(all[k] || {}, { status: all[k] ? 200 : 404 }); }
   if (u.pathname === '/core/api/template' && o.body.includes('states.person |')) return new Response('Ana');
@@ -37,3 +41,33 @@ globalThis.fetch = async (x, o) => {
   if (u.host === 'ia.test') { const b = JSON.parse(o.body); if (b.model !== 'essai' || !b.tools.length) return Response.json({}, { status: 400 }); return Response.json({ choices: [{ message: step++ % 2 ? { content: '<think>bla</think>Regarde Vertige.' } : { content: '', tool_calls: [{ id: 'a', type: 'function', function: { name: 'a_voir', arguments: '{}' } }] } }] }); }
   throw new Error('réseau ' + u);
 };
+
+// faux Seerr, Radarr, Sonarr et Plex : chacun refuse une mauvaise clé, et garde ce qu'on lui demande
+const GO = 1073741824, prof = [{ id: 4, name: 'HD-1080p' }, { id: 5, name: 'Ultra-HD' }];
+const film = (id, tmdbId, title, more = {}) => ({ id, tmdbId, title, year: 2023, monitored: true, hasFile: false, isAvailable: true, sizeOnDisk: 0, path: '/data/films/' + id, ...more }), fichier = (r, g, d) => ({ hasFile: true, sizeOnDisk: g * GO, movieFile: { dateAdded: iso(-d), size: g * GO, quality: { quality: { resolution: r } } } });
+let films = [film(1, 1, 'Movie One', fichier(1080, 8.2, 2)), film(2, 2, 'Movie Two', fichier(2160, 41, 9)), film(3, 3, 'Movie Three', { isAvailable: false }), film(4, 4, 'Movie Four'), film(5, 5, 'Movie Five'), film(6, 6, 'Movie Six', fichier(1080, 11, 30))];
+const serie = (id, tmdbId, title, s1, s2, more = {}) => ({ id, title, year: 2024, monitored: true, status: 'continuing', monitorNewItems: 'all', path: '/data/series/' + id, added: iso(-id), ...(tmdbId ? { tmdbId } : { tvdbId: 9005 }), seasons: [[1, s1], [2, s2]].map(([n, a]) => ({ seasonNumber: n, monitored: a > 0, statistics: { episodeFileCount: a, episodeCount: a ? n < 2 ? 8 : 4 : 0, totalEpisodeCount: 8, sizeOnDisk: a * 2.1 * GO } })), statistics: { sizeOnDisk: (s1 + s2) * 2.1 * GO }, ...more });
+let series = [serie(1, 0, 'Show Five', 8, 0), serie(2, 2, 'Show Two', 8, 4), serie(3, 3, 'Show Three', 3, 0)];
+let demandes = [{ id: 1, status: 2, type: 'movie', createdAt: iso(-1) + 'T10:00:00Z', media: { tmdbId: 4, mediaType: 'movie', status: 3 }, seasons: [], requestedBy: { displayName: 'Ana' } }, { id: 2, status: 1, type: 'tv', createdAt: iso(-2) + 'T10:00:00Z', media: { tmdbId: 8, mediaType: 'tv', status: 2 }, seasons: [{ seasonNumber: 1 }], requestedBy: { displayName: 'Léo' } }];
+async function services(u, o = {}) {
+  const nom = /^(seerr|radarr|sonarr|plex)\.test$/.exec(u.hostname)?.[1]; if (!nom) return null;
+  const key = o.headers['x-api-key'] || o.headers['x-plex-token'], p = u.pathname, m = o.method || 'GET', b = o.body && JSON.parse(o.body), J = (v, status = 200) => Response.json(v, { status }); if (key !== nom + '-cle-1234') return J({ message: 'non' }, 401);
+  if (m !== 'GET') console.log('maison', nom, m, p + u.search, o.body || '');
+  if (p.endsWith('/system/status')) return J({ appName: nom === 'radarr' ? 'Radarr' : 'Sonarr' }); if (p.endsWith('/qualityprofile')) return J(prof);
+  if (p.endsWith('/diskspace')) return J([{ path: '/', freeSpace: 20 * GO, totalSpace: 60 * GO }, { path: '/data', freeSpace: 1240 * GO, totalSpace: 7400 * GO }]); if (p.endsWith('/rootfolder')) return J([{ path: '/data/' + (nom === 'radarr' ? 'films' : 'series'), freeSpace: 1240 * GO }]);
+  if (p.endsWith('/command')) return J({ id: 1 }, 201);
+  if (nom === 'seerr') {
+    if (p === '/api/v1/auth/me') return J({ id: 1 }); if (p.startsWith('/api/v1/settings/')) return J([{ id: 7, isDefault: true, is4k: false }]);
+    if (p === '/api/v1/request' && m === 'POST') { if (demandes.some((d) => d.media.tmdbId === b.mediaId && d.media.mediaType === b.mediaType)) return J({ message: 'Request for this media already exists.' }, 409); demandes.unshift({ id: 9, status: 2, type: b.mediaType, createdAt: new Date().toISOString(), media: { tmdbId: b.mediaId, mediaType: b.mediaType, status: 3 }, seasons: (b.seasons || []).map((n) => ({ seasonNumber: n })), requestedBy: { displayName: 'Ana' } }); if (b.mediaType === 'tv') series.push(serie(9, b.mediaId, 'Neuve', 0, 0, { monitorNewItems: 'none' })); return J({ id: 9 }, 201); }
+    if (p === '/api/v1/request') return J({ results: demandes }); if (m === 'DELETE') { demandes = demandes.filter((d) => 'x' + d.media.tmdbId !== p.split('/').pop()); return new Response(null, { status: 204 }); } return J({ mediaInfo: { id: 'x' + p.split('/').pop() } });
+  }
+  if (nom === 'plex') { if (p === '/identity') return J({ MediaContainer: { machineIdentifier: 'abc123' } }); if (p === '/library/sections') return J({ MediaContainer: { Directory: [{ key: '1', type: 'movie' }, { key: '2', type: 'show' }] } }); if (p.endsWith('/allLeaves')) return J({ MediaContainer: { Metadata: Array.from({ length: 8 }, (_, i) => ({ ratingKey: String(700 + i), parentIndex: 1, index: i + 1 })) } }); return J({ MediaContainer: { Metadata: p.includes('/1/') ? [{ ratingKey: '501', Guid: [{ id: 'tmdb://1' }] }] : [{ ratingKey: '600', Guid: [{ id: 'tmdb://5' }] }] } }); }
+  if (nom === 'radarr') {
+    if (p === '/api/v3/movie') return J(films); if (p === '/api/v3/queue') return J({ records: [{ movieId: 5, size: 10 * GO, sizeleft: 5.7 * GO, timeleft: '00:24:10', trackedDownloadStatus: 'ok' }] });
+    const n = +p.split('/').pop(); if (m === 'DELETE') { films = films.filter((x) => x.id !== n); return J({}); } return J(films.find((x) => x.id === n));
+  }
+  if (p === '/api/v3/series') return J(series); if (p === '/api/v3/queue') return J({ records: [{ seriesId: 3, seasonNumber: 1, episode: { episodeNumber: 4 }, size: 2 * GO, sizeleft: 0.4 * GO, timeleft: '00:05:00' }] });
+  if (p === '/api/v3/episode') { const x = series.find((y) => y.id === +u.searchParams.get('seriesId')); return J(x.seasons.flatMap((s) => season(1, s.seasonNumber).episodes.map((e) => { const la = e.episode_number <= s.statistics.episodeFileCount; return { id: x.id * 1000 + s.seasonNumber * 100 + e.episode_number, seasonNumber: s.seasonNumber, episodeNumber: e.episode_number, hasFile: la, monitored: s.monitored, airDateUtc: e.air_date + 'T20:00:00Z', ...(la && { episodeFile: { quality: { quality: { resolution: 1080 } } } }) }; }))); }
+  if (p === '/api/v3/episodefile') return J([{ id: 11, seasonNumber: 1 }, { id: 12, seasonNumber: 2 }]); if (p.startsWith('/api/v3/episode')) return J({});
+  const n = +p.split('/').pop(), i = series.findIndex((x) => x.id === n); if (m === 'DELETE') { series.splice(i, 1); return J({}); } if (m === 'PUT') { series[i] = b; return J(b, 202); } return i < 0 ? J({ message: 'NotFound' }, 404) : J(structuredClone(series[i]));
+}

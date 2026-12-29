@@ -24,5 +24,6 @@
 <script src="calendrier-app.js"></script>
 <script src="tri-app.js"></script>
 <script src="duo-app.js"></script>
+<script src="seance-app.js"></script>
 </body>
 </html>

@@ -129,7 +129,7 @@ const AI = base && model ? {
   },
 } : null;
 
-const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link, soon: () => pair.soon() }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), CARDS = cards({ DB, core, ws: command, link, refresh: (user) => PHONE[chosen(user) || 'fr'].refresh(user) }, readFileSync(here('./card.js.txt'), 'utf8')), env = { ...common, phone: PHONE.fr, cards: CARDS };
+const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core, link, soon: () => pair.soon(), ws: command, seanceCache: new Map() }, PHONE = Object.fromEntries(Object.entries(APPS).map(([l, a]) => [l, a.phone(common)])), CARDS = cards({ DB, core, ws: command, link, refresh: (user) => PHONE[chosen(user) || 'fr'].refresh(user) }, readFileSync(here('./card.js.txt'), 'utf8')), env = { ...common, phone: PHONE.fr, cards: CARDS };
 
 // Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
 const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
@@ -145,12 +145,14 @@ const open = (request) => {
   return APPS[lang].open(request, ENV[lang]);
 };
 
+const LOGO = readFileSync(here('./fonts/seance.webp')); // logo de la partie Séance
 const FONTS = Object.fromEntries(['latin', 'latin-ext'].map((n) => [`/manrope-${n}.woff2`, readFileSync(here(`./fonts/manrope-${n}-wght-normal.woff2`))]));
 const listen = (handler, number, limit, allowed) => http.createServer(async (q, r) => {
   const stop = (status) => { r.writeHead(status, { 'content-type': 'text/plain; charset=utf-8', connection: 'close' }); r.end(); };
   try {
     if (allowed && q.socket.remoteAddress?.replace(/^::ffff:/, '') !== allowed) return stop(403);
     if (allowed && FONTS[q.url]) { r.writeHead(200, { 'content-type': 'font/woff2', 'cache-control': 'private, max-age=604800' }); return r.end(FONTS[q.url]); }
+    if (allowed && q.url === '/seance.webp') { r.writeHead(200, { 'content-type': 'image/webp', 'cache-control': 'private, max-age=604800' }); return r.end(LOGO); }
     const parts = []; let size = 0;
     for await (const c of q) { size += c.length; if (size > limit) return stop(413); parts.push(c); }
     const url = new URL('http://popcorn.invalid' + (q.url.startsWith('/') ? q.url : '/'));
@@ -167,7 +169,7 @@ const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 
 pair.start();
 const wanting = () => prepared("SELECT user FROM settings WHERE key='push' AND value->>'on'").all().map((x) => x.user);
 const pressed = async (action) => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) if (await PHONE[chosen(user) || 'fr'].act(user, action)) return; } catch (e) { console.error('téléphone', e.message); } };
-const everyMinute = async () => { for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } if (process.env.SUPERVISOR_TOKEN) await CARDS.tick(); };
+const everyMinute = async () => { await APPS.fr.seance(env).tick().catch((e) => console.error('séance', e.message)); for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } if (process.env.SUPERVISOR_TOKEN) await CARDS.tick(); };
 everyMinute(); setInterval(everyMinute, Number(process.env.POPCORN_TICK || 60000)).unref();
 // Copies automatiques du suivi : chaque heure, celles qui sont dues.
 const copies = async () => { try { for (let i = 0; i < 20 && await copiesTick(DB); i++); } catch (e) { console.error('copies', e.message); } };
