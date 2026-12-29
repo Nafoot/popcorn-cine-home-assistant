@@ -10,6 +10,20 @@ const ti = (id) => TI?.titres[id];
 Object.assign(PATHS, { tele: 'M3 5h18v12H3zM8 21h8', disque: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', bas: 'M12 4v11M7 11l5 5 5-5M5 20h14', poub: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', cle: 'M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3' });
 DESSIN.seance = '<path class="w" d="M7 20h34v7a4 4 0 0 0 0 8v7H7v-7a4 4 0 0 0 0-8z"/><path class="n" style="stroke-dasharray:3 4" d="M31 22v18"/><path class="p o" d="M15 25v12l10-6z"/><path class="n" d="M24 4v9M19 9l5 5 5-5"/>';
 
+// Dans Séance, la barre des menus est la sienne ; « Ciné » ramène à la page quittée. Chaque onglet a sa couleur du dégradé.
+Object.assign(DESSIN, {
+  sccours: '<path class="v" d="M6 28h10l3 5h10l3-5h10v9a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z"/><path class="o" d="M20 5h8v13h7L24 30 13 18h7z"/>',
+  scdemandes: '<path class="w" d="M5 13h38v7a4 4 0 0 0 0 8v7H5v-7a4 4 0 0 0 0-8z"/><path class="p o" d="M12 18v12l10-6z"/><path class="n" d="M31 19v10M26 24h10"/>',
+  scnas: '<rect class="w" x="6" y="7" width="36" height="15" rx="4"/><rect class="v" x="6" y="26" width="36" height="15" rx="4"/><circle class="r" cx="14" cy="14.500" r="2.300"/><circle class="o" cx="14" cy="33.500" r="2.300"/><path class="n" d="M23 14.500h12"/><path class="n k" d="M23 33.500h12"/>',
+  scdisque: '<circle class="w" cx="24" cy="24" r="18"/><path class="r" d="M24 24V6a18 18 0 0 1 15.600 27z"/>',
+  screglages: '<path class="n" d="M6 12h36M6 24h36M6 36h36"/><circle class="o" cx="16" cy="12" r="5"/><circle class="v" cx="32" cy="24" r="5"/><circle class="r" cx="19" cy="36" r="5"/>',
+});
+const MENU = [['seance/', 'sccours', 'En cours'], ['seance/demandes', 'scdemandes', 'Demandes'], ['seance/nas', 'scnas', 'Sur le NAS'], ['seance/disque', 'scdisque', 'Espace'], ['branchement/', 'screglages', 'Réglages']];
+const SOLEIL = [[245, 198, 117], [243, 157, 108], [242, 131, 111], [217, 120, 154], [181, 127, 189], [154, 134, 208]], teinte = (t) => { const x = t * 5, i = Math.min(4, Math.floor(x)); return `rgb(${SOLEIL[i].map((v, k) => Math.round(v + (SOLEIL[i + 1][k] - v) * (x - i)))})`; };
+const onglets = () => MENU.filter((x) => SC.admin || x[0] !== 'branchement/'), rang = (k) => MENU.findIndex((x) => x[0] === k);
+let cine = 'series';
+MENUS.push('seance'); addEventListener('hashchange', () => { if (/^#\/seance\/disque/.test(location.hash)) DI = null; });
+
 async function seance(body, done) {
   try { const v = await api('api/seance', body); SC = v; pref.set('seance', v); menuSeance(); if (done) dire(done); if (actif()) lireTitres(!!body); render(); return true; }
   catch (e) { if (body) throw e; return false; }
@@ -38,6 +52,11 @@ async function faire(body, done, el) {
 // petites étiquettes ajoutées aux pages de l'appli
 const eti = (t, c, i = '') => `<span class="sc-e ${c}">${i ? ico(i) : ''}${t}</span>`;
 nas = {
+  menu: (p, a, retour) => {
+    if (!actif() || p !== 'seance' && p !== 'branchement') return ''; cine = retour; const k = p + '/' + (p === 'seance' && a || ''), l = onglets(), ici = l.some((x) => x[0] === k) ? k : 'seance/';
+    return '<span class="logo sc-l" aria-hidden="true"></span>' + l.map(([r, d, t], i) => `<a href="#/${r.replace(/\/$/, '')}" style="--h:${teinte((i + .5) / (l.length + 1))}"${r === ici ? ' aria-current="page"' : ''}>${dessin(d)}<span>${t}</span></a>`).join('') + `<a class="sc-cine" href="#/${retour}" aria-label="Revenir à Popcorn Ciné"><i class="pot" aria-hidden="true"></i><span>Ciné</span></a>`;
+  },
+  cote: (ici, avant) => { const i = rang(ici), j = rang(avant); return !actif() || i < 0 || j < 0 ? 0 : Math.sign(i - j); },
   affiche: (id) => { const x = actif() && ti(id); return !x?.st || x.st === 'refuse' ? '' : `<span class="sc-a ${ETATS[x.st][1]}" aria-label="${ETATS[x.st][0]}">${x.st === 'dl' ? x.pct + ' %' : x.st === 'nas' ? ico('ok') + (x.q || 'NAS') : x.st === 'partiel' ? ico('ok') + 'En partie' : ico('bas') + (x.st === 'attend' ? 'À venir' : 'Demandé')}</span>`; },
   ticket: (id, s, e) => { if (!actif()) return ''; const x = ti(id); if (!x) return ''; if (id[0] === 'f') return x.st === 'nas' ? eti('Sur le NAS', 'la') : x.st === 'dl' ? eti(x.pct + ' %', 'dl', 'bas') : ''; if (x.eps) voulu.add(`${id}.${s}.${e}`); return PR.has(`${id}.${s}.${e}`) ? eti('Sur le NAS', 'la') : ''; },
   fiche: (id) => blocFiche(id),
@@ -67,16 +86,20 @@ const triNas = [['ajout', 'Derniers ajouts'], ['titre', 'Titre'], ['taille', 'Ta
 const vus = (id) => id[0] === 'f' ? !!seen(id) : S.tracks[id] && meta(id) ? !progress(id).left.length && progress(id).done > 0 : false;
 pages.seance = () => {
   if (!actif()) return `<div class="setup">${nas.reglage()}</div>`;
-  const tab = U.sc || 'cours', head = haut('<span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance"></span>') + `<div class="prem dec">${seg('sctab', [['cours', 'En cours'], ['nas', 'Sur le NAS'], ['disque', 'Espace']], tab)}${sizer()}</div>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Réessayer</button>' : 'Chargement…'}</p>` : { cours: pageCours, nas: pageNas, disque: pageDisque }[tab]();
+  const a = route()[1], tab = { demandes: pageDemandes, nas: pageNas, disque: pageDisque }[a] || pageCours;
+  const head = `<header class="entete"><span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance"></span>${sizer()}<a class="raccourci sc-cine" href="#/${cine}" aria-label="Revenir à Popcorn Ciné"><i aria-hidden="true"></i><small>Ciné</small></a></header>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Réessayer</button>' : 'Chargement…'}</p>` : tab();
   return `<div class="seance sc-page">${head}${corps}</div>`;
 };
 function pageCours() {
-  const T = Object.entries(TI.titres), dl = T.filter(([, x]) => x.st === 'dl' || x.pct !== undefined).sort((a, b) => b[1].pct - a[1].pct), had = new Set(dl.map((x) => x[0])), dem = [...new Map(TI.demandes.filter((r) => !had.has(r.id) && (r.st || ti(r.id)?.st && ti(r.id).st !== 'nas')).map((r) => [r.id, r])).values()].slice(0, 40), neufs = T.filter(([, x]) => x.at && (x.st === 'nas' || x.st === 'partiel')).sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 24);
-  const m = { valider: ['À valider dans Seerr', 'att'], refuse: ['Refusée', 'non'], echec: ['Échec dans Seerr', 'non'] };
+  const T = Object.entries(TI.titres), dl = T.filter(([, x]) => x.st === 'dl' || x.pct !== undefined).sort((a, b) => b[1].pct - a[1].pct), neufs = T.filter(([, x]) => x.at && (x.st === 'nas' || x.st === 'partiel')).sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 24);
   return `<div class="zone">${tiErr ? `<p class="small err">${esc(tiErr)}</p>` : ''}
     <h2>Téléchargements</h2>${dl.length ? `<div class="rows">${dl.map(([id, x]) => ligne(id, `<span class="small">${[id[0] === 's' && x.dl > 1 && pl(x.dl, 'épisode'), encore(x.time) && 'encore ' + encore(x.time)].filter(Boolean).join(' · ') || 'En attente'}${x.souci ? ' ' + eti('À vérifier', 'non') : ''}</span><span class="meter"><i style="width:${x.pct}%"></i></span>`, `<span class="souche"><b>${x.pct} %</b></span>`)).join('')}</div>` : '<p class="muted small">Rien ne se télécharge en ce moment.</p>'}
-    <h2>Demandes</h2>${dem.length ? `<div class="rows">${dem.map((r) => { const x = ti(r.id), e = m[r.st] || ETATS[x.st]; return ligne(r.id, `<span class="small">${eti(e[0], e[1])}</span><span class="muted small">${[r.sais.length && (r.sais.length > 1 ? pl(r.sais.length, 'saison') : 'Saison ' + r.sais[0]), r.at && frDate(dayOf(r.at)), esc(r.par)].filter(Boolean).join(' · ')}</span>`, x.st === 'cherche' && SC.peut ? `<button class="souche" data-a="scagain" data-id="${r.id}" aria-label="Relancer la recherche">${ico('find')}<small>Relancer</small></button>` : `<button class="souche" data-a="scmore" data-id="${r.id}" aria-label="Autres actions">${ico('sliders')}</button>`); }).join('')}</div>` : '<p class="muted small">Aucune demande en attente. Ouvre la fiche d’un titre pour le demander.</p>'}
     ${neufs.length ? `<h2>Derniers arrivés</h2>${rail('scneufs', neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'épisode') : '') })))}` : ''}</div>`;
+}
+function pageDemandes() {
+  const had = new Set(Object.entries(TI.titres).filter(([, x]) => x.st === 'dl' || x.pct !== undefined).map((x) => x[0])), dem = [...new Map(TI.demandes.filter((r) => !had.has(r.id) && (r.st || ti(r.id)?.st && ti(r.id).st !== 'nas')).map((r) => [r.id, r])).values()].slice(0, 40);
+  const m = { valider: ['À valider dans Seerr', 'att'], refuse: ['Refusée', 'non'], echec: ['Échec dans Seerr', 'non'] };
+  return `<div class="zone"><h2>Demandes</h2>${dem.length ? `<div class="rows">${dem.map((r) => { const x = ti(r.id), e = m[r.st] || ETATS[x.st]; return ligne(r.id, `<span class="small">${eti(e[0], e[1])}</span><span class="muted small">${[r.sais.length && (r.sais.length > 1 ? pl(r.sais.length, 'saison') : 'Saison ' + r.sais[0]), r.at && frDate(dayOf(r.at)), esc(r.par)].filter(Boolean).join(' · ')}</span>`, x.st === 'cherche' && SC.peut ? `<button class="souche" data-a="scagain" data-id="${r.id}" aria-label="Relancer la recherche">${ico('find')}<small>Relancer</small></button>` : `<button class="souche" data-a="scmore" data-id="${r.id}" aria-label="Autres actions">${ico('sliders')}</button>`); }).join('')}</div>` : '<p class="muted small">Aucune demande en attente. Ouvre la fiche d’un titre pour le demander.</p>'}</div>`;
 }
 function pageNas() {
   const k = U.scK || '', q = bare(U.scQ), tri = U.scT || 'ajout', l = Object.entries(TI.titres).filter(([id, x]) => ['nas', 'partiel'].includes(x.st) && (!k || id[0] === k) && (!q || bare(x.t).includes(q))).sort(([, a], [, b]) => tri === 'titre' ? a.t.localeCompare(b.t, 'fr') : tri === 'taille' ? b.go - a.go : a.at < b.at ? 1 : -1);
@@ -128,12 +151,12 @@ function vueBR() {
   return `<div class="bar sc-h"><button class="round" data-a="brpas" data-v="${i ? i - 1 : ''}" aria-label="Retour">${ico('left')}</button><span class="sc-j">${ETAPES.map((_, k) => `<i${k <= i ? ' class="on"' : ''}></i>`).join('')}</span><span class="small muted">${i + 1}/${ETAPES.length}</span></div><h1>${t}</h1><p class="muted">${s}</p>${f()}${peut ? `<button class="btn y" data-a="brpas" data-v="${i < 3 ? i + 1 : ''}">${i === 3 ? 'Terminer' : i && !ok() ? 'Passer cette étape' : 'Continuer'}</button>` : ''}`;
 }
 const dessineBR = () => { const e = $('#br'); if (e) e.innerHTML = vueBR(); };
-pages.branchement = () => `<div class="setup seance sc-page"><a href="#/reglages">Réglages</a><div id="br">${vueBR()}</div></div>`;
+pages.branchement = () => `<div class="setup seance sc-page">${actif() ? '' : '<a href="#/reglages">Réglages</a>'}<div id="br">${vueBR()}</div></div>`;
 const garde = () => { for (const n of Object.keys(SERV)) if ($('#u-' + n)) BR.val[n] = { url: $('#u-' + n).value, key: $('#k-' + n).value }; };
 const regler = async (b) => { try { await seance({ do: 'reglage', ...b }); } catch (e) { dire(e.message); } dessineBR(); };
 
 Object.assign(A, {
-  sctab: (d) => { U.sc = d.v; if (d.v === 'disque') DI = null; render(); }, sck: (d) => { U.scK = d.v; render(); }, scre: () => { tiErr = ''; lireTitres(true); render(); },
+  sck: (d) => { U.scK = d.v; render(); }, scre: () => { tiErr = ''; lireTitres(true); render(); },
   scask: async (d) => {
     boite('<p class="empty">Chargement…</p>');
     try { const [v] = await Promise.all([attendre(d.id), needMeta(d.id)]); if (!$('.dialog')) return; const film = d.id[0] === 'f', p = pref.get('scprof', {})[d.id[0]] ?? v.choix; DM = { id: d.id, d: v, p: v.profils.some((x) => x.id === p) ? p : 0, s: new Set() }; if (!film) { const n = d.s ? +d.s : meta(d.id).seasons.filter((x) => x[0] && !v.sais?.find((y) => y.s === x[0] && (y.on || y.a))).map((x) => x[0]); for (const x of [n].flat()) DM.s.add(x); } boite(dessineDM()); }

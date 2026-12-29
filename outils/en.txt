@@ -1238,3 +1238,4 @@ Ce lecteur n’est plus dans Home Assistant. => This player is no longer in Home
 · ouvre Plex tout seul => · opens Plex by itself
 · seulement si l’appli est déjà ouverte sur la télé => · only if the app is already open on the TV
 est fermé sur la télé. Ouvre-le, ou choisis un lecteur Android TV dans les réglages de Séance. => is closed on the TV. Open it, or choose an Android TV player in the Séance settings.
+Revenir à Popcorn Ciné => Back to Popcorn Ciné

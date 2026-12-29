@@ -56,7 +56,7 @@ let calBtn = () => ''; // redéfini par calendrier-app.js : bouton en haut de «
 let triBtn = () => '', tri = () => {}, repris = () => ''; // redéfinis par tri-app.js : bouton du tri des séries oubliées, réponse à une carte, jour où une série a été reprise
 let souvBtn = () => '', souvenir = () => null; // redéfinis par bilan-app.js : ticket d'un film ou d'une saison terminés, à partager
 let emois = () => '', reactions = () => ''; // redéfinis par people-app.js : réactions des proches sur le ticket et sur la fiche d'un épisode
-let nas = { affiche: () => '', ticket: () => '', fiche: () => '', saison: () => '', ligne: () => '', episode: () => '', reglage: () => '' }; // redéfinis par seance-app.js : la partie Séance, facultative
+let nas = { affiche: () => '', ticket: () => '', fiche: () => '', saison: () => '', ligne: () => '', episode: () => '', reglage: () => '', menu: () => '', cote: () => 0 }; // redéfinis par seance-app.js : la partie Séance, facultative
 let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
 let coulisses = () => ''; // redéfini par effets-app.js, en ligne seulement : la liste des effets, pour le propriétaire
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
@@ -248,7 +248,7 @@ const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button 
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
 // barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
 const HAUT = [['explorer', 'Browse'], ['assistant', 'AI assistant'], ['notifications', 'Notifications']];
-const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné" data-a="tombe" style="cursor:pointer"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
+const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné" data-a="tombe" style="cursor:pointer"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'seance' ? `<small>${l}</small>` : ''}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
 const size = () => { const z = +pref.get('taille', 120); return z >= 90 && z <= 170 ? z : 120; };
 const setSize = () => document.documentElement.style.setProperty('--p', size() / 120);
 const sizer = () => `<label class="taille"><span aria-hidden="true">A</span><input id="taille" type="range" min="90" max="170" step="5" value="${size()}" aria-label="Page size" aria-valuetext="${size()} %"><b aria-hidden="true">A</b></label>`;
@@ -943,6 +943,7 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest?.('.seg
 function sens(p, here) { // d'une page du menu à l'autre : de côté ; vers une fiche : par le bas ; retour : par le haut
   const i = NAV.findIndex((x) => x[0] === p), j = NAV.findIndex((x) => x[0] === shown.split('/')[0]), retour = fil[fil.length - 2] === here;
   retour ? fil.pop() : fil.push(here); if (fil.length > 50) fil.shift();
+  const c = nas.cote(here, shown); if (c) return { x: c * 36, y: 0 };
   return i >= 0 && j >= 0 && !shown.split('/')[1] ? { x: i > j ? 36 : -36, y: 0 } : { x: 0, y: retour ? -18 : 26 };
 }
 const charge = () => /^Chargement/.test($('#main>div>p.empty:only-child,#dyn>p.empty:only-child')?.textContent || '');
@@ -1023,7 +1024,7 @@ function couler() {
 addEventListener('scroll', () => { coule ||= requestAnimationFrame(couler); }, { passive: true });
 // Sur téléphone, l'icône de la page ouverte sort de la barre dans une bosse, qui glisse d'une icône à l'autre. Une fiche garde l'icône de la page d'où l'on vient.
 let menu = '', bossu = null;
-function bosse() {
+function bosse(menu) {
   const e = $('#nav [aria-current]'), x = e && innerWidth < 761 && e.offsetWidth ? e.offsetLeft + e.offsetWidth / 2 : null;
   if (x === null) return bossu = null;
   if (!bossu || bossu.m !== menu) bossu = { m: menu, x, de: bossu ? bossu.x - x : 0, t: performance.now() };
@@ -1038,9 +1039,10 @@ function draw() {
   if (S.guest && ['assistant', 'connexion', 'effets'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
-  if (NAV.some((x) => x[0] === p)) menu = p;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
-  bosse(); if (same && STILL[p]) return;
+  if (p !== 'seance' && NAV.some((x) => x[0] === p)) menu = p;
+  const sc = nas.menu(p, a, menu || 'series'); $('#nav').className = sc ? 'sc' : '';
+  $('#nav').innerHTML = sc || '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' unread notifications' : '1 unread notification'}"></b>` : ''}</a>`).join('');
+  bosse(sc ? here : menu); if (same && STILL[p]) return;
   if (!same) passe = shown ? sens(p, here) : (fil.push(here), null); else if (onglet && performance.now() - onglet.t < 1500) passe = { ...onglet, t: 0, y: 0 }; onglet = null;
   const [dp, da] = shown.split('/'), cq = !same && ['serie', 'film'].includes(dp) && cible(), quitte = cq ? { id: dp[0] + da, r: cq.getBoundingClientRect() } : null;
   if (!same && MENUS.includes(dp)) COTES[shown] = { pos: Object.fromEntries([...main.querySelectorAll('[data-rail]')].map((r) => [r.dataset.rail, r.scrollLeft])), coulisse, n: [...RAILS].map(([k, x]) => [k, x.n]) };

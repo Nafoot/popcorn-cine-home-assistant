@@ -40,14 +40,16 @@ await f.click('text=Continuer'); await f.fill('#u-plex', 'http://plex.test'); aw
 await f.click('text=Continuer'); await f.click('.sc-c:has-text("Télé du salon")'); await f.waitForSelector('.sc-c[aria-pressed=true]:has-text("salon")'); assert.equal(await f.locator('.sc-c').count(), 3); assert.match(await f.locator('.sc-c').first().innerText(), /salon/); await shot('06-tele');
 await f.click('text=Continuer'); await f.waitForSelector('#pr-f'); await f.selectOption('#pr-f', '4'); await wait(300); await shot('07-qui'); await f.click('text=Terminer'); await shot('08-pret'); await f.click('text=Activer Séance'); await f.waitForSelector('.sc-page h2');
 await f.waitForSelector('text=57 %').catch(() => {}); await until(() => f.locator('.sc-page .row').count(), 'page Séance'); await shot('09-seance');
+assert.equal(await f.locator('#nav.sc a:visible').count(), 6); assert.equal(await f.locator('#nav a[href="#/films"]').count(), 0); await f.click('#nav a[href="#/seance/demandes"]'); await f.waitForSelector('.sc-page h2:has-text("Demandes")'); await shot('09b-demandes');
+await f.click('.entete .sc-cine'); await f.waitForSelector('#nav:not(.sc) a[href="#/films"]'); await shot('09c-cine'); await f.click('.entete .raccourci[href="#/seance"]'); await f.waitForSelector('#nav.sc'); // aller et retour entre les deux
 e = (await call('/api/seance')).v; assert.equal(e.on, true); assert.equal(e.profils.f, 4); assert.doesNotMatch(JSON.stringify(e), /cle-1234/); // jamais une clé
 const eB = (await call('/api/seance', undefined, B)).v; assert.equal(eB.peut, true); assert.doesNotMatch(JSON.stringify(eB), /\.test/);
 await refus({ do: 'service', nom: 'radarr', url: 'http://ailleurs.test' }, /Colle la clé/); // la clé gardée ne part pas vers une autre adresse
 
 // états
 const T = (await call('/api/seance/titres')).v.titres; assert.deepEqual(['f1', 'f2', 'f3', 'f4', 'f5', 's5', 's2', 's3', 's8'].map((k) => T[k].st), ['nas', 'nas', 'attend', 'cherche', 'dl', 'partiel', 'nas', 'dl', 'demande']); assert.equal(T.f5.pct, 43); assert.match(T.f1.t, /^Film/); assert.equal(T.f2.q, '4K');
-await f.click('[data-a=sctab][data-v=nas]'); await f.waitForSelector('.sc-page .grid .card'); await shot('10-nas'); await f.fill('#scq', 'zzz'); await f.waitForSelector('text=Aucun titre.'); await f.fill('#scq', ''); await wait(400);
-await f.click('[data-a=sctab][data-v=disque]'); await f.waitForSelector('.sc-d'); assert.match(await f.innerText('.sc-d'), /1\s?240 Go libres/); assert.equal(await f.locator('.sc-d').count(), 1);
+await f.click('#nav a[href="#/seance/nas"]'); await f.waitForSelector('.sc-page .grid .card'); await shot('10-nas'); await f.fill('#scq', 'zzz'); await f.waitForSelector('text=Aucun titre.'); await f.fill('#scq', ''); await wait(400);
+await f.click('#nav a[href="#/seance/disque"]'); await f.waitForSelector('.sc-d'); assert.match(await f.innerText('.sc-d'), /1\s?240 Go libres/); assert.equal(await f.locator('.sc-d').count(), 1);
 
 // fiches : lire sur la télé, demander un film, une saison
 await to('film/1'); await f.waitForSelector('.sc-f'); await shot('11-film-nas'); await f.click('.sc-f .souche'); await until(() => /télé androidtv.*Fmetadata%2F501/.test(said), 'lecture'); await until(() => /keyevent 23/.test(said), 'touche OK');
@@ -72,7 +74,7 @@ await to('film/6'); await f.click('.sc-f .go'); await f.click('text=Supprimer du
 await call('/api/seance', { do: 'supprimer', id: 's2', s: 1 }); await until(() => /PUT \/api\/v3\/series\/2 .*DELETE \/api\/v3\/episodefile\/bulk \{"episodeFileIds":\[11\]\}/s.test(said), 'suppression d’une saison');
 await call('/api/seance', { do: 'reglage', qui: 'admins' }); await refus({ do: 'demander', id: 'f8' }, /administrateurs/, B); assert.equal((await call('/api/seance', undefined, B)).v.peut, false);
 
-if (SHOTS) { const [q, g] = await visit(1280, 860); for (const [h, n] of [['seance', '30-pc-seance'], ['serie/5', '31-pc-serie'], ['decouvrir', '32-pc-decouvrir']]) { await g.evaluate((x) => { location.hash = '#/' + x; }, h); await wait(1500); await q.screenshot({ path: `${SHOTS}/${n}.png` }); } }
+if (SHOTS) { const [q, g] = await visit(1280, 860); for (const [h, n] of [['seance', '30-pc-seance'], ['branchement', '33-pc-reglages'], ['serie/5', '31-pc-serie'], ['decouvrir', '32-pc-decouvrir']]) { await g.evaluate((x) => { location.hash = '#/' + x; }, h); await wait(1500); await q.screenshot({ path: `${SHOTS}/${n}.png` }); } }
 // désactivée : tout disparaît, les réglages restent
 await to('branchement'); await f.click('text=Désactiver Séance'); await f.waitForSelector('text=Tout est branché'); assert.equal(await f.locator('#nav a[href="#/seance"]').count(), 0); await to('film/1'); assert.equal(await f.locator('.sc-f').count(), 0);
 assert.deepEqual(errors, []); await br.close(); ha.close(); console.log('Séance : ok'); process.exit(0);

@@ -73,7 +73,7 @@ const RAW = {
   'phone.js': [["iso_3166_1 === 'FR'", "iso_3166_1 === 'US'", 1], ["ListFormat('fr')", "ListFormat('en')", 1]],
   'images.js': [["'trop lourde'", "'too large'", 0]],
   'seance-app.js.txt': [
-    ["'encore ' + encore(x.time)", "encore(x.time) + ' left'", 2], ["${go(d.libre)} libres", "${go(d.libre)} free", 1], ["pl(l.length, 'titre')", "pl(l.length, 'title')", 1], ["localeCompare(b.t, 'fr')", "localeCompare(b.t, 'en')", 1], [">Demander<", ">Request<", 0], ["Demander${film", "Request${film", 1], ["<h2>Demander ${", "<h2>Request ${", 1], ["<small>Relancer", "<small>Retry", 1], ["? 'Terminer'", "? 'Finish'", 1], ["['cours', 'En cours']", "['cours', 'In progress']", 1],
+    ["'encore ' + encore(x.time)", "encore(x.time) + ' left'", 2], ["${go(d.libre)} libres", "${go(d.libre)} free", 1], ["pl(l.length, 'titre')", "pl(l.length, 'title')", 1], ["localeCompare(b.t, 'fr')", "localeCompare(b.t, 'en')", 1], [">Demander<", ">Request<", 0], ["Demander${film", "Request${film", 1], ["<h2>Demander ${", "<h2>Request ${", 1], ["<small>Relancer", "<small>Retry", 1], ["? 'Terminer'", "? 'Finish'", 1], ["'sccours', 'En cours']", "'sccours', 'In progress']", 1],
     ["pl(r.sais.length, 'saison')", "pl(r.sais.length, 'season')", 1],
   ],
   'ia.js': [
@@ -118,7 +118,7 @@ function english(file, src, html) {
   if (html) return out;
   // ponctuation des morceaux restants
   const again = segments.quasis(out); let res = '', p = 0; for (const [a, b] of again) { const q = out.slice(a, b), f = typo(q); if (f !== q) { res += out.slice(p, a) + f; p = b; } } res += out.slice(p);
-  for (const { text } of segments(res)) if (FRENCH.test(text.replaceAll('Popcorn Ciné', '').replaceAll('Séance', '')) && !names.has(text) && !/^(SELECT|INSERT|UPDATE|DELETE|WITH|>|AND|WHEN) ?|FROM |WHERE |a_voir|OR t\.st/.test(text)) suspects.push(`${file} : ${text}`);
+  for (const { text } of segments(res)) if (FRENCH.test(text.replaceAll('Popcorn Ciné', '').replaceAll('Séance', '').replace(/^Ciné$/, '')) && !names.has(text) && !/^(SELECT|INSERT|UPDATE|DELETE|WITH|>|AND|WHEN) ?|FROM |WHERE |a_voir|OR t\.st/.test(text)) suspects.push(`${file} : ${text}`);
   return res;
 }
 
