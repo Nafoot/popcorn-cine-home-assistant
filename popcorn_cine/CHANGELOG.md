@@ -1,5 +1,20 @@
 # Changelog
 
+## 2.0.0
+
+- New: Séance, an optional part of the app, off by default. Connected to your own Seerr, Radarr and Sonarr, it shows what is in your library, lets you request a movie or seasons, follows downloads and arrivals, and helps you make room. With Plex, it can also start a title on your TV. An administrator turns it on in Profile, Settings.
+- Séance has its own colors and menu. A ticket takes you there, another brings you back.
+- Same gestures everywhere: swipe right to mark as watched, left to remove, always with a confirmation. The ticket folds like an accordion; it still crumples in Discover.
+- “You’re waiting for them” is smaller, and shows only shows or only movies depending on the tab.
+- Shaking your phone makes the snow fall more easily, and Settings tells you why when it can’t.
+- If you leave Séance off, your tracking and settings stay as they were.
+- Nouveau : Séance, une partie facultative de l'appli, éteinte au départ. Reliée à tes propres Seerr, Radarr et Sonarr, elle montre ce que tu as déjà, permet de demander un film ou des saisons, suit les téléchargements et les arrivées, et aide à faire de la place. Avec Plex, elle peut aussi lancer un titre sur la télé. Un administrateur l'active dans Profil, Réglages.
+- Séance a ses propres couleurs et son menu. Un ticket t'y emmène, un autre te ramène.
+- Mêmes gestes partout : glisser à droite pour marquer comme vu, à gauche pour enlever, toujours avec une confirmation. Le ticket se plie en accordéon ; il se froisse encore dans Découvrir.
+- « Tu les attends » prend moins de place, et montre seulement les séries ou seulement les films selon l'onglet.
+- Secouer le téléphone fait tomber la neige plus facilement, et les réglages disent pourquoi quand ce n'est pas possible.
+- Si tu laisses Séance éteinte, ton suivi et tes réglages restent comme avant.
+
 ## 0.27.0
 
 - If your account is synced with your online app, your online friends now appear in Community, next to the other accounts of your home: what they watch, their statistics, recommendations, reactions, requests and movie nights for two. Only your account sees them, and nothing about them is stored in Home Assistant.

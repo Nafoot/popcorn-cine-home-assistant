@@ -1,8 +1,8 @@
 name: Popcorn Ciné
-version: "0.27.0"
+version: "2.0.0"
 slug: popcorn_cine
 url: https://github.com/Nafoot/popcorn-cine-home-assistant
-description: Track movies and TV shows, with automatic check-off from Plex, Jellyfin or Emby
+description: Track movies and TV shows, check them off from Plex, Jellyfin or Emby, and request them with Seerr, Radarr and Sonarr
 arch:
   - aarch64
   - amd64

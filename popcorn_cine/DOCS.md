@@ -14,6 +14,21 @@ Each Home Assistant account has its own tracking. The language follows your brow
 
 In Profile, Settings, “Connect a player”, create your address and paste it into Plex (Plex Pass required), Jellyfin, Emby (Premiere required) or Tautulli. The player must be able to reach Home Assistant on port 8377.
 
+## Séance: request, follow, watch (optional)
+
+Séance is off by default. An administrator of Home Assistant turns it on in Profile, Settings, “Turn on Séance”, and the app guides you:
+
+1. **Downloads (required):** address and API key of Seerr, Radarr and Sonarr. Each one is checked right away. Seerr must already be linked to your Radarr and Sonarr.
+2. **Media server:** Plex, Jellyfin or Emby. Needed only to start a title on your TV.
+3. **TV:** a player that Home Assistant already knows. With Plex, choose your Android TV (Android Debug Bridge integration) if you have one: the app opens Plex by itself. A player from the Plex integration works only while Plex is open on the TV. With Jellyfin, choose a player from the Jellyfin integration; this has not been tried on a real TV yet, so please tell us how it goes. Starting a title with Emby is not available.
+4. **Who and which quality:** everyone at home or administrators only, and the quality used for requests.
+
+Use addresses that Home Assistant can reach, such as `http://192.168.1.20:7878`, not `localhost`.
+
+The Séance ticket at the top, or in the side menu, opens its own pages: In progress, Requests, NAS (everything Radarr and Sonarr have), Storage and Settings. The yellow Ciné ticket brings you back. On any list, swipe right to mark as watched, and left to remove. Removing always asks first. Deleting files, cancelling a download and withdrawing a request are for administrators.
+
+Popcorn Ciné finds and downloads nothing by itself: it passes your requests to your own services, and you are responsible for what you do with them. Your addresses and keys are kept in the app’s data, so also in your Home Assistant backups, and are never sent to the browser of someone who is not an administrator. The keys are never shown again to anyone.
+
 ## Notifications on your phone
 
 In Profile, Settings, “Manage notifications”, turn on “Tell me about releases”, then choose the devices, what you get (new episodes, movie releases, movies arriving on your streaming services, people you follow, a reminder the day before) and the time. You get one notification a day at most, and nothing on days without releases. Devices are the ones that use the Home Assistant app with notifications allowed. Each account has its own settings, and can pick any device of the home.
@@ -78,6 +93,21 @@ Chaque compte Home Assistant a son propre suivi.
 ### Lecteurs vidéo
 
 Dans Profil, Réglages, « Connecter un lecteur », crée ton adresse et colle-la dans Plex (Plex Pass nécessaire), Jellyfin, Emby (Premiere nécessaire) ou Tautulli. Le lecteur doit pouvoir joindre Home Assistant sur le port 8377.
+
+### Séance : demander, suivre, regarder (facultatif)
+
+Séance est éteinte au départ. Un administrateur de Home Assistant l’active dans Profil, Réglages, « Activer Séance », puis l’appli te guide :
+
+1. **Téléchargements (nécessaire) :** adresse et clé API de Seerr, Radarr et Sonarr. Chaque service est vérifié aussitôt. Seerr doit déjà être relié à ton Radarr et à ton Sonarr.
+2. **Serveur vidéo :** Plex, Jellyfin ou Emby. Il sert seulement à lancer un titre sur la télé.
+3. **Télé :** un lecteur que Home Assistant connaît déjà. Avec Plex, choisis ton Android TV (intégration Android Debug Bridge) si tu en as une : l’appli ouvre Plex toute seule. Un lecteur de l’intégration Plex marche seulement quand Plex est ouvert sur la télé. Avec Jellyfin, choisis un lecteur de l’intégration Jellyfin ; ce n’est pas encore essayé sur une vraie télé, tes retours sont bienvenus. Lancer un titre avec Emby n’est pas possible.
+4. **Qui et quelle qualité :** toute la maison ou seulement les administrateurs, et la qualité utilisée pour les demandes.
+
+Utilise des adresses que Home Assistant peut joindre, comme `http://192.168.1.20:7878`, pas `localhost`.
+
+Le ticket Séance, en haut ou dans le menu de côté, ouvre ses propres pages : En cours, Demandes, NAS (tout ce que Radarr et Sonarr possèdent), Espace et Réglages. Le ticket jaune Ciné te ramène. Dans les listes, glisse à droite pour marquer comme vu, et à gauche pour enlever. Une confirmation est toujours demandée. Supprimer des fichiers, annuler un téléchargement et retirer une demande sont réservés aux administrateurs.
+
+Popcorn Ciné ne cherche et ne télécharge rien elle-même : elle transmet tes demandes à tes propres services, et tu es responsable de l’usage que tu en fais. Tes adresses et tes clés sont gardées dans les données de l’appli, donc aussi dans tes sauvegardes Home Assistant. Les adresses ne sont montrées qu’aux administrateurs, et les clés ne sont plus jamais affichées.
 
 ### Notifications sur le téléphone
 

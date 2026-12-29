@@ -56,6 +56,7 @@ let calBtn = () => ''; // redéfini par calendrier-app.js : bouton en haut de «
 let triBtn = () => '', tri = () => {}, repris = () => ''; // redéfinis par tri-app.js : bouton du tri des séries oubliées, réponse à une carte, jour où une série a été reprise
 let souvBtn = () => '', souvenir = () => null; // redéfinis par bilan-app.js : ticket d'un film ou d'une saison terminés, à partager
 let emois = () => '', reactions = () => ''; // redéfinis par people-app.js : réactions des proches sur le ticket et sur la fiche d'un épisode
+let nas = { affiche: () => '', ticket: () => '', fiche: () => '', saison: () => '', ligne: () => '', episode: () => '', reglage: () => '', menu: () => '', cote: () => 0, geste: () => '', reste: () => '' }; // redéfinis par seance-app.js : la partie Séance, facultative
 let bilan = () => null, bilanBtn = () => ''; // redéfinis par bilan-app.js : chiffres d'une année sans les titres cochés d'un coup, et bouton du profil
 let coulisses = () => ''; // redéfini par effets-app.js, en ligne seulement : la liste des effets, pour le propriétaire
 let publish = () => {}; // redéfini par people-app.js : dépose le résumé montré aux proches
@@ -220,7 +221,7 @@ async function askState() {
   asking2--; askState();
 }
 new MutationObserver(() => document.querySelectorAll('#main [data-st]').forEach((x) => { if (!asked.has(x.dataset.st)) near.observe(x.parentElement); })).observe($('#main'), { childList: true, subtree: true });
-const card = (r) => `<a class="card" href="${link(r.id)}">${poster(r.poster, r.title, 342, S.tracks[r.id] && S.tracks[r.id].st !== 'off', etat(r.id) + (r.bar || ''))}<span>${esc(r.title)}</span><small>${esc(r.sub || r.year)}</small></a>`;
+const card = (r) => `<a class="card" href="${link(r.id)}">${poster(r.poster, r.title, 342, S.tracks[r.id] && S.tracks[r.id].st !== 'off', etat(r.id) + (r.bar || '') + nas.affiche(r.id))}<span>${esc(r.title)}</span><small>${esc(r.sub || r.year)}</small></a>`;
 const mine = (id) => { const m = meta(id) || {}; return { id, title: m.title || 'Chargement…', poster: m.poster, year: m.year }; };
 // Longues listes : le haut de la page est dessiné tout de suite, la suite s'ajoute par petits paquets une fois la page arrivée.
 let place = Infinity, SUITES = [], suiteId = 0;
@@ -247,11 +248,13 @@ const seg = (a, list, cur) => `<div class="seg">${list.map(([v, l]) => `<button 
 const pill = (a, v, l, on) => `<button class="pill" data-a="${a}" data-v="${esc(v)}" aria-pressed="${!!on}">${esc(l)}</button>`;
 // barre du haut (logo et raccourcis sur téléphone), taille de la page, tickets
 const HAUT = [['explorer', 'Explorer'], ['assistant', 'Assistant IA'], ['notifications', 'Notifications']];
-const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné" data-a="tombe" style="cursor:pointer"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
+const haut = (mid, more = '') => `<header class="entete${more}"><span class="marque" role="img" aria-label="Popcorn Ciné" data-a="tombe" style="cursor:pointer"></span>${mid}${HAUT.filter(([p]) => !S.guest || p !== 'assistant').map(([p, l]) => `<a class="raccourci" href="#/${p}" aria-label="${l}"${route()[0] === p ? ' aria-current="page"' : ''}>${dessin(p)}${p === 'seance' ? `<small>${l}</small>` : ''}${p === 'notifications' && enAttente() ? '<b></b>' : ''}</a>`).join('')}</header>`;
 const size = () => { const z = +pref.get('taille', 120); return z >= 90 && z <= 170 ? z : 120; };
 const setSize = () => document.documentElement.style.setProperty('--p', size() / 120);
 const sizer = () => `<label class="taille"><span aria-hidden="true">A</span><input id="taille" type="range" min="90" max="170" step="5" value="${size()}" aria-label="Taille de la page" aria-valuetext="${size()} %"><b aria-hidden="true">A</b></label>`;
 const caseOk = `<span class="case">${ico('case')}</span>`;
+// Ce que fait un ticket glissé vers la gauche (voir GESTES) ; sans geste, il ne se plie pas.
+const oter = (q, id, d = {}) => ` data-oter="${id}" data-q="${q}"${Object.entries(d).map(([k, v]) => ` data-${k}="${v}"`).join('')}`;
 const stub = (id, s, e, on, label) => `<button class="souche" data-a="tick" data-id="${id}" data-s="${s}" data-e="${e}" aria-pressed="${on}" aria-label="${label}">${caseOk}</button>`;
 let fresh = ''; // le titre dont le prochain ticket vient d'arriver
 const waiting = (r) => r.e ? `<p class="empty">${esc(r.e.message)}. <button class="btn link" data-a="retry">Réessayer</button></p>` : '<p class="empty">Chargement…</p>';
@@ -262,7 +265,7 @@ const scores = (key) => `<div class="scores" role="group" aria-label="Ta note su
 let U = { time: 'see', grid: pref.get('grid', false), shut: {}, disc: pref.get('disc', 's'), q: '', filter: null, act: 'feed', actF: '', ftab: null, open: {}, chart: null, more: 0 };
 const pages = {};
 
-const filmInfo = (m) => `<span class="info"><b>${esc(m.title)}</b><span class="code">${[m.year, dur(m.rt)].filter(Boolean).join(' · ')}</span><span class="muted small">${esc((m.genres || []).slice(0, 2).join(', '))}</span></span>`;
+const filmInfo = (m, plus = '') => `<span class="info"><b>${esc(m.title)}</b><span class="code">${[m.year, dur(m.rt)].filter(Boolean).join(' · ')}${plus}</span><span class="muted small">${esc((m.genres || []).slice(0, 2).join(', '))}</span></span>`;
 function listPage(film) {
   const ids = tracked(film ? 'f' : 's'), rows = []; let groups;
   const ready = ids.filter(meta);
@@ -283,13 +286,13 @@ function listPage(film) {
     const m = meta(id), soon = U.time === 'soon', x = film ? null : soon ? rows.p[id].soon : rows.p[id].next, left = film ? 0 : rows.p[id].left.length;
     if (soon) {
       const date = film ? m.date : x.air, n = date ? until(date) : null, d = date && local(date), f = (o) => d.toLocaleDateString('fr-FR', o);
-      return `<div class="row seance" data-oter="${id}"><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>à venir'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Demain' : `Dans ${n} jours`}${film ? '' : ' · ' + esc(x.name)}</span></span></a>${film || x.e === 1 ? etoile(id) : ''}</div>`;
+      return `<div class="row seance"${oter('suivi', id)}><span class="date">${d ? `${f({ weekday: 'short' })}<b>${d.getDate()}</b>${f({ month: 'short' })}` : 'date<br>à venir'}</span><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span class="info"><b>${esc(m.title)}</b><span class="small">${film ? esc([m.year, dur(m.rt)].filter(Boolean).join(' · ')) : `${code(x.s, x.e)}${chip(m.status)}`}</span><span class="muted small">${n === null ? '' : n === 1 ? 'Demain' : `Dans ${n} jours`}${film ? '' : ' · ' + esc(x.name)}</span></span></a>${film || x.e === 1 ? etoile(id) : ''}</div>`;
     }
-    return `<div class="row billet${fresh === id ? ' neuf' : ''}" data-oter="${id}"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}</span><span class="muted small">${x.e === 1 ? '<span class="new">Nouveau</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Marquer ' + esc(m.title) + ' comme vu' : `Cocher ${code(x.s, x.e)} de ${esc(m.title)}`)}</div>`;
+    return `<div class="row billet${fresh === id ? ' neuf' : ''}"${oter('suivi', id)}><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m, nas.ticket(id, 0, 0)) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(x.s, x.e)}${left > 1 ? ` <small>+${left - 1}</small>` : ''}${chip(m.status)}${nas.ticket(id, x.s, x.e)}</span><span class="muted small">${x.e === 1 ? '<span class="new">Nouveau</span> ' : ''}${esc(x.name)}${x.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, x?.s || 0, x?.e || 0, false, film ? 'Marquer ' + esc(m.title) + ' comme vu' : `Cocher ${code(x.s, x.e)} de ${esc(m.title)}`)}</div>`;
   };
   // déchirés aujourd'hui : touche un talon pour décocher
   const done = []; if (U.time === 'see' && !U.grid) for (let i = S.watches.length - 1; i >= 0 && done.length < 5 && dayOf(S.watches[i][4]) === today(); i--) { const w = S.watches[i]; if ((w[1][0] === 'f') === film && meta(w[1]) && !done.some((y) => y[1] === w[1] && y[2] === w[2] && y[3] === w[3])) done.push(w); }
-  const torn = ([, id, a, b]) => { const m = meta(id), x = film ? null : eps(m).find((y) => y.s === a && y.e === b); return `<div class="row billet vu fini"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(a, b)}${chip(m.status)}</span><span class="muted small">${esc(x?.name || '')}${x?.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, a, b, true, `Décocher ${film ? '' : code(a, b) + ' de '}${esc(m.title)}`)}</div>`; };
+  const torn = ([, id, a, b]) => { const m = meta(id), x = film ? null : eps(m).find((y) => y.s === a && y.e === b); return `<div class="row billet vu fini"${oter('vu', id, { s: a, e: b })}><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${film ? filmInfo(m) : `<span class="info"><b>${esc(m.title)}</b><span class="code">${code(a, b)}${chip(m.status)}</span><span class="muted small">${esc(x?.name || '')}${x?.rt ? ' · ' + dur(x.rt) : ''}</span></span>`}</a>${stub(id, a, b, true, `Décocher ${film ? '' : code(a, b) + ' de '}${esc(m.title)}`)}</div>`; };
   groups = groups.filter((g) => g[1].length);
   const wait = ids.length - ready.length;
   const days = film ? 0 : streak(), head = ([l, g]) => `<button class="group" data-a="shut" data-v="${l}" aria-expanded="${!U.shut[l]}">${l} · ${g.length}</button>`, list = ([l, g]) => U.shut[l] ? '' : U.grid ? grid(g.map(mine)) : `<div class="rows">${lot(g, row, innerWidth < 761 ? 48 : 24)}</div>`;
@@ -308,7 +311,7 @@ const jourDe = (id) => { const m = meta(id); return id[0] === 'f' ? m.date || ''
 const attendable = (id) => { const m = meta(id), d = m && jourDe(id); return !!m && (id[0] === 'f' ? !seen(id) && (!d || d >= today()) : !!d || !['Ended', 'Canceled'].includes(m.status)); };
 const attendus = (k = '') => (S.lists.attendus?.items || []).map((x) => x.id).filter((id) => (!k || id[0] === k) && S.tracks[id] && S.tracks[id].st !== 'off' && attendable(id)).sort((a, b) => (jourDe(a) || '9') < (jourDe(b) || '9') ? -1 : 1);
 const decompte = (d) => { const n = d ? until(d) : -1; return n < 0 ? 'Date à venir' : n === 0 ? 'Aujourd’hui' : n === 1 ? 'Demain' : 'J-' + n; };
-const compteur = (k) => { const l = attendus(k); return l.length ? `<h2>Tu les attends</h2><div class="comptes" data-rail="comptes${k || ''}">${l.map((id) => { const d = jourDe(id), m = meta(id); return `<a class="compte" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span><b class="${d ? '' : 'flou'}">${decompte(d)}</b><strong>${esc(m.title)}</strong>${d ? `<small>${esc(frDate(d))}</small>` : ''}</span></a>`; }).join('')}</div>` : ''; };
+const compteur = (k) => { const l = attendus(k); return l.length ? `<h2>Tu les attends</h2><div class="comptes" data-rail="comptes${k || ''}">${l.map((id) => { const d = jourDe(id), m = meta(id); return `<a class="compte" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span><span><strong>${esc(m.title)}</strong><span><b class="${d ? '' : 'flou'}">${decompte(d)}</b>${d ? `<small>${esc(frDate(d))}</small>` : ''}</span></span></a>`; }).join('')}</div>` : ''; };
 const etoile = (id) => { const on = attendu(id); return `<button class="round etoile" data-a="attend" data-id="${id}" aria-pressed="${on}" aria-label="Compte à rebours pour ${esc(meta(id).title)}">${ico('star', on)}</button>`; };
 const attendBtn = (id) => meta(id) && attendable(id) ? `<button class="btn attendre" data-a="attend" data-id="${id}" aria-pressed="${attendu(id)}">${ico('star', attendu(id))}${attendu(id) ? 'Tu l’attends · ' + decompte(jourDe(id)) : id[0] === 'f' ? 'J’attends ce film' : 'J’attends la prochaine saison'}</button>` : '';
 const byDelay = (l, d) => [['Demain', l.filter((x) => d(x) === 1)], ['Cette semaine', l.filter((x) => d(x) > 1 && d(x) < 8)], ['Plus tard', l.filter((x) => d(x) >= 8 && d(x) < 1e6)], ['Date à venir', l.filter((x) => d(x) >= 1e6)]];
@@ -609,14 +612,22 @@ const letGo = (ev) => {
 document.addEventListener('pointerup', letGo); document.addEventListener('pointercancel', letGo);
 document.addEventListener('click', (ev) => { if (moved && ev.target.closest?.('.swipe,[data-oter]')) { ev.preventDefault(); ev.stopPropagation(); } moved = false; }, true);
 
-// Listes Séries et Films : glisser un ticket à gauche l'enlève du suivi. Il se plie en accordéon sous le doigt ; ce qui est déjà vu reste dans l'historique.
+// Un ticket glissé à gauche se plie en accordéon sous le doigt, puis une question confirme ce qui va être enlevé. Sans réponse, il se déplie.
 // Glisser à droite coche : la souche se déchire de haut en bas sous le doigt.
+// mot : écrit derrière le ticket ; fait : agit, et rend false en cas d'échec ; la ligne reste en place avec `garde`.
+const GESTES = {
+  suivi: ({ oter: id }) => ({ mot: 'Enlever', titre: 'Enlever de ton suivi ?', nom: meta(id).title, texte: 'Ce que tu as déjà vu reste dans ton historique.' + nas.reste(id), bouton: 'Enlever', fait: () => commit([trackOp(id, { st: 'off' })], meta(id).title + ' : retiré de ton suivi', [trackOp(id)]) }),
+  vu: ({ oter: id, s, e, w }) => {
+    const l = w ? S.watches.filter((x) => w.split(',').includes(x[0])) : seen(id, +s, +e) || [], n = mine(id).title, c = l.length && l[0][2] && l.every((x) => x[2] === l[0][2] && x[3] === l[0][3]) ? ' ' + code(l[0][2], l[0][3]) : '';
+    return { mot: 'Décocher', titre: l.length > 1 && w ? 'Retirer ces visionnages ?' : 'Retirer ce visionnage ?', nom: n + c, texte: 'Il ne comptera plus dans ton historique ni dans tes statistiques.' + nas.reste(id), bouton: 'Retirer', garde: !w && !!document.querySelector('.fiche'), fait: () => { if (l.length) unmark(id, l, n + c + ' : décoché'); } };
+  },
+};
 const PLIS = 10, LACHE = 90;
-let prise = null, revient = ''; // `revient` : titre enlevé, dont le ticket se déplie si on annule
-function plier(el) {
+let prise = null, attente = null, revient = ''; // `revient` : titre enlevé, dont le ticket se déplie si on annule
+function plier(el, dit = '') {
   const box = document.createElement('div'); box.className = 'accordeon'; box.inert = true;
   for (let i = 0; i < PLIS; i++) { const b = document.createElement('div'), c = el.cloneNode(true); c.removeAttribute('data-oter'); c.style.left = -i * 100 + '%'; b.append(c, document.createElement('i')); box.append(b); }
-  const mot = document.createElement('span'); mot.textContent = 'Enlever'; el.classList.add('plie'); el.append(box, mot); return box;
+  const mot = document.createElement('span'); mot.textContent = dit; el.classList.add('plie'); el.append(box, mot); return box;
 }
 function accordeon(el, p) { // 0 : à plat ; 1 : entièrement plié contre le bord gauche
   const c = 1 - p * .94, z = Math.sqrt(1 - c * c), l = el.querySelector('.accordeon').children, w = l[0].offsetWidth, k = z * 13;
@@ -625,16 +636,18 @@ function accordeon(el, p) { // 0 : à plat ; 1 : entièrement plié contre le bo
 const aPlat = (el) => { el.classList.remove('plie', 'lache'); el.querySelectorAll(':scope>.accordeon,:scope>span:last-child:not(.date)').forEach((x) => x.remove()); };
 function plierVers(el, from, to, ms, then) { const t0 = performance.now(), step = () => { const q = Math.min(1, (performance.now() - t0) / ms); accordeon(el, from + (to - from) * (1 - (1 - q) ** 2)); if (q < 1) requestAnimationFrame(step); else then(); }; step(); }
 function deplier(el) { if (still()) return; swiping = true; plier(el); plierVers(el, 1, 0, 450, () => { aPlat(el); endSwipe(); }); }
-function enlever(el, p) {
-  const id = el.dataset.oter, fin = () => { revient = id; endSwipe(); };
-  commit([trackOp(id, { st: 'off' })], meta(id).title + ' : retiré de ton suivi', [trackOp(id)]); vibre(FROISSE); // enregistré tout de suite, redessiné une fois plié
-  if (still()) return fin();
-  el.classList.add('lache', 'parti');
-  plierVers(el, p, 1, 380, () => {
-    const o = { duration: 380, delay: 90, easing: 'ease-in', fill: 'forwards' }, h = el.offsetHeight + 'px';
-    el.querySelector('.accordeon').animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-45%,46px) rotate(-24deg)', opacity: 0 }], o);
-    el.animate([{ height: h, minHeight: h }, { height: 0, minHeight: 0 }], { ...o, duration: 220, delay: 290 }).onfinish = fin;
-  });
+function enlever(el, p) { // la page n'est pas redessinée tant que la question est posée
+  const q = GESTES[el.dataset.q](el.dataset), demande = () => { attente = { el, q }; $('#snack').innerHTML = ''; modal(`<h2>${q.titre}</h2><p><b>${esc(q.nom)}</b></p><p class="muted">${q.texte}</p><button class="btn y${q.rouge ? ' sc-x plein' : ''}" data-a="oterok">${q.bouton}</button>`); if (q.rouge) $('.dialog').classList.add('seance'); };
+  vibre(FROISSE); if (still()) { el.style.transform = ''; return demande(); }
+  el.classList.add('lache'); plierVers(el, p, .96, 200, demande);
+}
+function remettre(el) { if (still() || !el.isConnected || !el.querySelector('.accordeon')) return endSwipe(); plierVers(el, .96, 0, 320, () => { aPlat(el); endSwipe(); }); }
+function envoler(el, id, q) {
+  const fin = () => { revient = q === 'suivi' ? id : ''; endSwipe(); }; if (still() || !el.isConnected) return fin();
+  el.classList.add('parti');
+  const o = { duration: 380, easing: 'ease-in', fill: 'forwards' }, h = el.offsetHeight + 'px';
+  el.querySelector('.accordeon').animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-45%,46px) rotate(-24deg)', opacity: 0 }], o);
+  el.animate([{ height: h, minHeight: h }, { height: 0, minHeight: 0 }], { ...o, duration: 220, delay: 200 }).onfinish = fin;
 }
 const LARGEUR = 180; // course du doigt pour une souche entièrement écartée
 function entamer(el) { // les bords déchirés viennent de la feuille de style : on n'en montre que la partie déjà passée
@@ -660,8 +673,8 @@ document.addEventListener('pointermove', (ev) => {
   const { el } = prise, x = ev.clientX - prise.x, dy = Math.abs(ev.clientY - prise.y);
   if (!moved) {
     if (dy > 12 && dy > Math.abs(x)) { prise = null; return; } if (Math.abs(x) < 6 || Math.abs(x) < dy) return; prise.pris = x;
-    prise.oui = x > 0; if (!el.isConnected || prise.oui && !el.querySelector(':scope>.souche[data-a=tick]')) { prise = null; return; }
-    moved = swiping = true; el.setPointerCapture(ev.pointerId); if (!still()) prise.oui ? prise.bords = entamer(el) : plier(el);
+    prise.oui = x > 0; if (!el.isConnected || (prise.oui ? !el.querySelector(':scope>.souche[data-a=tick]:not([aria-pressed=true])') : !GESTES[el.dataset.q])) { prise = null; return; }
+    moved = swiping = true; el.setPointerCapture(ev.pointerId); if (!still()) prise.oui ? prise.bords = entamer(el) : plier(el, GESTES[el.dataset.q](el.dataset).mot);
   }
   const de = x - prise.pris, dx = prise.dx = prise.oui ? Math.max(0, de) : Math.min(0, de);
   if (still()) { el.style.transform = `translateX(${dx}px)`; return; }
@@ -700,14 +713,14 @@ pages.decouvrir = () => {
       + (last.v ? last.v.page < last.v.total_pages ? '<button class="btn" data-a="more">Voir plus</button>' : '' : waiting(last));
   }
   const tr = use(`trending/${tv}/week`);
-  if (!tr.v) return tabs + compteur() + waiting(tr);
+  if (!tr.v) return tabs + compteur(k) + waiting(tr);
   const trend = tr.v.results.map((x) => item(x, k)), hero = trend.find((x) => x.back) || trend[0], plats = use(`watch/providers/${tv}?watch_region=FR`).v?.results || [], genres = use(`genre/${tv}/list`).v?.genres || [];
   const known = tracked(k).filter((id) => S.tracks[id].st === 'on' && meta(id)), seed = known.sort((a, b) => lastWatch(b) > lastWatch(a) ? 1 : -1)[0];
   const rails = [seed && ['Parce que tu suis ' + meta(seed).title, `${kindPath(seed)}?append_to_response=recommendations`, 'recommendations', 'seed'], ['Populaires', discover(k, '')],
     ...(k === 's' ? [['À l’antenne en ce moment', 'tv/on_the_air'], ['Terminées, à dévorer', discover('s', 'with_status=3&vote_count.gte=1000')], ['Les mieux notées', 'tv/top_rated'], ['Les plus attendues', discover('s', `first_air_date.gte=${today()}`)]]
       : [['Au cinéma', 'movie/now_playing?region=FR'], ['Bientôt au cinéma', 'movie/upcoming?region=FR'], ['Les mieux notés', 'movie/top_rated'], ['Les plus attendus', discover('f', `primary_release_date.gte=${today()}`)]])].filter(Boolean);
   const btns = (list, pic) => list.map(([l, v]) => `<button data-a="filter" data-l="${esc(l)}" data-v="${esc(v)}"${pic ? shotOf(k, l, v) : ''}><span>${esc(l)}</span></button>`).join('');
-  return tabs + compteur() + sections(k, [['selection', 'Ta sélection', () => deckView(k, genres)], ['une', 'À la une', () => hero ? `<h2>À la une</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Explorer', () => carousel(k, trend)],
+  return tabs + compteur(k) + sections(k, [['selection', 'Ta sélection', () => deckView(k, genres)], ['une', 'À la une', () => hero ? `<h2>À la une</h2><a class="hero" href="${link(hero.id)}"${bg(hero.back, 1280)}><b>${esc(hero.title)}</b><p>${esc(hero.text)}</p></a>` : ''], ['explorer', 'Explorer', () => carousel(k, trend)],
     ['tendances', 'Tendances cette semaine', () => `<h2>Tendances cette semaine</h2>${rail('trend', trend)}`],
     ['plateformes', 'Plateformes', () => plats.length ? `<h2>Plateformes</h2><div class="plats" data-rail="plats">${plats.slice().sort((a, b) => (a.display_priorities?.FR ?? a.display_priority) - (b.display_priorities?.FR ?? b.display_priority)).slice(0, 14).map((p) => `<button data-a="filter" data-l="${esc(p.provider_name)}" data-v="watch_region=FR&with_watch_providers=${p.provider_id}"><img src="${esc(img(p.logo_path, 92))}" alt="">${esc(p.provider_name)}</button>`).join('')}</div>` : ''],
     ['studios', k === 's' ? 'Chaînes' : 'Studios', () => `<h2>${k === 's' ? 'Chaînes' : 'Studios'}</h2><div class="studios" data-rail="studios">${btns(COMPANIES[k])}</div>`],
@@ -725,8 +738,9 @@ function fiche(id) {
   const year = (d.first_air_date || d.release_date || '').slice(0, 4), info = [year, film ? dur(d.runtime) : pl(d.number_of_seasons || 0, 'saison'), d.genres.map((g) => g.name).slice(0, 3).join(', ')].filter(Boolean).join(' · ');
   const back = d.backdrop_path || d.poster_path, couv = `<header class="couv"${bg(back, 1280)}><nav><button class="round" data-a="back" aria-label="Retour">${ico('left')}</button><button class="round${t?.fav ? ' on' : ''}" data-a="fav" data-id="${id}" aria-pressed="${!!t?.fav}" aria-label="Favori">${ico('heart', t?.fav)}</button><button class="round" data-a="addto" data-id="${id}" aria-label="Ajouter à une liste">${ico('list')}</button></nav><div class="nom"><h1>${esc(title)}</h1>${film ? '' : chip(d.status)}</div><span class="small">${esc(info)}</span></header>`;
   const side = `<section class="side">${poster(d.poster_path, title, 500)}${d.vote_count ? `<span class="small"><b>${d.vote_average.toFixed(1).replace('.', ',')} sur 10</b> <span class="muted">(${d.vote_count.toLocaleString('fr-FR')} votes TMDB)</span></span>` : ''}
-    ${film ? `<div class="billet film${vu ? ' vu' : ''}"><button class="go" data-a="${vu ? 'views' : 'tick'}" data-id="${id}" data-s="0" data-e="0"><span class="still"${bg(d.backdrop_path, 300)}></span><span class="info"><b>${vu ? 'Vu le ' + esc(frDate(dayOf(vu[vu.length - 1][4]))) : 'Marquer comme vu'}</b><span class="muted small">${vu ? 'Changer la date ou revoir' : esc(dur(d.runtime) || year)}</span></span></button>${stub(id, 0, 0, !!vu, vu ? 'Décocher ce film' : 'Déchirer le ticket : film vu')}</div>` : ''}
+    ${film ? `<div class="billet film${vu ? ' vu' : ''}"${oter(vu ? 'vu' : '', id, { s: 0, e: 0 })}><button class="go" data-a="${vu ? 'views' : 'tick'}" data-id="${id}" data-s="0" data-e="0"><span class="still"${bg(d.backdrop_path, 300)}></span><span class="info"><b>${vu ? 'Vu le ' + esc(frDate(dayOf(vu[vu.length - 1][4]))) : 'Marquer comme vu'}</b><span class="muted small">${vu ? 'Changer la date ou revoir' : esc(dur(d.runtime) || year)}</span></span></button>${stub(id, 0, 0, !!vu, vu ? 'Décocher ce film' : 'Déchirer le ticket : film vu')}</div>` : ''}
     <div class="bar"><button class="btn ${on ? 'suivi' : 'y'} grow" data-a="follow" data-id="${id}">${ico(on ? 'ok' : 'plus')}${on ? (film ? 'Dans ma liste' : 'Suivie') : film ? 'Ma liste' : 'Suivre'}</button>${!film && on ? `<button class="btn" data-a="pause" data-id="${id}">${ico(t.st === 'paused' ? 'play' : 'pause')}${t.st === 'paused' ? 'Reprendre' : 'Pause'}</button>` : ''}${conseil(id)}</div>
+    ${nas.fiche(id)}
     ${film ? attendBtn(id) : ''}
     <div class="suite">${film ? '' : attendBtn(id)}${p ? `<div class="box small"><span class="bar"><span class="grow">${state}</span><span class="muted">${p.done}/${p.all.length}</span></span><span class="meter"><i style="width:${p.all.length ? p.done / p.all.length * 100 : 0}%"></i></span>${p.left.length ? `<span class="muted">Reste ${pl(p.left.length, 'épisode')}, ${dur(p.left.reduce((n, x) => n + (x.rt || 0), 0)) || 'durée inconnue'}</span>` : p.soon ? `<span class="muted">Prochain épisode le ${esc(frDate(p.soon.air))}</span>` : ''}</div>` : ''}
     <div>${noteOf(id, 'Ta note')}${scores(id)}${vu ? souvBtn(id, 0) : ''}</div></div></section>`;
@@ -761,8 +775,8 @@ function episodes(id, m, p) {
   const [n, list] = m.seasons.find((x) => x[0] === focus), out = list.filter((e) => aired({ air: e[2] })), full = out.length > 0 && out.every((e) => seen(id, n, e[0])), det = use(`${kindPath(id)}/season/${n}`).v, next = p.next?.s === n ? p.next.e : 0;
   const seats = list.length > 40 ? '' : `<div class="salle"><span class="ecran"></span><div class="rang">${list.map(([e, , air]) => { const w = seen(id, n, e); return `<button class="siege${w ? ' on' : ''}${e === next ? ' next' : ''}" data-a="tick" data-k="siege" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}"${w || aired({ air }) ? '' : ' disabled'}><span>${e}</span></button>`; }).join('')}</div><div class="legende"><span><i style="background:var(--accent)"></i>Vu</span><span><i style="background:#7c66bd"></i>À voir</span><span><i style="border:1px solid #7d7694"></i>Pas encore sorti</span></div></div>`;
   return `<div class="saisons" data-rail="saisons">${m.seasons.map(([k, l]) => { const c = count(k, l); return `<button data-a="open" data-v="${k}" aria-pressed="${k === n}"${c === l.length ? ' class="finie"' : ''}><span>${k ? 'Saison ' + k : 'Épisodes spéciaux'}</span><small>${c}/${l.length}</small></button>`; }).join('')}</div>${seats}
-    <div class="bar cocher">${out.length ? `<button class="btn" data-a="all" data-id="${id}" data-s="${n}">${full ? 'Décocher' : 'Cocher'} ${n ? 'la saison ' + n : 'les épisodes spéciaux'}</button>` : ''}${p.out.length ? `<button class="btn" data-a="all" data-id="${id}">${p.left.length ? 'Tout marquer comme vu' : 'Tout marquer comme non vu'}</button>` : ''}</div>
-    <div class="plan">${list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e), ok = aired({ air }); return `<div class="ep billet${w ? ' vu fini' : ok ? '' : ' attend'}"><button class="go" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 300)}></span><span class="info"><b>${e}. ${esc(title)}</b><span class="muted small">${[frDate(air), dur(rt), w && w.length > 1 && 'vu ' + w.length + ' fois'].filter(Boolean).join(' · ')}</span>${emois(id, n, e)}</span></button>${ok || w ? `<button class="souche check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}">${caseOk}</button>` : '<span class="souche">à<br>venir</span>'}</div>`; }).join('')}</div>
+    <div class="bar cocher">${out.length ? `<button class="btn" data-a="all" data-id="${id}" data-s="${n}">${full ? 'Décocher' : 'Cocher'} ${n ? 'la saison ' + n : 'les épisodes spéciaux'}</button>` : ''}${p.out.length ? `<button class="btn" data-a="all" data-id="${id}">${p.left.length ? 'Tout marquer comme vu' : 'Tout marquer comme non vu'}</button>` : ''}</div>${nas.saison(id, n)}
+    <div class="plan">${list.map(([e, title, air, rt]) => { const w = seen(id, n, e), x = det?.episodes?.find((y) => y.episode_number === e), ok = aired({ air }); return `<div class="ep billet${w ? ' vu fini' : ok ? '' : ' attend'}"${oter(nas.geste(id, n, e) || (w ? 'vu' : ''), id, { s: n, e })}><button class="go" data-a="ep" data-id="${id}" data-s="${n}" data-e="${e}"><span class="still"${bg(x?.still_path, 300)}></span><span class="info"><b>${e}. ${esc(title)}</b><span class="muted small">${[frDate(air), dur(rt), w && w.length > 1 && 'vu ' + w.length + ' fois'].filter(Boolean).join(' · ')}</span>${nas.ligne(id, n, e)}${emois(id, n, e)}</span></button>${ok || w ? `<button class="souche check" data-a="tick" data-id="${id}" data-s="${n}" data-e="${e}" aria-pressed="${!!w}" aria-label="${w ? 'Décocher' : 'Cocher'} ${code(n, e)}">${caseOk}</button>` : '<span class="souche">à<br>venir</span>'}</div>`; }).join('')}</div>
     ${noteOf(id + '/' + n, n ? 'Ta note pour la saison ' + n : 'Ta note')}${scores(id + '/' + n)}${n && list.every((e) => seen(id, n, e[0])) ? souvBtn(id, n) : ''}`;
 }
 pages.serie = (n) => fiche('s' + n);
@@ -783,7 +797,7 @@ pages.activite = () => {
   return `<div>${head}${bar(`<div class="pills">${pill('actF', '', 'Tout', !U.actF)}${pill('actF', 's', 'Épisodes', U.actF === 's')}${pill('actF', 'f', 'Films', U.actF === 'f')}</div>`)}<div class="zone">${[...groups.values()].map((l) => {
     const id = l[0][1], m = mine(id), d = dayOf(l[0][4]), n = until(d), sorted = l.slice().sort((a, b) => a[2] - b[2] || a[3] - b[3]), a = sorted[0], z = sorted[sorted.length - 1], h = d === day ? '' : `<h2>${n === 0 ? 'Aujourd’hui' : n === -1 ? 'Hier' : esc(local(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}</h2>`; day = d;
     const at = new Date(l[0][4]), hour = at.getHours() === 12 && !at.getMinutes() && !at.getSeconds() ? 'vu' : `${at.getHours()} h ${pad(at.getMinutes())}`, r = meta(id) || {}; // midi pile : seule la date est connue
-    return `${h}<div class="row billet vu"><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${id[0] === 'f' ? `<span class="info"><b>${esc(m.title)}</b><span class="code">Film</span><span class="muted small">${esc([dur(r.rt), (r.genres || [])[0]].filter(Boolean).join(' · '))}</span></span>` : `<span class="info"><b>${esc(m.title)}</b><span class="code">${l.length > 1 ? `${code(a[2], a[3])} à ${code(z[2], z[3])}` : code(a[2], a[3])}${chip(r.status)}</span><span class="muted small">${l.length > 1 ? pl(l.length, 'épisode') : esc(eps(r).find((x) => x.s === a[2] && x.e === a[3])?.name || '')}</span></span>`}</a><span class="souche heure">${hour}</span></div>`;
+    return `${h}<div class="row billet vu"${oter('vu', id, { w: l.map((x) => x[0]).join(',') })}><a class="go" href="${link(id)}"><span class="thumb"${bg(m.poster, 185)}></span>${id[0] === 'f' ? `<span class="info"><b>${esc(m.title)}</b><span class="code">Film</span><span class="muted small">${esc([dur(r.rt), (r.genres || [])[0]].filter(Boolean).join(' · '))}</span></span>` : `<span class="info"><b>${esc(m.title)}</b><span class="code">${l.length > 1 ? `${code(a[2], a[3])} à ${code(z[2], z[3])}` : code(a[2], a[3])}${chip(r.status)}</span><span class="muted small">${l.length > 1 ? pl(l.length, 'épisode') : esc(eps(r).find((x) => x.s === a[2] && x.e === a[3])?.name || '')}</span></span>`}</a><span class="souche heure">${hour}</span></div>`;
   }).join('') || '<p class="empty">Ce que tu coches apparaîtra ici.</p>'}${groups.size >= 60 * (U.more + 1) ? '<button class="btn" data-a="more">Voir plus</button>' : ''}</div></div>`;
 };
 pages.liste = (k) => { const l = S.lists[k]; return l ? `<div><div class="bar"><h1 class="grow">${esc(l.name)}</h1><button class="btn link" data-a="unlist" data-v="${esc(k)}">Supprimer</button></div>${l.items.length ? grid(l.items) : '<p class="empty">Liste vide. Ouvre une fiche et touche l’icône de liste.</p>'}</div>` : '<div><p class="empty">Cette liste n’existe plus.</p></div>'; };
@@ -857,14 +871,14 @@ pages.reglages = () => `<div class="setup"><h1>Réglages</h1><div class="box"><l
   <div class="box"><b>Ton anniversaire</b><p class="muted small">Indique-le pour avoir une surprise ce jour-là. Personne d’autre ne voit cette date.</p><div class="bar"><select id="bjour" aria-label="Jour"><option value="">Jour</option>${Array.from({ length: 31 }, (_, i) => `<option${+S.bday.slice(3) === i + 1 ? ' selected' : ''}>${i + 1}</option>`).join('')}</select><select id="bmois" aria-label="Mois"><option value="">Mois</option>${Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}"${+S.bday.slice(0, 2) === i + 1 ? ' selected' : ''}>${new Date(2024, i, 15).toLocaleDateString('fr-FR', { month: 'long' })}</option>`).join('')}</select></div><button class="btn" data-a="bday">Enregistrer</button></div>
   <div class="box"><b>Notifications</b><p class="muted small">Reçois les nouveaux épisodes et les sorties sur ton téléphone, même quand l’appli est fermée.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/telephone">Gérer les notifications</a><button class="btn" data-a="xplats">Choisir mes plateformes</button></div>
   <div class="box"><b>Tableau de bord Home Assistant</b><p class="muted small">Affiche tes prochains épisodes sur une carte, sans ouvrir l’appli.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/carte">Carte pour le tableau de bord</a></div>
-  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Effets de saisons et d’événements</b><small class="muted">Ce choix vaut pour cet appareil.</small></span><i aria-hidden="true"></i></button>${navigator.vibrate ? `<button class="opt" role="switch" data-a="vibre" aria-checked="${pref.get('vibre', true)}"><span class="grow"><b>Vibration</b><small class="muted">Quand un ticket se déchire ou se froisse, et à l’appui long.</small></span><i aria-hidden="true"></i></button>` : ''}${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Autoriser la secousse sur cet iPhone</button>' : ''}${coulisses()}</div>
+  <div class="box"><button class="opt" role="switch" data-a="neige" aria-checked="${pref.get('neige', true)}"><span class="grow"><b>Effets de saisons et d’événements</b><small class="muted">Ce choix vaut pour cet appareil.</small></span><i aria-hidden="true"></i></button>${navigator.vibrate ? `<button class="opt" role="switch" data-a="vibre" aria-checked="${pref.get('vibre', true)}"><span class="grow"><b>Vibration</b><small class="muted">Quand un ticket se déchire ou se froisse, et à l’appui long.</small></span><i aria-hidden="true"></i></button>` : ''}${globalThis.DeviceMotionEvent?.requestPermission ? '<button class="btn" data-a="secousse">Autoriser la secousse</button>' : ''}${neige.capteur() ? `<p class="muted small">${neige.capteur()}</p>` : ''}${coulisses()}</div>
   <div class="box"><b>Langue</b><p class="muted small">Change aussi la langue des titres et le pays des plateformes.</p><div class="pills">${[['fr', 'Français (France)'], ['en', 'English (US)']].map(([v, l]) => `<button class="pill" data-a="lang" data-v="${v}" aria-pressed="${v === document.documentElement.lang}">${l}</button>`).join('')}</div></div>
   <div class="box"><b>Tes données</b><p class="muted small">Choisis le fichier exporté de ton ancienne appli ou de Popcorn Ciné : il est reconnu tout seul.</p><label class="btn y" style="display:flex;align-items:center;justify-content:center;cursor:pointer">Importer tes données<input id="import" type="file" multiple accept=".zip,.csv,.json,application/zip,text/csv,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label><div id="imp" role="status">${impView()}</div>
     <details class="small"><summary>Fichiers acceptés</summary><p class="muted">Popcorn Ciné : le fichier obtenu avec « Exporter tes données ».</p><p class="muted">Suite TV : dans l’appli, Réglages, Données, Exporter mes données, puis le fichier ZIP.</p><p class="muted">TV Time : le fichier ZIP téléchargé avant la fermeture, ou les fichiers de l’extension TV Time Out.</p><p class="muted">Tout est lu sur cet appareil. Le compte et le mot de passe de l’ancienne appli ne sont jamais lus.</p></details>
     <button class="btn" data-a="export">Exporter tes données</button><p class="muted small">Le fichier contient tes titres, tes visionnages datés, tes notes, tes listes, les personnes que tu suis, ton prénom, ton anniversaire, tes images de profil et tes plateformes. Il ne contient ni ton cercle, ni tes réactions, ni tes connexions.</p>
     <p class="small"><b>Copies automatiques</b></p><p class="muted small">L’appli en fait une chaque semaine et garde les quatre dernières.</p><div id="copies">${coView()}</div></div>
   <div class="box"><b>Lecteurs vidéo</b><p class="muted small">Plex, Jellyfin ou Emby cochent tout seuls ce que tu as fini de regarder.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/lecteurs">Connecter un lecteur</a></div>
-  <div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
+  ${nas.reglage()}<div class="box"><b>Appli en ligne</b><p class="muted small">Garde le même suivi ici et dans ta version en ligne de Popcorn Ciné.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/synchro">Synchroniser</a></div>
   <div class="box"><b>Mon cercle</b><p class="muted small">Choisis ce que tes proches voient de ton suivi.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/cercle">Ouvrir mon cercle</a></div>
   ${S.guest ? '' : `<div class="box"><b>Connecter une IA</b><p class="muted small">Claude ou ChatGPT peuvent lire ton suivi et cocher tes épisodes.</p><a class="btn" style="display:flex;align-items:center;justify-content:center;color:inherit;text-decoration:none" href="#/connexion">Voir comment faire</a></div>`}
   ${S.guest ? '' : `<div class="box">${keyForm}</div>`}${credit}</div>`;
@@ -928,7 +942,7 @@ const dessin = (n) => `<svg class="dessin" viewBox="0 0 48 48" aria-hidden="true
 
 // affichage
 const NAV = [['series', 'shows', 'Séries'], ['films', 'films', 'Films'], ['decouvrir', 'find', 'Découvrir'], ['calendrier', 'cal', 'Calendrier'], ['activite', 'act', 'Activité'], ['explorer', 'sliders', 'Explorer'], ['notifications', 'bell', 'Notifications'], ['profil', 'me', 'Profil']];
-const STILL = { reglages: 1, setup: 1 };
+const STILL = { reglages: 1, setup: 1, branchement: 1 };
 let shown = '', queued = false, trail = 0; const TOPS = {}; // où chaque page du menu avait été laissée
 history.scrollRestoration = 'manual'; // l'appli replace elle-même la page
 const MENUS = ['series', 'films', 'decouvrir', 'activite', 'profil', 'liste', 'calendrier'], COTES = {}; // pages où l'on revient à l'endroit quitté, rangées comprises
@@ -941,6 +955,7 @@ document.addEventListener('click', (ev) => { const b = ev.target.closest?.('.seg
 function sens(p, here) { // d'une page du menu à l'autre : de côté ; vers une fiche : par le bas ; retour : par le haut
   const i = NAV.findIndex((x) => x[0] === p), j = NAV.findIndex((x) => x[0] === shown.split('/')[0]), retour = fil[fil.length - 2] === here;
   retour ? fil.pop() : fil.push(here); if (fil.length > 50) fil.shift();
+  const c = nas.cote(here, shown); if (c) return { x: c * 36, y: 0 };
   return i >= 0 && j >= 0 && !shown.split('/')[1] ? { x: i > j ? 36 : -36, y: 0 } : { x: 0, y: retour ? -18 : 26 };
 }
 const charge = () => /^Chargement/.test($('#main>div>p.empty:only-child,#dyn>p.empty:only-child')?.textContent || '');
@@ -1021,7 +1036,7 @@ function couler() {
 addEventListener('scroll', () => { coule ||= requestAnimationFrame(couler); }, { passive: true });
 // Sur téléphone, l'icône de la page ouverte sort de la barre dans une bosse, qui glisse d'une icône à l'autre. Une fiche garde l'icône de la page d'où l'on vient.
 let menu = '', bossu = null;
-function bosse() {
+function bosse(menu) {
   const e = $('#nav [aria-current]'), x = e && innerWidth < 761 && e.offsetWidth ? e.offsetLeft + e.offsetWidth / 2 : null;
   if (x === null) return bossu = null;
   if (!bossu || bossu.m !== menu) bossu = { m: menu, x, de: bossu ? bossu.x - x : 0, t: performance.now() };
@@ -1036,9 +1051,10 @@ function draw() {
   if (S.guest && ['assistant', 'connexion', 'effets'].includes(p)) p = 'series';
   if (!S.hasKey) p = 'setup';
   const here = p + '/' + (a || ''), same = here === shown, news = enAttente();
-  if (NAV.some((x) => x[0] === p)) menu = p;
-  $('#nav').innerHTML = '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' notifications non lues' : '1 notification non lue'}"></b>` : ''}</a>`).join('');
-  bosse(); if (same && STILL[p]) return;
+  if (p !== 'seance' && NAV.some((x) => x[0] === p)) menu = p;
+  const sc = nas.menu(p, a, menu || 'series'); $('#nav').className = sc ? 'sc' : '';
+  $('#nav').innerHTML = sc || '<span class="logo" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + NAV.filter(([r]) => !S.guest || r !== 'assistant').map(([r, i, l]) => `<a href="#/${r}"${HAUT.some((x) => x[0] === r) ? ' class="sup"' : r === 'decouvrir' ? ' class="milieu"' : ''}${r === p ? ' aria-current="page"' : r === menu ? ' aria-current="true"' : ''}>${r === 'profil' ? `<i class="mini"${face('avatar')} aria-hidden="true">${S.pics?.avatar ? '' : esc((S.name || 'M')[0].toUpperCase())}</i>` : r === 'decouvrir' ? '<i class="pot" aria-hidden="true"></i>' : DESSIN[r] ? dessin(r) : ico(i)}<span>${l}</span>${r === 'notifications' && news ? `<b aria-label="${news > 1 ? news + ' notifications non lues' : '1 notification non lue'}"></b>` : ''}</a>`).join('');
+  bosse(sc ? here : menu); if (same && STILL[p]) return;
   if (!same) passe = shown ? sens(p, here) : (fil.push(here), null); else if (onglet && performance.now() - onglet.t < 1500) passe = { ...onglet, t: 0, y: 0 }; onglet = null;
   const [dp, da] = shown.split('/'), cq = !same && ['serie', 'film'].includes(dp) && cible(), quitte = cq ? { id: dp[0] + da, r: cq.getBoundingClientRect() } : null;
   if (!same && MENUS.includes(dp)) COTES[shown] = { pos: Object.fromEntries([...main.querySelectorAll('[data-rail]')].map((r) => [r.dataset.rail, r.scrollLeft])), coulisse, n: [...RAILS].map(([k, x]) => [k, x.n]) };
@@ -1052,7 +1068,7 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Rechercher" placeholder="Rechercher" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Explorer</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Séries'], ['f', 'Films'], ['g', 'Communauté'], ['p', 'Casting']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Rechercher' : U.disc === 'p' ? 'Rechercher un acteur, un réalisateur' : U.disc === 'g' ? 'Rechercher une personne' : 'Rechercher une série, un film';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri', 'branchement'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
   place = Infinity; enchainer(60); $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (!('saisons' in rails)) { const r = $('.saisons'), b = r?.querySelector('[aria-pressed=true]'); if (b) r.scrollLeft = b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; } // la saison ouverte est visible d'emblée
@@ -1069,7 +1085,7 @@ function snack(text, undo, more) {
 }
 let back = null;
 function modal(html) { if (!$('#modal').innerHTML) back = document.activeElement; $('#modal').innerHTML = `<div class="veil"><div class="dialog" role="dialog" aria-modal="true" tabindex="-1">${html}<button class="btn link" data-a="close">Fermer</button></div></div>`; $('.dialog').focus(); }
-function close() { if (!$('#modal').innerHTML) return; $('#modal').innerHTML = ''; if (back?.isConnected) back.focus(); }
+function close() { if (!$('#modal').innerHTML) return; $('#modal').innerHTML = ''; if (back?.isConnected) back.focus(); if (attente) { const { el } = attente; attente = null; remettre(el); } }
 
 // actions
 const nowRow = (id, s, e, at) => [uid(), id, s, e, at || new Date().toISOString()];
@@ -1087,7 +1103,7 @@ function views(id, s, e) {
 }
 function openViews(id, s, e) {
   const m = meta(id), x = s || id[0] === 's' ? use(`${kindPath(id)}/season/${s}`).v?.episodes?.find((y) => y.episode_number === e) : null, ep = m?.seasons?.find((y) => y[0] === s)?.[1].find((y) => y[0] === e);
-  modal(ep ? `${x?.still_path ? `<img class="wide" src="${esc(img(x.still_path, 780))}" alt="">` : ''}<span class="muted small">${code(s, e)} · ${esc(frDate(ep[2]))}</span><h2>${esc(ep[1])}</h2><p class="muted small">${esc(x?.overview || 'Pas de résumé disponible.')}</p><b class="small">Ta note</b>${scores(`${id}/${s}/${e}`)}${reactions(id, s, e)}<b class="small">Tes visionnages</b>${views(id, s, e)}` : `<h2>${esc(m?.title)}</h2>${views(id, s, e)}`);
+  modal(ep ? `${x?.still_path ? `<img class="wide" src="${esc(img(x.still_path, 780))}" alt="">` : ''}<span class="muted small">${code(s, e)} · ${esc(frDate(ep[2]))}</span><h2>${esc(ep[1])}</h2><p class="muted small">${esc(x?.overview || 'Pas de résumé disponible.')}</p><b class="small">Ta note</b>${scores(`${id}/${s}/${e}`)}${nas.episode(id, s, e)}${reactions(id, s, e)}<b class="small">Tes visionnages</b>${views(id, s, e)}` : `<h2>${esc(m?.title)}</h2>${views(id, s, e)}`);
 }
 async function withMeta(id, fn) { try { await needMeta(id); } catch (e) { snack(e.message); return; } fn(); }
 
@@ -1252,10 +1268,13 @@ const neige = (() => {
       g.globalAlpha = .95; g.setTransform(q, s, -s, q, o.x * R, o.y * R); g.beginPath(); g.ellipse(0, 0, o.t * 1.35, o.t, 0, 0, 7); g.fill();
     }
   }
-  // trois allers-retours francs en moins d'une seconde : marcher ou poser le téléphone ne suffit pas
+  let pese = null, capte = false;
+  // trois allers-retours francs en un peu plus d'une seconde : marcher ou poser le téléphone ne suffit pas
   function bouge(ev) {
-    const a = ev.acceleration, t = Date.now(); if (!a || a.x == null || t < fini) return; const v = [a.x, a.y, a.z]; if (Math.hypot(...v) < 12) return;
-    if (!coup || v[0] * coup[0] + v[1] * coup[1] + v[2] * coup[2] < 0) { coup = v; demi = [...demi.filter((x) => t - x < 1000), t]; if (demi.length > 3) { demi = []; coup = null; fini = t + 1500; secouer(); } }
+    const t = Date.now(); let a = ev.acceleration, v; // sans gyroscope, la pesanteur est retirée ici : c'est la part qui change lentement
+    if (a?.x == null) { a = ev.accelerationIncludingGravity; if (a?.x == null) return; const b = [a.x, a.y, a.z]; pese = pese ? pese.map((x, i) => x * .9 + b[i] * .1) : b; v = b.map((x, i) => x - pese[i]); } else v = [a.x, a.y, a.z];
+    capte = true; if (t < fini || Math.hypot(...v) < 9) return;
+    if (!coup || v[0] * coup[0] + v[1] * coup[1] + v[2] * coup[2] < 0) { coup = v; demi = [...demi.filter((x) => t - x < 1300), t]; if (demi.length > 3) { demi = []; coup = null; fini = t + 1500; secouer(); } }
   }
   function taille() { W = innerWidth; H = innerHeight; ciel.width = W * R; ciel.height = H * R; flocons = Array.from({ length: Math.min(90, Math.round(26 + W / 20)) }, () => naitre(h() * H)); poser(); }
   const relance = () => { cancelAnimationFrame(id); av = 0; if (actif && !document.hidden && !still()) id = requestAnimationFrame(tomber); };
@@ -1270,7 +1289,9 @@ const neige = (() => {
   document.addEventListener('visibilitychange', relance);
   // essai depuis la page « Tous les effets », même hors saison
   function montrer() { essai = Date.now() + 3e4; regler(); tas.forEach((k) => k.c.remove()); tas.clear(); duree = PLEIN * .7; poser(); }
-  return { regler, suivre, secouer, montrer };
+  // dit dans Réglages si le téléphone laisse lire ses mouvements : le navigateur les coupe sur une adresse http://
+  const capteur = () => !actif || !navigator.maxTouchPoints || innerWidth > 1000 ? '' : !isSecureContext ? 'Agiter le téléphone ne marche pas ici, car cette adresse commence par http://. Avec une adresse en https://, ça marche.' : capte ? 'Agite ton téléphone pour faire tomber la neige.' : globalThis.DeviceMotionEvent?.requestPermission ? 'Pour faire tomber la neige en agitant ton téléphone, autorise d’abord la secousse.' : 'Ton téléphone n’envoie pas ses mouvements à l’appli : touche le logo pour faire tomber la neige.';
+  return { regler, suivre, secouer, montrer, capteur };
 })();
 const A = {
   menu: (d) => { close(); if (d.v === 'fiche') location.hash = link(d.id); else A[d.v]({ ...d, k: 'siege' }, $('#main')); },
@@ -1293,6 +1314,7 @@ const A = {
   orgmove: (d) => { const { out, off } = orderOf(), i = out.indexOf(d.k), j = i + +d.v; [out[i], out[j]] = [out[j], out[i]]; saveOrder(out, off); organise({ a: 'orgmove', k: d.k, v: d.v }); render(); },
   orghide: (d) => { const { out, off } = orderOf(); saveOrder(out, off.includes(d.k) ? off.filter((k) => k !== d.k) : [...off, d.k]); organise({ a: 'orghide', k: d.k }); render(); },
   slide: (d) => { const r = d.k ? $(`[data-rail="${d.k}"]`) : $('.carrousel'); r.scrollBy({ left: +d.v * r.clientWidth * .8, behavior: 'smooth' }); },
+  oterok: async (d, el) => { const a = attente; if (!a) return; el.disabled = true; if (await a.q.fait() === false) { el.disabled = false; return; } if (attente !== a) return; attente = null; close(); a.q.garde ? remettre(a.el) : envoler(a.el, a.el.dataset.oter, a.el.dataset.q); },
   swipe: (d) => fly(!!d.v), deckmore: () => { for (const d of Object.values(DECK)) d.err = null; render(); },
   deckundo: () => { const k = deckKind(), d = deckOf(k); if (swiping) return; const x = d.done.pop(); if (!x) return; d.back.add(x.id); unfold = !x.add; if (k === 'p') return x.add ? commit([['unstar', x.id]]) : pass([x.id]); commit([x.add ? trackOp(x.id, { st: 'off' }) : ['skip', [x.id], 0]]); },
   deckall: () => { const k = deckKind(); if (k === 'p') { DECK.p.done = DECK.p.done.filter((x) => x.add); return pass(Object.keys(PASS)); } const ids = Object.keys(S.skips).filter((id) => id[0] === k), d = deckOf(k); d.done = d.done.filter((x) => x.add); commit([['skip', ids, 0]], pl(ids.length, 'titre remis dans la sélection', 'titres remis dans la sélection'), [['skip', ids, 1]]); },

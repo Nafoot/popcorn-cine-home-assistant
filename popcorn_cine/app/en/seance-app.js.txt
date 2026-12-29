@@ -1,0 +1,217 @@
+// Séance, partie facultative de l'appli : demander, suivre l'arrivée, lancer sur la télé, faire de la place (voir seance.js).
+// Éteinte, rien ne s'affiche en dehors d'un encadré dans Réglages.
+let SC = pref.get('seance', null), TI = null, tiAt = 0, tiErr = '', tiAsk = false, DI = null, PR = new Set(), prAsk = '', prAt = 0;
+const FS = new Map();
+const actif = () => !!(SC?.on && SC.pret), dire = (m) => snack(m);
+const ETATS = { nas: ['On the NAS', 'la'], partiel: ['Partly on the NAS', 'part'], dl: ['Downloading', 'dl'], cherche: ['Searching', 'att'], attend: ['Not out yet', 'att'], demande: ['Requested', 'att'], refuse: ['Request declined', 'non'] };
+const go = (o) => !o ? '' : (o / 1073741824).toLocaleString('en-US', { maximumFractionDigits: o > 1e11 ? 0 : 1 }) + ' GB';
+const encore = (t) => { const m = /^(?:(\d+)\.)?(\d+):(\d+)/.exec(t || ''); if (!m) return ''; const n = (+(m[1] || 0) * 24 + +m[2]) * 60 + +m[3]; return n ? dur(n) : 'soon'; };
+const ti = (id) => TI?.titres[id];
+Object.assign(PATHS, { pli: 'M6 9l6 6 6-6', tele: 'M3 5h18v12H3zM8 21h8', disque: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', bas: 'M12 4v11M7 11l5 5 5-5M5 20h14', poub: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', cle: 'M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3' });
+DESSIN.seance = '<path class="w" d="M7 20h34v7a4 4 0 0 0 0 8v7H7v-7a4 4 0 0 0 0-8z"/><path class="n" style="stroke-dasharray:3 4" d="M31 22v18"/><path class="p o" d="M15 25v12l10-6z"/><path class="n" d="M24 4v9M19 9l5 5 5-5"/>';
+
+// Dans Séance, la barre des menus est la sienne ; « Ciné » ramène à la page quittée. Chaque onglet a sa couleur du dégradé.
+Object.assign(DESSIN, {
+  sccours: '<path class="v" d="M6 28h10l3 5h10l3-5h10v9a5 5 0 0 1-5 5H11a5 5 0 0 1-5-5z"/><path class="o" d="M20 5h8v13h7L24 30 13 18h7z"/>',
+  scdemandes: '<path class="w" d="M5 13h38v7a4 4 0 0 0 0 8v7H5v-7a4 4 0 0 0 0-8z"/><path class="p o" d="M12 18v12l10-6z"/><path class="n" d="M31 19v10M26 24h10"/>',
+  scnas: '<rect class="w" x="6" y="7" width="36" height="15" rx="4"/><rect class="v" x="6" y="26" width="36" height="15" rx="4"/><circle class="r" cx="14" cy="14.500" r="2.300"/><circle class="o" cx="14" cy="33.500" r="2.300"/><path class="n" d="M23 14.500h12"/><path class="n k" d="M23 33.500h12"/>',
+  scdisque: '<circle class="w" cx="24" cy="24" r="18"/><path class="r" d="M24 24V6a18 18 0 0 1 15.600 27z"/>',
+  screglages: '<path class="n" d="M6 12h36M6 24h36M6 36h36"/><circle class="o" cx="16" cy="12" r="5"/><circle class="v" cx="32" cy="24" r="5"/><circle class="r" cx="19" cy="36" r="5"/>',
+});
+const MENU = [['seance/', 'sccours', 'In progress'], ['seance/demandes', 'scdemandes', 'Requests'], ['seance/nas', 'scnas', 'NAS'], ['seance/disque', 'scdisque', 'Storage'], ['branchement/', 'screglages', 'Settings']];
+const SOLEIL = [[245, 198, 117], [243, 157, 108], [242, 131, 111], [217, 120, 154], [181, 127, 189], [154, 134, 208]], teinte = (t) => { const x = t * 5, i = Math.min(4, Math.floor(x)); return `rgb(${SOLEIL[i].map((v, k) => Math.round(v + (SOLEIL[i + 1][k] - v) * (x - i)))})`; };
+const onglets = () => MENU.filter((x) => SC.admin || x[0] !== 'branchement/'), rang = (k) => MENU.findIndex((x) => x[0] === k);
+let cine = 'series';
+MENUS.push('seance'); addEventListener('hashchange', () => { if (/^#\/seance\/disque/.test(location.hash)) DI = null; });
+
+async function seance(body, done) {
+  try { const v = await api('api/seance', body); SC = v; pref.set('seance', v); menuSeance(); if (done) dire(done); if (actif()) lireTitres(!!body); render(); return true; }
+  catch (e) { if (body) throw e; return false; }
+}
+// l'entrée du menu n'existe que lorsque la partie est activée
+function menuSeance() {
+  const i = NAV.findIndex((x) => x[0] === 'seance');
+  if (actif() && i < 0) { NAV.splice(NAV.findIndex((x) => x[0] === 'explorer'), 0, ['seance', 'tele', 'Séance']); HAUT.unshift(['seance', 'Séance']); }
+  if (!actif() && i >= 0) { NAV.splice(i, 1); HAUT.splice(HAUT.findIndex((x) => x[0] === 'seance'), 1); }
+}
+async function lireTitres(force) {
+  if (!actif() || tiAsk || !force && Date.now() - tiAt < 30000) return; tiAsk = true; tiAt = Date.now();
+  try { TI = await api('api/seance/titres'); tiErr = ''; if (force) { FS.clear(); PR = new Set(); prAsk = ''; } } catch (e) { tiErr = e.message; }
+  tiAsk = false; render();
+}
+const lireDisque = async () => { try { DI = await api('api/seance/disque'); } catch { DI = []; } render(); };
+function fs(id) { // le détail d'un titre, demandé à l'ouverture de sa fiche puis gardé une minute
+  const c = FS.get(id); if (!c || Date.now() - c.at > 60000) { const n = { at: Date.now(), v: c?.v }; FS.set(id, n); api('api/seance/fiche?id=' + id).then((v) => { n.v = v; n.e = ''; }, (e) => { n.e = e.message; }).finally(render); return n; } return c;
+}
+// Actions : le résultat est dit en bas de l'écran, puis l'état est relu.
+async function faire(body, done, el) {
+  if (el) el.disabled = true;
+  try { await api('api/seance', body); close(); dire(done); await lireTitres(true); setTimeout(() => lireTitres(true), 6000); return true; } catch (e) { if (el) el.disabled = false; dire(e.message); return false; }
+}
+
+// petites étiquettes ajoutées aux pages de l'appli
+const eti = (t, c, i = '') => `<span class="sc-e ${c}">${i ? ico(i) : ''}${t}</span>`;
+nas = {
+  menu: (p, a, retour) => {
+    if (!actif() || p !== 'seance' && p !== 'branchement') return ''; cine = retour; const k = p + '/' + (p === 'seance' && a || ''), l = onglets(), ici = l.some((x) => x[0] === k) ? k : 'seance/';
+    return '<span class="logo sc-l" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + l.map(([r, d, t], i) => `<a href="#/${r.replace(/\/$/, '')}" style="--h:${teinte((i + .5) / (l.length + 1))}"${r === ici ? ' aria-current="page"' : ''}>${dessin(d)}<span>${t}</span></a>`).join('') + `<a class="sc-cine" href="#/${retour}" aria-label="Back to Popcorn Ciné"><i class="pot" aria-hidden="true"></i><span>Ciné</span></a>`;
+  },
+  cote: (ici, avant) => { const i = rang(ici), j = rang(avant); return !actif() || i < 0 || j < 0 ? 0 : Math.sign(i - j); },
+  affiche: (id) => { const x = actif() && ti(id); return !x?.st || x.st === 'refuse' ? '' : `<span class="sc-a ${ETATS[x.st][1]}" aria-label="${ETATS[x.st][0]}">${x.st === 'dl' ? x.pct + ' %' : x.st === 'nas' ? ico('ok') + (x.q || 'NAS') : x.st === 'partiel' ? ico('ok') + 'Partial' : ico('bas') + (x.st === 'attend' ? 'Upcoming' : 'Requested')}</span>`; },
+  ticket: (id, s, e) => { if (!actif()) return ''; const x = ti(id); if (!x) return ''; if (id[0] === 'f') return x.st === 'nas' ? eti('On the NAS', 'la') : x.st === 'dl' ? eti(x.pct + ' %', 'dl', 'bas') : ''; if (x.eps) voulu.add(`${id}.${s}.${e}`); return PR.has(`${id}.${s}.${e}`) ? eti('On the NAS', 'la') : ''; },
+  geste: (id, s, e) => actif() && SC.admin && FS.get(id)?.v?.eps?.some((y) => y[0] === s && y[1] === e && y[2] === 'nas') ? 'nas' : '',
+  reste: (id) => actif() && ti(id)?.go ? ' Files on the NAS are not touched.' : '',
+  fiche: (id) => blocFiche(id),
+  saison: (id, n) => { if (!actif() || !n) return ''; const v = fs(id).v; if (!v) return ''; const l = (v.eps || []).filter((x) => x[0] === n), la = l.filter((x) => x[2] === 'nas').length, z = v.sais?.find((x) => x.s === n); return `<div class="seance sc-s"><span class="grow small">${la ? la === l.length ? 'Full season on the NAS' : `${la}/${l.length} on the NAS` : z?.on ? 'Season requested' : 'Season not requested yet'}${z?.go ? ' · ' + go(z.go) : ''}</span>${SC.peut && l.length !== la || !v.la ? z?.on ? `<button class="btn" data-a="scagain" data-id="${id}" data-s="${n}">Search again</button>` : `<button class="btn y" data-a="scask" data-id="${id}" data-s="${n}">Request</button>` : ''}${la && SC.admin ? `<button class="round" data-a="scdel" data-id="${id}" data-s="${n}" aria-label="Delete this season from the NAS">${ico('poub')}</button>` : ''}</div>`; },
+  ligne: (id, s, e) => { if (!actif()) return ''; const x = FS.get(id)?.v?.eps?.find((y) => y[0] === s && y[1] === e); return !x?.[2] || x[2] === 'attend' ? '' : `<span>${x[2] === 'nas' ? eti('On the NAS' + (x[3] ? ' · ' + x[3] : ''), 'la') : eti(ETATS[x[2]][0], ETATS[x[2]][1])}</span>`; },
+  episode: (id, s, e) => { if (!actif() || !SC.peut) return ''; const x = FS.get(id)?.v?.eps?.find((y) => y[0] === s && y[1] === e); if (!x) return ''; return `<div class="seance sc-b">${x[2] === 'nas' ? SC.tv ? `<button class="btn y" data-a="scplay" data-id="${id}" data-s="${s}" data-e="${e}">${ico('tele')}Watch on TV</button>` : `<p class="small">${eti('On the NAS' + (x[3] ? ' · ' + x[3] : ''), 'la')}</p>` : `<button class="btn y" data-a="scagain" data-id="${id}" data-s="${s}" data-e="${e}">${ico('bas')}Request this episode</button>`}</div>`; },
+  reglage: () => `<div class="box seance"><b>Séance</b><p class="muted small">Request a movie or show, follow its download and play it on your TV. You need Seerr, Radarr, Sonarr and Plex, Jellyfin or Emby.</p><a class="btn${actif() ? '' : ' y'} lien" href="#/branchement">${actif() ? 'Séance settings' : 'Turn on Séance'}</a></div>`,
+};
+// « À voir » : on demande en une fois quels prochains épisodes sont déjà là.
+const voulu = new Set();
+setInterval(() => { if (!voulu.size || document.hidden) return; const l = [...voulu].sort().slice(0, 80).join(','); voulu.clear(); if (l === prAsk && Date.now() - prAt < 120000) return; prAsk = l; prAt = Date.now(); api('api/seance/prets?l=' + l).then((v) => { const n = new Set(v); if (n.size !== PR.size || v.some((x) => !PR.has(x))) { PR = n; render(); } }).catch(() => {}); }, 400);
+
+// Glisser à gauche, côté Séance : toujours réservé aux administrateurs, toujours confirmé.
+const agir = (body, done) => async () => { try { await api('api/seance', body); } catch (e) { dire(e.message); return false; } DI = null; dire(done); await lireTitres(true); setTimeout(() => lireTitres(true), 6000); };
+Object.assign(GESTES, {
+  nas: ({ oter: id, s, e }) => { const x = ti(id) || {}; return { rouge: true, mot: 'Delete', titre: 'Delete from the NAS?', nom: (x.t || meta(id)?.title || '') + (+e ? ' ' + code(+s, +e) : ''), texte: +e ? 'This episode’s file is deleted. Your tracking in Popcorn Ciné doesn’t change.' : `${id[0] === 'f' ? 'The files will be deleted' : 'The whole show is deleted from the NAS'}${x.go ? `, ${go(x.go)} freed` : ''}. Your tracking in Popcorn Ciné won’t change.`, bouton: 'Delete permanently', garde: +e > 0 || !!document.querySelector('.fiche'), fait: agir({ do: 'supprimer', id, ...(+e && { s: +s, e: +e }) }, 'Deleted from the NAS') }; },
+  dl: ({ oter: id }) => ({ rouge: true, mot: 'Stop', titre: 'Cancel this download?', nom: ti(id)?.t || '', texte: 'What has been downloaded so far is deleted. The title stays requested: another version may arrive later.', bouton: 'Cancel the download', fait: agir({ do: 'annuler', id }, 'Download canceled') }),
+  demande: ({ oter: id }) => ({ rouge: true, mot: 'Remove', titre: 'Remove this request?', nom: ti(id)?.t || '', texte: 'This title will no longer be searched for. No file on the NAS is deleted.', bouton: 'Remove the request', fait: agir({ do: 'retirer', id }, 'Request removed') }),
+});
+const geste = (q, id) => oter(SC.admin ? q : '', id);
+
+function blocFiche(id) {
+  if (!actif()) return ''; if (!TI) return tiErr ? `<div class="seance small err">${esc(tiErr)}</div>` : '<div class="seance sc-vide" aria-hidden="true"></div>';
+  const x = ti(id) || {}, d = fs(id).v, film = id[0] === 'f', p = !film && meta(id) ? progress(id).next : null, bout = [];
+  const ep = p && d?.eps?.find((y) => y[0] === p.s && y[1] === p.e && y[2] === 'nas'), joue = SC.peut && SC.tv && (film ? x.st === 'nas' : ep);
+  const E = ETATS[x.st] || ['Not on the NAS', ''], sous = x.st === 'dl' ? [encore(x.time) && encore(x.time) + ' left', !film && x.dl > 1 && pl(x.dl, 'episode'), x.souci && 'needs attention'] : x.st === 'nas' || x.st === 'partiel' ? [x.q, x.eps && pl(x.eps, 'episode'), go(x.go)] : x.st === 'cherche' ? ['Nothing found so far'] : x.st === 'attend' ? ['Will arrive on its own once released'] : x.st === 'demande' ? ['Seerr is on it'] : [film ? 'You can request it' : 'You can request it'];
+  if (x.st === 'partiel' || !film && x.st === 'nas') bout.push(d?.neuf ? 'New episodes arrive automatically' : 'New episodes: on request');
+  const souche = joue ? `<button class="souche" data-a="scplay" data-id="${id}" data-s="${p?.s || 0}" data-e="${p?.e || 0}" aria-label="Watch on TV">${ico('tele')}<small>${film ? 'Watch' : code(p.s, p.e)}</small></button>` : SC.peut && (!x.st || x.st === 'refuse') ? `<button class="souche" data-a="scask" data-id="${id}">${ico('bas')}<small>Request</small></button>` : x.st === 'dl' ? `<span class="souche"><b>${x.pct} %</b></span>` : `<button class="souche" data-a="scmore" data-id="${id}" aria-label="More actions">${ico('sliders')}<small>Manage</small></button>`;
+  return `<div class="seance"><div class="billet sc-f"${geste(x.st === 'nas' || x.st === 'partiel' ? 'nas' : x.st === 'dl' ? 'dl' : x.st && x.st !== 'refuse' ? 'demande' : '', id)}><button class="go" data-a="${!x.st && !d?.la ? 'scask' : 'scmore'}" data-id="${id}"><span class="info"><b class="${E[1]}">${E[0]}</b><span class="small">${esc(sous.filter(Boolean).join(' · '))}</span>${bout.map((t) => `<span class="muted small">${t}</span>`).join('')}${x.st === 'dl' ? `<span class="meter"><i style="width:${x.pct}%"></i></span>` : ''}</span></button>${souche}</div></div>`;
+}
+
+// page Séance
+const image = (id) => ti(id)?.p || meta(id)?.poster;
+const ligne = (id, sous, souche, q, c = '') => `<div class="row billet${c}"${geste(q, id)}><a class="go" href="${link(id)}"><span class="thumb"${bg(image(id), 185)}></span><span class="info"><b>${esc(ti(id)?.t || meta(id)?.title || 'Loading…')}</b>${sous}</span></a>${souche}</div>`;
+const triNas = [['ajout', 'Recently added'], ['titre', 'Title'], ['taille', 'Size']];
+const vus = (id) => id[0] === 'f' ? !!seen(id) : S.tracks[id] && meta(id) ? !progress(id).left.length && progress(id).done > 0 : false;
+pages.seance = () => {
+  if (!actif()) return `<div class="setup">${nas.reglage()}</div>`;
+  const a = route()[1], tab = { demandes: pageDemandes, nas: pageNas, disque: pageDisque }[a] || pageCours;
+  const head = `<header class="entete"><span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance" data-a="tombe" style="cursor:pointer"></span>${sizer()}<a class="raccourci sc-cine" href="#/${cine}" aria-label="Back to Popcorn Ciné"><i aria-hidden="true"></i><small>Ciné</small></a></header>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Try again</button>' : 'Loading…'}</p>` : tab();
+  return `<div class="seance sc-page">${head}${corps}</div>`;
+};
+// en lignes ou en grille, comme les autres listes ; le choix vaut pour « En cours » et « Sur le NAS »
+const boutonGrille = () => `<button class="round" data-a="scgrid" aria-pressed="${!!U.scG}" aria-label="Show as grid">${ico('grid')}</button>`;
+// Une section de Séance : titre bien visible, nombre de titres, et une flèche qui la replie. Ce choix est gardé sur l'appareil.
+const PLI = pref.get('scpli', {});
+const section = (k, titre, corps, n, outil = '') => `<section class="sc-sec"><div class="sc-t"><button class="sc-tete" data-a="scpli" data-v="${k}" aria-expanded="${!PLI[k]}"><b>${titre}</b>${n ? `<i>${n}</i>` : ''}<span aria-hidden="true">${ico('pli')}</span></button>${PLI[k] ? '' : outil}</div>${PLI[k] ? '' : `<div class="sc-in">${corps}</div>`}</section>`;
+function pageCours() {
+  const T = Object.entries(TI.titres), dl = T.filter(([, x]) => x.st === 'dl' || x.pct !== undefined).sort((a, b) => b[1].pct - a[1].pct), neufs = T.filter(([, x]) => x.at && (x.st === 'nas' || x.st === 'partiel')).sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 24);
+  return `<div class="zone">${tiErr ? `<p class="small err">${esc(tiErr)}</p>` : ''}
+    ${section('dl', 'Downloads', dl.length ? `<div class="rows">${dl.map(([id, x]) => ligne(id, `<span class="small">${[id[0] === 's' && x.dl > 1 && pl(x.dl, 'episode'), encore(x.time) && encore(x.time) + ' left'].filter(Boolean).join(' · ') || 'Waiting'}${x.souci ? ' ' + eti('Needs attention', 'non') : ''}</span><span class="meter"><i style="width:${x.pct}%"></i></span>`, `<span class="souche"><b>${x.pct} %</b></span>`, 'dl')).join('')}</div>` : '<p class="muted small">Nothing is downloading right now.</p>', dl.length)}
+    ${neufs.length ? section('neufs', 'Latest arrivals', U.scG ? grid(neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'episode') : '') }))) : `<div class="rows">${lot(neufs, ticketNas, 30)}</div>`, neufs.length, boutonGrille()) : ''}</div>`;
+}
+function pageDemandes() {
+  const had = new Set(Object.entries(TI.titres).filter(([, x]) => x.st === 'dl' || x.pct !== undefined).map((x) => x[0])), dem = [...new Map(TI.demandes.filter((r) => !had.has(r.id) && (r.st || ti(r.id)?.st && ti(r.id).st !== 'nas')).map((r) => [r.id, r])).values()].slice(0, 40);
+  const m = { valider: ['Needs approval in Seerr', 'att'], refuse: ['Declined', 'non'], echec: ['Failed in Seerr', 'non'] };
+  return `<div class="zone">${section('dem', 'Requests', dem.length ? `<div class="rows">${dem.map((r) => { const x = ti(r.id), e = m[r.st] || ETATS[x.st]; return ligne(r.id, `<span class="small">${eti(e[0], e[1])}</span><span class="muted small">${[r.sais.length && (r.sais.length > 1 ? pl(r.sais.length, 'season') : 'Season ' + r.sais[0]), r.at && frDate(dayOf(r.at)), esc(r.par)].filter(Boolean).join(' · ')}</span>`, x.st === 'cherche' && SC.peut ? `<button class="souche" data-a="scagain" data-id="${r.id}" aria-label="Search again">${ico('find')}<small>Retry</small></button>` : `<button class="souche" data-a="scmore" data-id="${r.id}" aria-label="More actions">${ico('sliders')}</button>`, 'demande'); }).join('')}</div>` : '<p class="muted small">No pending requests. Open a title’s page to request it.</p>', dem.length)}</div>`;
+}
+// Sur le NAS : un ticket par titre. La souche coche le film, ou le prochain épisode à voir ; tout vu, le ticket est déjà déchiré.
+U.scG = pref.get('scgrid', false); const aLire = new Set(); let litMeta = false;
+async function lireMeta() { if (litMeta) return; litMeta = true; for (let l; (l = [...aLire].slice(0, 4)).length;) { await Promise.all(l.map((id) => needMeta(id).catch(() => {}))); for (const id of l) aLire.delete(id); render(); } litMeta = false; }
+const rates = new Set();
+function ticketNas([id, x]) {
+  const film = id[0] === 'f', m = meta(id); if (!film && !m && !rates.has(id)) { rates.add(id); aLire.add(id); setTimeout(lireMeta, 0); }
+  const n = film ? !seen(id) && { s: 0, e: 0 } : m && progress(id).next, fini = film ? !n : m && !n && progress(id).done > 0, taille = [x.q, x.eps && pl(x.eps, 'episode'), go(x.go)].filter(Boolean).join(' · ');
+  return ligne(id, `<span class="code">${film ? x.y : n ? code(n.s, n.e) + nas.ticket(id, n.s, n.e) : fini ? 'All watched' : ''}</span><span class="muted small">${taille}</span>`, n ? stub(id, n.s, n.e, false, film ? 'Mark ' + esc(x.t) + ' as watched' : `Check off ${code(n.s, n.e)} of ${esc(x.t)}`) : film ? stub(id, 0, 0, true, 'Uncheck ' + esc(x.t)) : `<span class="souche">${fini ? ico('ok') : ''}</span>`, 'nas', (fini ? ' vu fini' : '') + (fresh === id ? ' neuf' : ''));
+}
+function pageNas() {
+  const k = U.scK || '', q = bare(U.scQ), tri = U.scT || 'ajout', l = Object.entries(TI.titres).filter(([id, x]) => ['nas', 'partiel'].includes(x.st) && (!k || id[0] === k) && (!q || bare(x.t).includes(q))).sort(([, a], [, b]) => tri === 'titre' ? a.t.localeCompare(b.t, 'en') : tri === 'taille' ? b.go - a.go : a.at < b.at ? 1 : -1);
+  return `<label class="search sc-q">${ico('find')}<input id="scq" type="search" enterkeyhint="search" aria-label="Search the NAS" placeholder="Search the NAS" value="${esc(U.scQ || '')}"></label><div class="prem"><div class="pills">${pill('sck', '', 'All', !k)}${pill('sck', 's', 'Shows', k === 's')}${pill('sck', 'f', 'Movies', k === 'f')}</div></div>
+    <div class="zone"><div class="bar"><span class="group grow">${pl(l.length, 'title')} · ${go(l.reduce((n, [, x]) => n + x.go, 0)) || '0 GB'}</span><select id="sctri" aria-label="Sort" style="width:auto">${triNas.map(([v, t]) => `<option value="${v}"${v === tri ? ' selected' : ''}>${t}</option>`).join('')}</select>${boutonGrille()}</div>${l.length ? !U.scG ? `<div class="rows">${lot(l, ticketNas, 30)}</div>` : grid(l.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: tri === 'taille' ? go(x.go) : [x.y, x.eps && pl(x.eps, 'episode')].filter(Boolean).join(' · ') }))) : '<p class="empty">No titles.</p>'}</div>`;
+}
+function pageDisque() {
+  if (!DI) setTimeout(lireDisque, 0);
+  const l = Object.entries(TI.titres).filter(([, x]) => x.go && ['nas', 'partiel'].includes(x.st)).sort((a, b) => b[1].go - a[1].go), v = l.filter(([id]) => vus(id)), f = ([id, x]) => ligne(id, `<span class="code">${go(x.go)}</span><span class="muted small">${[x.q, x.eps && pl(x.eps, 'episode')].filter(Boolean).join(' · ')}</span>`, SC.admin ? `<button class="souche" data-a="scdel" data-id="${id}" aria-label="Delete ${esc(x.t)} from the NAS">${ico('poub')}</button>` : '', 'nas');
+  return `<div class="zone">${section('place', 'Disk space', DI ? DI.map((d) => { const n = d.total ? Math.round((1 - d.libre / d.total) * 100) : 0; return `<div class="box sc-d"><b>${go(d.libre)} free</b>${d.total ? `<span class="meter"><i style="width:${n}%"></i></span><span class="small muted">${n} % used of ${go(d.total)}</span>` : '<span class="small muted">Radarr doesn’t report the total size.</span>'}</div>`; }).join('') || '<p class="muted small">Radarr and Sonarr don’t report disk space.</p>' : '<p class="empty">Loading…</p>')}
+    ${v.length ? section('deja', 'Watched, still on the NAS', `<p class="muted small sc-n">Based on your tracking. Others at home may not have watched them.</p><div class="rows">${lot(v, f, 30)}</div>`, v.length) : ''}${section('gros', 'Biggest titles', `<div class="rows">${l.slice(0, 20).map(f).join('')}</div>`)}</div>`;
+}
+
+// demander : saisons et qualité
+let DM = null;
+const dessineDM = () => {
+  const d = DM.d, film = DM.id[0] === 'f', T = ti(DM.id)?.t || meta(DM.id)?.title || '', la = (n) => d.sais?.find((x) => x.s === n), S0 = film ? [] : (meta(DM.id)?.seasons || []).filter((x) => x[0]);
+  const plein = (n) => { const z = la(n); return z && (z.on || z.a > 0 && z.a >= z.de && z.a >= z.sur); };
+  return `<h2>Request ${film ? 'this movie' : 'this show'}</h2><p><b>${esc(T)}</b></p>${film ? '' : `<b class="small">Seasons</b><div class="pills">${S0.map(([n, l]) => { const p = plein(n), z = la(n); return `<button class="pill" data-a="scsais" data-v="${n}" aria-pressed="${DM.s.has(n)}"${p ? ' disabled' : ''}>Season ${n}${p ? z.a ? ' · on the NAS' : ' · requested' : l[0]?.[2] > today() || !l[0]?.[2] ? ' · upcoming' : ''}</button>`; }).join('')}</div><p class="muted small">Seasons already announced will arrive on their own once released.</p>`}
+    ${d.profils.length ? `<label class="small" for="scprof"><b>Quality</b></label><select id="scprof"><option value="0">Seerr’s default</option>${d.profils.map((p) => `<option value="${p.id}"${p.id === DM.p ? ' selected' : ''}>${esc(p.n)}</option>`).join('')}</select>` : ''}<button class="btn y" data-a="scsend"${!film && !DM.s.size ? ' disabled' : ''}>Send request</button>`;
+};
+const boite = (html) => { modal(html); $('.dialog').classList.add('seance'); };
+const attendre = async (id) => { for (let i = 0; i < 40 && !fs(id).v; i++) { if (FS.get(id).e) throw new Error(FS.get(id).e); await new Promise((ok) => setTimeout(ok, 200)); } if (!fs(id).v) throw new Error('Radarr and Sonarr are taking too long to respond.'); return FS.get(id).v; };
+
+// réglages : quatre étapes, puis un récapitulatif
+const SERV = { seerr: ['Seerr', 'http://192.168.1.20:5055', 'In Seerr: Settings, General, API Key.'], radarr: ['Radarr', 'http://192.168.1.20:7878', 'In Radarr: Settings, General, API Key.'], sonarr: ['Sonarr', 'http://192.168.1.20:8989', 'In Sonarr: Settings, General, API Key.'], plex: ['Plex', 'http://192.168.1.20:32400', 'Your Plex token is in the address of a title’s “View XML” page, after X-Plex-Token.'], jellyfin: ['Jellyfin', 'http://192.168.1.20:8096', 'In Jellyfin: Dashboard, API Keys.'], emby: ['Emby', 'http://192.168.1.20:8096', 'In Emby: Advanced, API Keys.'] };
+let BR = { pas: null, ouvert: '', err: {}, val: {}, vid: '', tv: null, tvErr: '', prof: null, busy: '' };
+const videoDe = () => ['plex', 'jellyfin', 'emby'].find((n) => SC.services[n]);
+function serviceBox(n) {
+  const [nom, ex, aide] = SERV[n], c = SC.services[n], v = BR.val[n] || {}, open = BR.ouvert === n || !c;
+  if (!open) return `<div class="box sc-ok"><div class="bar"><span class="rond">${ico('ok')}</span><span class="grow"><b>${nom}</b><small>Connected</small></span><button class="btn link" data-a="brouvrir" data-v="${n}">Edit</button></div></div>`;
+  return `<div class="box"><b>${nom}</b><label class="small" for="u-${n}">Address</label><input id="u-${n}" type="text" inputmode="url" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="${ex}" value="${esc(v.url ?? c?.url ?? '')}"><label class="small" for="k-${n}">${n === 'plex' ? 'Plex token' : 'API key'}</label><input id="k-${n}" type="password" autocomplete="off" placeholder="${c ? 'Leave empty to keep the current key' : ''}" value="${esc(v.key || '')}"><p class="muted small">${aide}</p>${BR.err[n] ? `<p class="small err" role="alert">${esc(BR.err[n])}</p>` : ''}<button class="btn" data-a="brtest" data-v="${n}"${BR.busy ? ' disabled' : ''}>${BR.busy === n ? 'Testing…' : 'Test and save'}</button></div>`;
+}
+const choix = (a, v, on, t, s = '') => `<button class="sc-c" data-a="${a}" data-v="${esc(v)}" aria-pressed="${on}"><i aria-hidden="true"></i><span><b>${esc(t)}</b>${s ? `<small>${s}</small>` : ''}</span></button>`;
+const ETAPES = [
+  ['Downloads', 'To request a title and follow its download.', () => ['seerr', 'radarr', 'sonarr'].map(serviceBox).join(''), () => ['seerr', 'radarr', 'sonarr'].every((n) => SC.services[n])],
+  ['Media server', 'To play what’s already on the NAS on your TV.', () => { const v = BR.vid || videoDe() || 'plex'; return `<div class="pills sc-3">${['plex', 'jellyfin', 'emby'].map((n) => pill('brvid', n, SERV[n][0], n === v)).join('')}</div>${serviceBox(v)}`; }, () => !!videoDe()],
+  ['TV', 'Players come from your Home Assistant.', () => !BR.tv ? `<p class="empty">${BR.tvErr ? esc(BR.tvErr) : 'Loading…'}</p>` : `<div class="box"><b>Your player</b>${BR.tv.map((t) => choix('brtv', t.id, SC.tv === t.n, t.n, esc(t.par) + (t.via === 'androidtv' ? ' · opens Plex by itself' : ' · only if the app is already open on the TV') + (t.la ? '' : ' · off or unreachable'))).join('')}${choix('brtv', '', !SC.tv, 'None')}</div>${BR.tv.length ? '' : '<p class="muted small">No compatible player. Plex needs the Android TV or Plex integration. Jellyfin needs the Jellyfin integration. Emby can’t start a title yet.</p>'}`, () => !!SC.tv],
+  ['Who and which quality', 'You can change everything later.', () => `<div class="box"><b>Who can request and play titles?</b>${choix('brqui', 'tous', SC.qui === 'tous', 'Everyone at home')}${choix('brqui', 'admins', SC.qui !== 'tous', 'Administrators only')}<p class="muted small">Only Home Assistant administrators can delete.</p></div>${BR.prof ? `<div class="box"><b>Default quality</b>${[['f', 'Movies'], ['s', 'Shows']].map(([k, l]) => `<label class="small" for="pr-${k}">${l}</label><select id="pr-${k}"><option value="0">Seerr’s default</option>${BR.prof[k].map((p) => `<option value="${p.id}"${p.id === SC.profils[k] ? ' selected' : ''}>${esc(p.n)}</option>`).join('')}</select>`).join('')}<p class="muted small">These choices come from Radarr and Sonarr.</p></div>` : ''}`, () => true],
+];
+function vueBR() {
+  if (!SC) return '<p class="empty">Loading…</p>';
+  if (!SC.admin) return `<h1>Séance</h1><p class="muted">Only a Home Assistant administrator can ${SC.on ? 'change these settings' : 'turn this on'}.</p>`;
+  if (BR.pas === null) {
+    const l = ETAPES.map(([t, , , ok], i) => { const o = ok(), s = i === 0 ? 'Seerr, Radarr and Sonarr' : i === 1 ? SC.video || 'Plex, Jellyfin or Emby' : i === 2 ? SC.tv || 'Optional' : SC.qui === 'tous' ? 'Everyone at home' : 'Administrators'; return `<button class="billet sc-p" data-a="brpas" data-v="${i}"><span class="souche">${ico(['bas', 'films', 'tele', 'me'][i])}</span><span class="go"><span class="info"><b>${t}</b><span class="muted small">${esc(s)}</span></span>${o && i < 3 ? `<span class="rond">${ico('ok')}</span>` : ico('right')}</span></button>`; }).join('');
+    return `<img class="sc-grand" src="seance.webp" alt="Popcorn Séance" data-a="tombe" style="cursor:pointer"><h1>${SC.on ? 'Séance is on' : SC.pret ? 'Everything is connected' : 'Connect your services'}</h1><p class="muted">${SC.on ? 'Tap a line to change it.' : 'Four steps, just once. Have each service’s address and key ready.'}</p>${l}${SC.pret ? SC.on ? '<a class="btn y lien" href="#/seance">Open Séance</a><button class="btn link" data-a="bron" data-v="">Turn off Séance</button>' : '<button class="btn y" data-a="bron" data-v="1">Turn on Séance</button>' : '<button class="btn y" data-a="brpas" data-v="0">Start</button>'}<p class="muted small sc-m">Your keys stay in your Home Assistant.</p>`;
+  }
+  const i = BR.pas, [t, s, f, ok] = ETAPES[i], peut = i || ok();
+  return `<div class="bar sc-h"><button class="round" data-a="brpas" data-v="${i ? i - 1 : ''}" aria-label="Retour">${ico('left')}</button><span class="sc-j">${ETAPES.map((_, k) => `<i${k <= i ? ' class="on"' : ''}></i>`).join('')}</span><span class="small muted">${i + 1}/${ETAPES.length}</span></div><h1>${t}</h1><p class="muted">${s}</p>${f()}${peut ? `<button class="btn y" data-a="brpas" data-v="${i < 3 ? i + 1 : ''}">${i === 3 ? 'Finish' : i && !ok() ? 'Skip this step' : 'Continue'}</button>` : ''}`;
+}
+const dessineBR = () => { const e = $('#br'); if (e) e.innerHTML = vueBR(); };
+pages.branchement = () => `<div class="setup seance sc-page">${actif() ? '' : '<a href="#/reglages">Settings</a>'}<div id="br">${vueBR()}</div></div>`;
+const garde = () => { for (const n of Object.keys(SERV)) if ($('#u-' + n)) BR.val[n] = { url: $('#u-' + n).value, key: $('#k-' + n).value }; };
+const regler = async (b) => { try { await seance({ do: 'reglage', ...b }); } catch (e) { dire(e.message); } dessineBR(); };
+
+Object.assign(A, {
+  scpli: ({ v }) => {
+    const corps = () => $(`[data-a=scpli][data-v="${v}"]`)?.closest('.sc-sec').querySelector('.sc-in'), c = corps(), o = { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }, plat = { height: 0, opacity: 0, overflow: 'hidden' }, plein = (e) => ({ height: e.offsetHeight + 'px', opacity: 1, overflow: 'hidden' });
+    const fin = () => { if (c) PLI[v] = 1; else delete PLI[v]; pref.set('scpli', PLI); render(); };
+    if (c && !still()) { c.animate([plein(c), plat], { ...o, fill: 'forwards' }).onfinish = fin; return; }
+    fin(); if (!c && !still()) setTimeout(() => { const e = corps(); e?.animate([plat, plein(e)], o); }, 20);
+  }, scgrid: () => { U.scG = !U.scG; pref.set('scgrid', U.scG); render(); }, sck: (d) => { U.scK = d.v; render(); }, scre: () => { tiErr = ''; lireTitres(true); render(); },
+  scask: async (d) => {
+    boite('<p class="empty">Loading…</p>');
+    try { const [v] = await Promise.all([attendre(d.id), needMeta(d.id)]); if (!$('.dialog')) return; const film = d.id[0] === 'f', p = pref.get('scprof', {})[d.id[0]] ?? v.choix; DM = { id: d.id, d: v, p: v.profils.some((x) => x.id === p) ? p : 0, s: new Set() }; if (!film) { const n = d.s ? +d.s : meta(d.id).seasons.filter((x) => x[0] && !v.sais?.find((y) => y.s === x[0] && (y.on || y.a))).map((x) => x[0]); for (const x of [n].flat()) DM.s.add(x); } boite(dessineDM()); }
+    catch (e) { close(); dire(e.message); }
+  },
+  scsais: (d) => { const n = +d.v; DM.s.has(n) ? DM.s.delete(n) : DM.s.add(n); DM.p = +($('#scprof')?.value || 0); boite(dessineDM()); },
+  scsend: (d, el) => { const p = +($('#scprof')?.value || 0), id = DM.id; pref.set('scprof', { ...pref.get('scprof', {}), [id[0]]: p }); return faire({ do: 'demander', id, profil: p, sais: [...DM.s].sort((a, b) => a - b) }, 'Requested', el).then((ok) => { if (ok && !(S.tracks[id] && S.tracks[id].st !== 'off')) withMeta(id, () => snack('Requested', null, ['Also add to my tracking', () => commit(ensure(id), 'Added to your tracking')])); }); },
+  scmore: async (d) => {
+    const id = d.id, x = ti(id) || {}, film = id[0] === 'f'; let v; boite('<p class="empty">Loading…</p>'); try { v = await attendre(id); } catch (e) { close(); return dire(e.message); } if (!$('.dialog')) return;
+    boite(`<h2>${esc(x.t || meta(id)?.title)}</h2><p>${eti(...(ETATS[x.st] || ['Not on the NAS', '']))}</p>${x.go ? `<p class="muted small">${[x.q, x.eps && pl(x.eps, 'episode'), go(x.go)].filter(Boolean).join(' · ')}</p>` : ''}
+      ${SC.peut ? `${film && x.st === 'nas' && SC.tv ? `<button class="btn y" data-a="scplay" data-id="${id}">${ico('tele')}Watch on TV</button>` : ''}${!film || !v.la ? `<button class="btn" data-a="scask" data-id="${id}">${ico('bas')}Request${film ? '' : ' seasons'}</button>` : ''}${v.la && x.st !== 'nas' ? `<button class="btn" data-a="scagain" data-id="${id}">${ico('find')}Search again</button>` : ''}${!film && v.la && !v.fin ? `<button class="opt" role="switch" data-a="scneuf" data-id="${id}" aria-checked="${v.neuf}"><span class="grow"><b>New episodes arrive automatically</b><small class="muted">Future seasons arrive without asking.</small></span><i aria-hidden="true"></i></button>` : ''}` : ''}${SC.admin && v.la ? `<button class="btn sc-x" data-a="scdel" data-id="${id}">${ico('poub')}Delete from the NAS</button>` : ''}`);
+  },
+  scagain: (d, el) => faire({ do: 'chercher', id: d.id, ...(d.s && { s: +d.s }), ...(d.e && { e: +d.e }) }, 'Search started', el),
+  scneuf: (d, el) => faire({ do: 'neuf', id: d.id, on: el.getAttribute('aria-checked') !== 'true' }, 'Changed', el),
+  scplay: (d, el) => faire({ do: 'lancer', id: d.id, s: +d.s || 0, e: +d.e || 0 }, 'Starting the TV…', el),
+  scdel: (d) => { const x = ti(d.id) || {}, z = d.s && FS.get(d.id)?.v?.sais?.find((y) => y.s === +d.s); boite(`<h2>Delete from the NAS?</h2><p><b>${esc(x.t || meta(d.id)?.title)}${d.s ? ' · Season ' + d.s : ''}</b></p><p class="muted">The files will be deleted${x.go ? `, ${go(z ? z.go : x.go)} freed` : ''}. Your tracking in Popcorn Ciné won’t change.</p><button class="btn sc-x plein" data-a="scdelok" data-id="${d.id}" data-s="${d.s || ''}">Delete permanently</button>`); },
+  scdelok: (d, el) => faire({ do: 'supprimer', id: d.id, ...(d.s && { s: +d.s }) }, 'Deleted from the NAS', el).then((ok) => { if (ok) DI = null; }),
+  brpas: (d) => { garde(); BR.pas = d.v === '' ? null : +d.v; if (BR.pas === 2) { BR.tv = null; BR.tvErr = ''; api('api/seance/tv').then((v) => { BR.tv = v; }, (e) => { BR.tvErr = e.message; }).finally(dessineBR); } if (BR.pas === 3 && !BR.prof) api('api/seance/profils').then((v) => { BR.prof = v; dessineBR(); }, () => {}); dessineBR(); scrollTo(0, 0); },
+  brouvrir: (d) => { garde(); BR.ouvert = d.v; dessineBR(); }, brvid: (d) => { garde(); BR.vid = d.v; dessineBR(); },
+  brtest: async (d) => { garde(); const n = d.v; if (BR.busy) return; BR.busy = n; BR.err[n] = ''; dessineBR(); try { await seance({ do: 'service', nom: n, ...BR.val[n] }); delete BR.val[n]; BR.ouvert = ''; BR.prof = null; } catch (e) { BR.err[n] = e.message; } BR.busy = ''; dessineBR(); },
+  brtv: (d) => regler({ tv: d.v }), brqui: (d) => regler({ qui: d.v }), bron: async (d) => { await regler({ on: !!d.v }); if (d.v && SC.on) location.hash = '#/seance'; },
+});
+document.addEventListener('change', (ev) => { const t = ev.target; if (t.id === 'sctri') { U.scT = t.value; render(); } if (t.id === 'pr-f' || t.id === 'pr-s') regler({ profil: { k: t.id.slice(3), id: +t.value } }); });
+let scTape; document.addEventListener('input', (ev) => { if (ev.target.id === 'scq') { clearTimeout(scTape); scTape = setTimeout(() => { U.scQ = ev.target.value; const p = ev.target.selectionStart; draw(); const q = $('#scq'); if (q) { q.focus(); try { q.setSelectionRange(p, p); } catch {} } }, 300); } });
+addEventListener('hashchange', () => { const p = route()[0]; if (p === 'branchement') { BR.pas = null; seance().then(dessineBR); } if (['seance', 'film', 'serie'].includes(p)) lireTitres(); });
+setInterval(() => { if (!document.hidden && actif() && ['seance', 'film', 'serie'].includes(route()[0])) lireTitres(); }, 15000); // les téléchargements avancent à l'écran
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') lireTitres(); });
+MENUS.push('seance'); menuSeance(); seance().then(dessineBR); render();
