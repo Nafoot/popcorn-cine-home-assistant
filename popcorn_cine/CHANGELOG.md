@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.3
+
+- Seasons are now slim tickets. The ticket of a season watched in full is torn, with the count on its stub.
+- Les saisons sont maintenant de petits tickets fins. Celui d'une saison vue en entier est déchiré, avec le nombre d'épisodes sur le talon.
+
 ## 0.26.2
 
 - Seasons on a show's page are now real buttons, with the open season in yellow and always in view.
