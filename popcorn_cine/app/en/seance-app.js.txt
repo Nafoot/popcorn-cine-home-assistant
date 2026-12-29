@@ -7,7 +7,7 @@ const ETATS = { nas: ['On the NAS', 'la'], partiel: ['Partly on the NAS', 'part'
 const go = (o) => !o ? '' : (o / 1073741824).toLocaleString('en-US', { maximumFractionDigits: o > 1e11 ? 0 : 1 }) + ' GB';
 const encore = (t) => { const m = /^(?:(\d+)\.)?(\d+):(\d+)/.exec(t || ''); if (!m) return ''; const n = (+(m[1] || 0) * 24 + +m[2]) * 60 + +m[3]; return n ? dur(n) : 'soon'; };
 const ti = (id) => TI?.titres[id];
-Object.assign(PATHS, { tele: 'M3 5h18v12H3zM8 21h8', disque: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', bas: 'M12 4v11M7 11l5 5 5-5M5 20h14', poub: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', cle: 'M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3' });
+Object.assign(PATHS, { pli: 'M6 9l6 6 6-6', tele: 'M3 5h18v12H3zM8 21h8', disque: 'M4 5h16v6H4zM4 13h16v6H4zM8 8h.01M8 16h.01', bas: 'M12 4v11M7 11l5 5 5-5M5 20h14', poub: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13M10 11v5M14 11v5', cle: 'M8 11a4 4 0 1 0 0 8a4 4 0 0 0 0-8zM11 12l9-9M16 7l3 3' });
 DESSIN.seance = '<path class="w" d="M7 20h34v7a4 4 0 0 0 0 8v7H7v-7a4 4 0 0 0 0-8z"/><path class="n" style="stroke-dasharray:3 4" d="M31 22v18"/><path class="p o" d="M15 25v12l10-6z"/><path class="n" d="M24 4v9M19 9l5 5 5-5"/>';
 
 // Dans Séance, la barre des menus est la sienne ; « Ciné » ramène à la page quittée. Chaque onglet a sa couleur du dégradé.
@@ -103,16 +103,19 @@ pages.seance = () => {
 };
 // en lignes ou en grille, comme les autres listes ; le choix vaut pour « En cours » et « Sur le NAS »
 const boutonGrille = () => `<button class="round" data-a="scgrid" aria-pressed="${!!U.scG}" aria-label="Show as grid">${ico('grid')}</button>`;
+// Une section de Séance : titre bien visible, nombre de titres, et une flèche qui la replie. Ce choix est gardé sur l'appareil.
+const PLI = pref.get('scpli', {});
+const section = (k, titre, corps, n, outil = '') => `<section class="sc-sec"><div class="sc-t"><button class="sc-tete" data-a="scpli" data-v="${k}" aria-expanded="${!PLI[k]}"><b>${titre}</b>${n ? `<i>${n}</i>` : ''}<span aria-hidden="true">${ico('pli')}</span></button>${PLI[k] ? '' : outil}</div>${PLI[k] ? '' : `<div class="sc-in">${corps}</div>`}</section>`;
 function pageCours() {
   const T = Object.entries(TI.titres), dl = T.filter(([, x]) => x.st === 'dl' || x.pct !== undefined).sort((a, b) => b[1].pct - a[1].pct), neufs = T.filter(([, x]) => x.at && (x.st === 'nas' || x.st === 'partiel')).sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 24);
   return `<div class="zone">${tiErr ? `<p class="small err">${esc(tiErr)}</p>` : ''}
-    <h2>Downloads</h2>${dl.length ? `<div class="rows">${dl.map(([id, x]) => ligne(id, `<span class="small">${[id[0] === 's' && x.dl > 1 && pl(x.dl, 'episode'), encore(x.time) && encore(x.time) + ' left'].filter(Boolean).join(' · ') || 'Waiting'}${x.souci ? ' ' + eti('Needs attention', 'non') : ''}</span><span class="meter"><i style="width:${x.pct}%"></i></span>`, `<span class="souche"><b>${x.pct} %</b></span>`, 'dl')).join('')}</div>` : '<p class="muted small">Nothing is downloading right now.</p>'}
-    ${neufs.length ? `<div class="bar sc-t"><h2 class="grow">Latest arrivals</h2>${boutonGrille()}</div>${U.scG ? grid(neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'episode') : '') }))) : `<div class="rows">${lot(neufs, ticketNas, 30)}</div>`}` : ''}</div>`;
+    ${section('dl', 'Downloads', dl.length ? `<div class="rows">${dl.map(([id, x]) => ligne(id, `<span class="small">${[id[0] === 's' && x.dl > 1 && pl(x.dl, 'episode'), encore(x.time) && encore(x.time) + ' left'].filter(Boolean).join(' · ') || 'Waiting'}${x.souci ? ' ' + eti('Needs attention', 'non') : ''}</span><span class="meter"><i style="width:${x.pct}%"></i></span>`, `<span class="souche"><b>${x.pct} %</b></span>`, 'dl')).join('')}</div>` : '<p class="muted small">Nothing is downloading right now.</p>', dl.length)}
+    ${neufs.length ? section('neufs', 'Latest arrivals', U.scG ? grid(neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'episode') : '') }))) : `<div class="rows">${lot(neufs, ticketNas, 30)}</div>`, neufs.length, boutonGrille()) : ''}</div>`;
 }
 function pageDemandes() {
   const had = new Set(Object.entries(TI.titres).filter(([, x]) => x.st === 'dl' || x.pct !== undefined).map((x) => x[0])), dem = [...new Map(TI.demandes.filter((r) => !had.has(r.id) && (r.st || ti(r.id)?.st && ti(r.id).st !== 'nas')).map((r) => [r.id, r])).values()].slice(0, 40);
   const m = { valider: ['Needs approval in Seerr', 'att'], refuse: ['Declined', 'non'], echec: ['Failed in Seerr', 'non'] };
-  return `<div class="zone"><h2>Requests</h2>${dem.length ? `<div class="rows">${dem.map((r) => { const x = ti(r.id), e = m[r.st] || ETATS[x.st]; return ligne(r.id, `<span class="small">${eti(e[0], e[1])}</span><span class="muted small">${[r.sais.length && (r.sais.length > 1 ? pl(r.sais.length, 'season') : 'Season ' + r.sais[0]), r.at && frDate(dayOf(r.at)), esc(r.par)].filter(Boolean).join(' · ')}</span>`, x.st === 'cherche' && SC.peut ? `<button class="souche" data-a="scagain" data-id="${r.id}" aria-label="Search again">${ico('find')}<small>Retry</small></button>` : `<button class="souche" data-a="scmore" data-id="${r.id}" aria-label="More actions">${ico('sliders')}</button>`, 'demande'); }).join('')}</div>` : '<p class="muted small">No pending requests. Open a title’s page to request it.</p>'}</div>`;
+  return `<div class="zone">${section('dem', 'Requests', dem.length ? `<div class="rows">${dem.map((r) => { const x = ti(r.id), e = m[r.st] || ETATS[x.st]; return ligne(r.id, `<span class="small">${eti(e[0], e[1])}</span><span class="muted small">${[r.sais.length && (r.sais.length > 1 ? pl(r.sais.length, 'season') : 'Season ' + r.sais[0]), r.at && frDate(dayOf(r.at)), esc(r.par)].filter(Boolean).join(' · ')}</span>`, x.st === 'cherche' && SC.peut ? `<button class="souche" data-a="scagain" data-id="${r.id}" aria-label="Search again">${ico('find')}<small>Retry</small></button>` : `<button class="souche" data-a="scmore" data-id="${r.id}" aria-label="More actions">${ico('sliders')}</button>`, 'demande'); }).join('')}</div>` : '<p class="muted small">No pending requests. Open a title’s page to request it.</p>', dem.length)}</div>`;
 }
 // Sur le NAS : un ticket par titre. La souche coche le film, ou le prochain épisode à voir ; tout vu, le ticket est déjà déchiré.
 U.scG = pref.get('scgrid', false); const aLire = new Set(); let litMeta = false;
@@ -131,8 +134,8 @@ function pageNas() {
 function pageDisque() {
   if (!DI) setTimeout(lireDisque, 0);
   const l = Object.entries(TI.titres).filter(([, x]) => x.go && ['nas', 'partiel'].includes(x.st)).sort((a, b) => b[1].go - a[1].go), v = l.filter(([id]) => vus(id)), f = ([id, x]) => ligne(id, `<span class="code">${go(x.go)}</span><span class="muted small">${[x.q, x.eps && pl(x.eps, 'episode')].filter(Boolean).join(' · ')}</span>`, SC.admin ? `<button class="souche" data-a="scdel" data-id="${id}" aria-label="Delete ${esc(x.t)} from the NAS">${ico('poub')}</button>` : '', 'nas');
-  return `<div class="zone"><h2>Disk space</h2>${DI ? DI.map((d) => { const n = d.total ? Math.round((1 - d.libre / d.total) * 100) : 0; return `<div class="box sc-d"><b>${go(d.libre)} free</b>${d.total ? `<span class="meter"><i style="width:${n}%"></i></span><span class="small muted">${n} % used of ${go(d.total)}</span>` : '<span class="small muted">Radarr doesn’t report the total size.</span>'}</div>`; }).join('') || '<p class="muted small">Radarr and Sonarr don’t report disk space.</p>' : '<p class="empty">Loading…</p>'}
-    ${v.length ? `<h2>Watched, still on the NAS</h2><p class="muted small sc-n">Based on your tracking. Others at home may not have watched them.</p><div class="rows">${lot(v, f, 30)}</div>` : ''}<h2>Biggest titles</h2><div class="rows">${l.slice(0, 20).map(f).join('')}</div></div>`;
+  return `<div class="zone">${section('place', 'Disk space', DI ? DI.map((d) => { const n = d.total ? Math.round((1 - d.libre / d.total) * 100) : 0; return `<div class="box sc-d"><b>${go(d.libre)} free</b>${d.total ? `<span class="meter"><i style="width:${n}%"></i></span><span class="small muted">${n} % used of ${go(d.total)}</span>` : '<span class="small muted">Radarr doesn’t report the total size.</span>'}</div>`; }).join('') || '<p class="muted small">Radarr and Sonarr don’t report disk space.</p>' : '<p class="empty">Loading…</p>')}
+    ${v.length ? section('deja', 'Watched, still on the NAS', `<p class="muted small sc-n">Based on your tracking. Others at home may not have watched them.</p><div class="rows">${lot(v, f, 30)}</div>`, v.length) : ''}${section('gros', 'Biggest titles', `<div class="rows">${l.slice(0, 20).map(f).join('')}</div>`)}</div>`;
 }
 
 // demander : saisons et qualité
@@ -178,7 +181,12 @@ const garde = () => { for (const n of Object.keys(SERV)) if ($('#u-' + n)) BR.va
 const regler = async (b) => { try { await seance({ do: 'reglage', ...b }); } catch (e) { dire(e.message); } dessineBR(); };
 
 Object.assign(A, {
-  scgrid: () => { U.scG = !U.scG; pref.set('scgrid', U.scG); render(); }, sck: (d) => { U.scK = d.v; render(); }, scre: () => { tiErr = ''; lireTitres(true); render(); },
+  scpli: ({ v }) => {
+    const corps = () => $(`[data-a=scpli][data-v="${v}"]`)?.closest('.sc-sec').querySelector('.sc-in'), c = corps(), o = { duration: 240, easing: 'cubic-bezier(.3,.7,.2,1)' }, plat = { height: 0, opacity: 0, overflow: 'hidden' }, plein = (e) => ({ height: e.offsetHeight + 'px', opacity: 1, overflow: 'hidden' });
+    const fin = () => { if (c) PLI[v] = 1; else delete PLI[v]; pref.set('scpli', PLI); render(); };
+    if (c && !still()) { c.animate([plein(c), plat], { ...o, fill: 'forwards' }).onfinish = fin; return; }
+    fin(); if (!c && !still()) setTimeout(() => { const e = corps(); e?.animate([plat, plein(e)], o); }, 20);
+  }, scgrid: () => { U.scG = !U.scG; pref.set('scgrid', U.scG); render(); }, sck: (d) => { U.scK = d.v; render(); }, scre: () => { tiErr = ''; lireTitres(true); render(); },
   scask: async (d) => {
     boite('<p class="empty">Loading…</p>');
     try { const [v] = await Promise.all([attendre(d.id), needMeta(d.id)]); if (!$('.dialog')) return; const film = d.id[0] === 'f', p = pref.get('scprof', {})[d.id[0]] ?? v.choix; DM = { id: d.id, d: v, p: v.profils.some((x) => x.id === p) ? p : 0, s: new Set() }; if (!film) { const n = d.s ? +d.s : meta(d.id).seasons.filter((x) => x[0] && !v.sais?.find((y) => y.s === x[0] && (y.on || y.a))).map((x) => x[0]); for (const x of [n].flat()) DM.s.add(x); } boite(dessineDM()); }
