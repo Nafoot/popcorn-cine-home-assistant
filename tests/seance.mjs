@@ -62,13 +62,13 @@ await to('explorer'); await wait(500); await shot('20-explorer');
 
 // une série demandée : ses saisons annoncées sont suivies à la minute suivante
 assert.equal((await call('/api/seance', { do: 'demander', id: 's7', sais: [1] })).s, 200); await until(() => /maison sonarr PUT \/api\/v3\/series\/9 .*"monitorNewItems":"all"/.test(said), 'saisons annoncées');
-await call('/api/seance', { do: 'chercher', id: 's5', s: 2, e: 1 }); assert.match(said, /episode\/monitor \{"episodeIds":\[1201\],"monitored":true\}/); assert.match(said, /EpisodeSearch/);
+await call('/api/seance', { do: 'chercher', id: 's5', s: 2, e: 1 }); await until(() => /EpisodeSearch/.test(said), 'recherche d’un épisode'); assert.match(said, /episode\/monitor \{"episodeIds":\[1201\],"monitored":true\}/);
 assert.deepEqual((await call('/api/seance/prets?l=s5.1.3,s5.2.1,s99.1.1')).v, ['s5.1.3']);
 
 // supprimer : confirmation, réservé aux administrateurs, puis de nouveau demandable
 await refus({ do: 'supprimer', id: 'f6' }, /administrateurs/, B); assert.doesNotMatch(said, /DELETE/);
 await to('film/6'); await f.click('.sc-f .go'); await f.click('text=Supprimer du NAS'); await f.waitForSelector('text=Supprimer du NAS ?'); await shot('21-supprimer'); assert.doesNotMatch(said, /DELETE/); await f.click('[data-a=scdelok]'); await until(() => /radarr DELETE \/api\/v3\/movie\/6\?deleteFiles=true/.test(said), 'suppression'); await f.waitForSelector('.sc-f >> text=Pas sur le NAS'); assert.equal((await call('/api/state')).s, 200);
-await call('/api/seance', { do: 'supprimer', id: 's2', s: 1 }); assert.match(said, /PUT \/api\/v3\/series\/2 .*DELETE \/api\/v3\/episodefile\/bulk \{"episodeFileIds":\[11\]\}/s);
+await call('/api/seance', { do: 'supprimer', id: 's2', s: 1 }); await until(() => /PUT \/api\/v3\/series\/2 .*DELETE \/api\/v3\/episodefile\/bulk \{"episodeFileIds":\[11\]\}/s.test(said), 'suppression d’une saison');
 await call('/api/seance', { do: 'reglage', qui: 'admins' }); await refus({ do: 'demander', id: 'f8' }, /administrateurs/, B); assert.equal((await call('/api/seance', undefined, B)).v.peut, false);
 
 if (SHOTS) { const [q, g] = await visit(1280, 860); for (const [h, n] of [['seance', '30-pc-seance'], ['serie/5', '31-pc-serie'], ['decouvrir', '32-pc-decouvrir']]) { await g.evaluate((x) => { location.hash = '#/' + x; }, h); await wait(1500); await q.screenshot({ path: `${SHOTS}/${n}.png` }); } }
