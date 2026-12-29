@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.1.0
+
+- New in Séance: “Choose the version”, for a movie, a season or an episode you have requested. The app lists what Radarr or Sonarr finds, with quality, size, language and sources, and you pick the one to download.
+- Each version has a score out of 10: picture quality for the space it takes, and your language. Two suggestions come first: “Recommended”, the best balance, and “Best quality”, whatever the size.
+- Choose your preferred language in that list: dubbed, original with subtitles, or any. Your phone remembers it.
+- Nouveau dans Séance : « Choisir la version », pour un film, une saison ou un épisode déjà demandé. L'appli liste ce que Radarr ou Sonarr trouve, avec la qualité, la taille, la langue et les sources, et tu choisis ce que tu télécharges.
+- Chaque version a une note sur 10 : la qualité de l'image pour la place prise, et ta langue. Deux conseils arrivent en premier : « Conseillée », le meilleur équilibre, et « Qualité max », quelle que soit la taille.
+- Choisis ta langue préférée dans cette liste : version française, VO sous-titrée ou toutes. Ton téléphone s'en souvient.
+
 ## 2.0.0
 
 - New: Séance, an optional part of the app, off by default. Connected to your own Seerr, Radarr and Sonarr, it shows what is in your library, lets you request a movie or seasons, follows downloads and arrivals, and helps you make room. With Plex, it can also start a title on your TV. An administrator turns it on in Profile, Settings.

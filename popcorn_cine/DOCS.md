@@ -27,6 +27,8 @@ Use addresses that Home Assistant can reach, such as `http://192.168.1.20:7878`,
 
 The Séance ticket at the top, or in the side menu, opens its own pages: In progress, Requests, NAS (everything Radarr and Sonarr have), Storage and Settings. The yellow Ciné ticket brings you back. On any list, swipe right to mark as watched, and left to remove. Removing always asks first. Deleting files, cancelling a download and withdrawing a request are for administrators.
 
+“Choose the version”, on a requested movie, season or episode, lists what Radarr or Sonarr finds and lets you pick one. The score out of 10 weighs picture quality against size and your preferred language; it is an estimate based on the name and size of the file. If nothing shows up, check that Radarr and Sonarr have indexers, added by hand or with Prowlarr. The app itself does not need Prowlarr.
+
 Popcorn Ciné finds and downloads nothing by itself: it passes your requests to your own services, and you are responsible for what you do with them. Your addresses and keys are kept in the app’s data, so also in your Home Assistant backups, and are never sent to the browser of someone who is not an administrator. The keys are never shown again to anyone.
 
 ## Notifications on your phone
@@ -106,6 +108,8 @@ Séance est éteinte au départ. Un administrateur de Home Assistant l’active 
 Utilise des adresses que Home Assistant peut joindre, comme `http://192.168.1.20:7878`, pas `localhost`.
 
 Le ticket Séance, en haut ou dans le menu de côté, ouvre ses propres pages : En cours, Demandes, NAS (tout ce que Radarr et Sonarr possèdent), Espace et Réglages. Le ticket jaune Ciné te ramène. Dans les listes, glisse à droite pour marquer comme vu, et à gauche pour enlever. Une confirmation est toujours demandée. Supprimer des fichiers, annuler un téléchargement et retirer une demande sont réservés aux administrateurs.
+
+« Choisir la version », sur un film, une saison ou un épisode déjà demandé, liste ce que Radarr ou Sonarr trouve et te laisse choisir. La note sur 10 compare la qualité de l’image à la taille et à ta langue préférée ; c’est une estimation d’après le nom et la taille du fichier. Si rien ne s’affiche, vérifie que Radarr et Sonarr ont des sites de recherche, ajoutés à la main ou avec Prowlarr. L’appli elle-même n’a pas besoin de Prowlarr.
 
 Popcorn Ciné ne cherche et ne télécharge rien elle-même : elle transmet tes demandes à tes propres services, et tu es responsable de l’usage que tu en fais. Tes adresses et tes clés sont gardées dans les données de l’appli, donc aussi dans tes sauvegardes Home Assistant. Les adresses ne sont montrées qu’aux administrateurs, et les clés ne sont plus jamais affichées.
 
