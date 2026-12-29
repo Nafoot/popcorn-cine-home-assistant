@@ -48,7 +48,7 @@ await refus({ do: 'service', nom: 'radarr', url: 'http://ailleurs.test' }, /Coll
 
 // états
 const T = (await call('/api/seance/titres')).v.titres; assert.deepEqual(['f1', 'f2', 'f3', 'f4', 'f5', 's5', 's2', 's3', 's8'].map((k) => T[k].st), ['nas', 'nas', 'attend', 'cherche', 'dl', 'partiel', 'nas', 'dl', 'demande']); assert.equal(T.f5.pct, 43); assert.match(T.f1.t, /^Film/); assert.equal(T.f2.q, '4K');
-await f.click('#nav a[href="#/seance/nas"]'); await f.waitForSelector('.sc-page .grid .card'); await shot('10-nas'); await f.fill('#scq', 'zzz'); await f.waitForSelector('text=Aucun titre.'); await f.fill('#scq', ''); await wait(400);
+await f.click('#nav a[href="#/seance/nas"]'); await f.waitForSelector('.sc-page .rows .billet'); await wait(600); await shot('10-nas'); await f.click('[data-a=scgrid]'); await f.waitForSelector('.sc-page .grid .card'); await f.click('[data-a=scgrid]'); await f.fill('#scq', 'zzz'); await f.waitForSelector('text=Aucun titre.'); await f.fill('#scq', ''); await wait(400);
 await f.click('#nav a[href="#/seance/disque"]'); await f.waitForSelector('.sc-d'); assert.match(await f.innerText('.sc-d'), /1\s?240 Go libres/); assert.equal(await f.locator('.sc-d').count(), 1);
 
 // fiches : lire sur la télé, demander un film, une saison
@@ -68,9 +68,21 @@ assert.equal((await call('/api/seance', { do: 'demander', id: 's7', sais: [1] })
 await call('/api/seance', { do: 'chercher', id: 's5', s: 2, e: 1 }); await until(() => /EpisodeSearch/.test(said), 'recherche d’un épisode'); assert.match(said, /episode\/monitor \{"episodeIds":\[1201\],"monitored":true\}/);
 assert.deepEqual((await call('/api/seance/prets?l=s5.1.3,s5.2.1,s99.1.1')).v, ['s5.1.3']);
 
+// gestes : à droite coche, à gauche demande confirmation avant de supprimer ; fermer la question remet le ticket
+const tire = async (sel, dx, nom) => { await f.locator(sel).first().evaluate((x) => x.scrollIntoView({ block: 'center' })); await wait(300); const b = await f.locator(sel).first().boundingBox(), y = b.y + b.height / 2, x = dx > 0 ? b.x + 60 : b.x + b.width - 90; await p.mouse.move(x, y); await p.mouse.down(); for (let i = 1; i <= 10; i++) { await p.mouse.move(x + dx * i / 10, y); await wait(16); } if (nom) { await shot(nom); } await p.mouse.up(); };
+await to('seance/nas'); await f.waitForSelector('.rows [data-oter=f1]'); await tire('[data-oter=f1]', 130, '40-droite'); await f.waitForSelector('[data-oter=f1].fini'); await shot('41-vu'); assert.ok((await call('/api/state')).s);
+await tire('[data-oter=f2]', -190, '42-gauche'); await f.waitForSelector('text=Supprimer du NAS ?'); await shot('43-question'); assert.doesNotMatch(said, /DELETE/); await f.click('[data-a=close]'); await wait(500); assert.equal(await f.locator('.plie').count(), 0); assert.equal(await f.locator('[data-oter=f2]').count(), 1); assert.doesNotMatch(said, /DELETE/);
+await tire('[data-oter=f2]', -190); await f.click('[data-a=oterok]'); await until(() => /radarr DELETE \/api\/v3\/movie\/2\?deleteFiles=true/.test(said), 'glisser pour supprimer'); await until(async () => !await f.locator('[data-oter=f2]').count(), 'ticket parti');
+await to('seance'); await tire('[data-oter=f5]', -190); await f.click('text=Annuler le téléchargement'); await until(() => /radarr DELETE \/api\/v3\/queue\/bulk\S* \{"ids":\[55\]\}/.test(said), 'téléchargement annulé'); await until(async () => !await f.locator('[data-oter=f5]').count(), 'téléchargement parti');
+await to('seance/demandes'); await tire('[data-oter=f4]', -190); await f.click('text=Retirer la demande'); await until(() => /radarr DELETE \/api\/v3\/movie\/4\?deleteFiles=false/.test(said), 'demande retirée');
+await to('serie/5'); await f.click('[data-a=ftab][data-v=eps]'); await f.click('.saisons [data-v="1"]'); await f.waitForSelector('.ep[data-q=nas]'); await tire('.ep[data-q=nas]', -190, '44-episode'); await f.waitForSelector('text=Le fichier de cet épisode'); await f.click('[data-a=oterok]'); await until(() => /sonarr DELETE \/api\/v3\/episodefile\/\d+/.test(said), 'épisode supprimé'); await wait(600); assert.equal(await f.locator('.plie').count(), 0);
+await tire('.ep[data-q=nas]', 130); await f.waitForSelector('.ep.vu'); await wait(1200);
+await to('activite'); await tire('[data-q=vu]', -190); await f.waitForSelector('text=Retirer ce'); await f.click('[data-a=oterok]'); await wait(900); await to('series'); await wait(400); if (await f.locator('[data-q=suivi]').count()) { await tire('[data-q=suivi]', -190); await f.waitForSelector('text=Enlever de ton suivi ?'); await shot('45-suivi'); await f.click('[data-a=close]'); await wait(500); }
+const avant = said.length;
+
 // supprimer : confirmation, réservé aux administrateurs, puis de nouveau demandable
-await refus({ do: 'supprimer', id: 'f6' }, /administrateurs/, B); assert.doesNotMatch(said, /DELETE/);
-await to('film/6'); await f.click('.sc-f .go'); await f.click('text=Supprimer du NAS'); await f.waitForSelector('text=Supprimer du NAS ?'); await shot('21-supprimer'); assert.doesNotMatch(said, /DELETE/); await f.click('[data-a=scdelok]'); await until(() => /radarr DELETE \/api\/v3\/movie\/6\?deleteFiles=true/.test(said), 'suppression'); await f.waitForSelector('.sc-f >> text=Pas sur le NAS'); assert.equal((await call('/api/state')).s, 200);
+await refus({ do: 'supprimer', id: 'f6' }, /administrateurs/, B); await refus({ do: 'annuler', id: 'f5' }, /administrateurs/, B); await refus({ do: 'retirer', id: 'f9' }, /administrateurs/, B); assert.doesNotMatch(said.slice(avant), /DELETE/);
+await to('film/6'); await f.click('.sc-f .go'); await f.click('text=Supprimer du NAS'); await f.waitForSelector('text=Supprimer du NAS ?'); await shot('21-supprimer'); assert.doesNotMatch(said.slice(avant), /DELETE/); await f.click('[data-a=scdelok]'); await until(() => /radarr DELETE \/api\/v3\/movie\/6\?deleteFiles=true/.test(said), 'suppression'); await f.waitForSelector('.sc-f >> text=Pas sur le NAS'); assert.equal((await call('/api/state')).s, 200);
 await call('/api/seance', { do: 'supprimer', id: 's2', s: 1 }); await until(() => /PUT \/api\/v3\/series\/2 .*DELETE \/api\/v3\/episodefile\/bulk \{"episodeFileIds":\[11\]\}/s.test(said), 'suppression d’une saison');
 await call('/api/seance', { do: 'reglage', qui: 'admins' }); await refus({ do: 'demander', id: 'f8' }, /administrateurs/, B); assert.equal((await call('/api/seance', undefined, B)).v.peut, false);
 

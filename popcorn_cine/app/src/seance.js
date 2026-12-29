@@ -182,15 +182,37 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     await service('sonarr', '/api/v3/series/' + x.n, { method: 'PUT', body: v });
     const later = e.filter((y) => y.seasonNumber && !y.hasFile && (!y.airDateUtc || y.airDateUtc > now)).map((y) => y.id); if (later.length) await service('sonarr', '/api/v3/episode/monitor', { method: 'PUT', body: { episodeIds: later, monitored: false } });
   }
-  async function supprimer(id, s) {
-    const x = await trouver(id); if (!x) say('Ce titre n’est plus là.'); const film = id[0] === 'f';
+  async function oublierSeerr(id) { // Seerr accepte alors une nouvelle demande
+    const m = await service('seerr', `/api/v1/${id[0] === 'f' ? 'movie' : 'tv'}/${id.slice(1)}`).catch(() => null); if (m?.mediaInfo?.id) await service('seerr', '/api/v1/media/' + m.mediaInfo.id, { method: 'DELETE' }).catch(() => {});
+  }
+  // Retirer une demande n'efface jamais un fichier : un titre déjà arrivé en partie reste, seules les saisons demandées ne sont plus suivies.
+  async function retirer(id) {
+    cache.delete('biblio'); cache.delete('demandes'); const film = isId(id)[0] === 'f', x = await trouver(id), l = (await demandes()).filter((r) => r.media?.tmdbId === +id.slice(1) && (r.type === 'tv' || r.media.mediaType === 'tv') === !film);
+    if (!x && !l.length) say('Cette demande n’existe plus.');
+    if (x && !x.nas) { await service(film ? 'radarr' : 'sonarr', `/api/v3/${film ? 'movie' : 'series'}/${x.n}?deleteFiles=false`, { method: 'DELETE', ms: 60000 }); return oublierSeerr(id); }
+    if (!x) return oublierSeerr(id);
+    if (!film) { const v = await service('sonarr', '/api/v3/series/' + x.n), n = new Set(l.flatMap((r) => (r.seasons || []).map((y) => y.seasonNumber))); for (const y of v.seasons) if (n.has(y.seasonNumber)) y.monitored = false; await service('sonarr', '/api/v3/series/' + x.n, { method: 'PUT', body: v }); }
+    for (const r of l) await service('seerr', '/api/v1/request/' + r.id, { method: 'DELETE' });
+  }
+  // Le fichier incomplet est effacé et cette version n'est pas reprise ; le titre, lui, reste demandé.
+  async function annuler(id) {
+    const x = await trouver(id), film = id[0] === 'f', nom = film ? 'radarr' : 'sonarr', l = x ? (await tout(nom, '/api/v3/queue')).filter((y) => (film ? y.movieId : y.seriesId) === x.n).map((y) => y.id) : []; if (!l.length) say('Ce téléchargement est déjà fini.');
+    await service(nom, '/api/v3/queue/bulk?removeFromClient=true&blocklist=true&skipRedownload=true', { method: 'DELETE', body: { ids: l }, ms: 60000 });
+  }
+  async function supprimer(id, s, e) {
+    cache.delete('biblio'); const x = await trouver(id); if (!x) say('Ce titre n’est plus là.'); const film = id[0] === 'f';
+    if (s && e) {
+      const l = await service('sonarr', `/api/v3/episode?seriesId=${x.n}`), f = l.find((y) => y.seasonNumber === s && y.episodeNumber === e && y.hasFile)?.episodeFileId; if (!f) say('Cet épisode n’est plus sur le NAS.');
+      await service('sonarr', '/api/v3/episode/monitor', { method: 'PUT', body: { episodeIds: l.filter((y) => y.episodeFileId === f).map((y) => y.id), monitored: false } }); // un fichier peut porter deux épisodes
+      await service('sonarr', '/api/v3/episodefile/' + f, { method: 'DELETE', ms: 60000 }); return;
+    }
     if (s) {
       const v = await service('sonarr', '/api/v3/series/' + x.n), z = v.seasons.find((y) => y.seasonNumber === entier(s)); if (!z) say('Saison inconnue');
       z.monitored = false; await service('sonarr', '/api/v3/series/' + x.n, { method: 'PUT', body: v }); // sans cela, Sonarr la reprendrait aussitôt
       const l = (await service('sonarr', '/api/v3/episodefile?seriesId=' + x.n)).filter((y) => y.seasonNumber === s).map((y) => y.id); if (l.length) await service('sonarr', '/api/v3/episodefile/bulk', { method: 'DELETE', body: { episodeFileIds: l }, ms: 60000 }); return;
     }
     await service(film ? 'radarr' : 'sonarr', `/api/v3/${film ? 'movie' : 'series'}/${x.n}?deleteFiles=true`, { method: 'DELETE', ms: 60000 });
-    const m = await service('seerr', `/api/v1/${film ? 'movie' : 'tv'}/${id.slice(1)}`).catch(() => null); if (m?.mediaInfo?.id) await service('seerr', '/api/v1/media/' + m.mediaInfo.id, { method: 'DELETE' }).catch(() => {}); // Seerr accepte alors une nouvelle demande
+    await oublierSeerr(id);
   }
 
   // Télé : les lecteurs que Home Assistant connaît et que l'appli sait lancer.
@@ -262,7 +284,7 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     if (!c.on) say('Séance n’est pas activée.'); if (c.qui !== 'tous') chef();
     const s = b.s === undefined ? 0 : entier(b.s), e = b.e === undefined ? 0 : entier(b.e); isId(b.id);
     if (b.do === 'lancer') { await lancer(b.id, s, e); return { ok: true }; }
-    if (b.do === 'demander') await demander(b.id, b.sais, b.profil); else if (b.do === 'chercher') await chercher(b.id, s, e); else if (b.do === 'neuf') await neuf(b.id, !!b.on); else if (b.do === 'supprimer') { chef(); await supprimer(b.id, s); } else say('Opération refusée');
+    if (b.do === 'demander') await demander(b.id, b.sais, b.profil); else if (b.do === 'chercher') await chercher(b.id, s, e); else if (b.do === 'neuf') await neuf(b.id, !!b.on); else if (b.do === 'supprimer') { chef(); await supprimer(b.id, s, e); } else if (b.do === 'retirer') { chef(); await retirer(b.id); } else if (b.do === 'annuler') { chef(); await annuler(b.id); } else say('Opération refusée');
     const f = cache.get('fiches' + LANGUE), t = cache.get('tvdb'), cp = cache.get('comptes'); cache.clear(); for (const [k, v] of [['fiches' + LANGUE, f], ['tvdb', t], ['comptes', cp]]) if (v) cache.set(k, v);
     return { ok: true };
   }
