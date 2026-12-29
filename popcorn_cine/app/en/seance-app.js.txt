@@ -18,7 +18,7 @@ Object.assign(DESSIN, {
   scdisque: '<circle class="w" cx="24" cy="24" r="18"/><path class="r" d="M24 24V6a18 18 0 0 1 15.600 27z"/>',
   screglages: '<path class="n" d="M6 12h36M6 24h36M6 36h36"/><circle class="o" cx="16" cy="12" r="5"/><circle class="v" cx="32" cy="24" r="5"/><circle class="r" cx="19" cy="36" r="5"/>',
 });
-const MENU = [['seance/', 'sccours', 'In progress'], ['seance/demandes', 'scdemandes', 'Requests'], ['seance/nas', 'scnas', 'On the NAS'], ['seance/disque', 'scdisque', 'Storage'], ['branchement/', 'screglages', 'Settings']];
+const MENU = [['seance/', 'sccours', 'In progress'], ['seance/demandes', 'scdemandes', 'Requests'], ['seance/nas', 'scnas', 'NAS'], ['seance/disque', 'scdisque', 'Storage'], ['branchement/', 'screglages', 'Settings']];
 const SOLEIL = [[245, 198, 117], [243, 157, 108], [242, 131, 111], [217, 120, 154], [181, 127, 189], [154, 134, 208]], teinte = (t) => { const x = t * 5, i = Math.min(4, Math.floor(x)); return `rgb(${SOLEIL[i].map((v, k) => Math.round(v + (SOLEIL[i + 1][k] - v) * (x - i)))})`; };
 const onglets = () => MENU.filter((x) => SC.admin || x[0] !== 'branchement/'), rang = (k) => MENU.findIndex((x) => x[0] === k);
 let cine = 'series';
@@ -101,11 +101,13 @@ pages.seance = () => {
   const head = `<header class="entete"><span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance" data-a="tombe" style="cursor:pointer"></span>${sizer()}<a class="raccourci sc-cine" href="#/${cine}" aria-label="Back to Popcorn Ciné"><i aria-hidden="true"></i><small>Ciné</small></a></header>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Try again</button>' : 'Loading…'}</p>` : tab();
   return `<div class="seance sc-page">${head}${corps}</div>`;
 };
+// en lignes ou en grille, comme les autres listes ; le choix vaut pour « En cours » et « Sur le NAS »
+const boutonGrille = () => `<button class="round" data-a="scgrid" aria-pressed="${!!U.scG}" aria-label="Show as grid">${ico('grid')}</button>`;
 function pageCours() {
   const T = Object.entries(TI.titres), dl = T.filter(([, x]) => x.st === 'dl' || x.pct !== undefined).sort((a, b) => b[1].pct - a[1].pct), neufs = T.filter(([, x]) => x.at && (x.st === 'nas' || x.st === 'partiel')).sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 24);
   return `<div class="zone">${tiErr ? `<p class="small err">${esc(tiErr)}</p>` : ''}
     <h2>Downloads</h2>${dl.length ? `<div class="rows">${dl.map(([id, x]) => ligne(id, `<span class="small">${[id[0] === 's' && x.dl > 1 && pl(x.dl, 'episode'), encore(x.time) && encore(x.time) + ' left'].filter(Boolean).join(' · ') || 'Waiting'}${x.souci ? ' ' + eti('Needs attention', 'non') : ''}</span><span class="meter"><i style="width:${x.pct}%"></i></span>`, `<span class="souche"><b>${x.pct} %</b></span>`, 'dl')).join('')}</div>` : '<p class="muted small">Nothing is downloading right now.</p>'}
-    ${neufs.length ? `<h2>Latest arrivals</h2>${rail('scneufs', neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'episode') : '') })))}` : ''}</div>`;
+    ${neufs.length ? `<div class="bar sc-t"><h2 class="grow">Latest arrivals</h2>${boutonGrille()}</div>${U.scG ? grid(neufs.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: x.q || (x.eps ? pl(x.eps, 'episode') : '') }))) : `<div class="rows">${lot(neufs, ticketNas, 30)}</div>`}` : ''}</div>`;
 }
 function pageDemandes() {
   const had = new Set(Object.entries(TI.titres).filter(([, x]) => x.st === 'dl' || x.pct !== undefined).map((x) => x[0])), dem = [...new Map(TI.demandes.filter((r) => !had.has(r.id) && (r.st || ti(r.id)?.st && ti(r.id).st !== 'nas')).map((r) => [r.id, r])).values()].slice(0, 40);
@@ -124,7 +126,7 @@ function ticketNas([id, x]) {
 function pageNas() {
   const k = U.scK || '', q = bare(U.scQ), tri = U.scT || 'ajout', l = Object.entries(TI.titres).filter(([id, x]) => ['nas', 'partiel'].includes(x.st) && (!k || id[0] === k) && (!q || bare(x.t).includes(q))).sort(([, a], [, b]) => tri === 'titre' ? a.t.localeCompare(b.t, 'en') : tri === 'taille' ? b.go - a.go : a.at < b.at ? 1 : -1);
   return `<label class="search sc-q">${ico('find')}<input id="scq" type="search" enterkeyhint="search" aria-label="Search the NAS" placeholder="Search the NAS" value="${esc(U.scQ || '')}"></label><div class="prem"><div class="pills">${pill('sck', '', 'All', !k)}${pill('sck', 's', 'Shows', k === 's')}${pill('sck', 'f', 'Movies', k === 'f')}</div></div>
-    <div class="zone"><div class="bar"><span class="group grow">${pl(l.length, 'title')} · ${go(l.reduce((n, [, x]) => n + x.go, 0)) || '0 GB'}</span><select id="sctri" aria-label="Sort" style="width:auto">${triNas.map(([v, t]) => `<option value="${v}"${v === tri ? ' selected' : ''}>${t}</option>`).join('')}</select><button class="round" data-a="scgrid" aria-pressed="${!!U.scG}" aria-label="Show as grid">${ico('grid')}</button></div>${l.length ? !U.scG ? `<div class="rows">${lot(l, ticketNas, 30)}</div>` : grid(l.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: tri === 'taille' ? go(x.go) : [x.y, x.eps && pl(x.eps, 'episode')].filter(Boolean).join(' · ') }))) : '<p class="empty">No titles.</p>'}</div>`;
+    <div class="zone"><div class="bar"><span class="group grow">${pl(l.length, 'title')} · ${go(l.reduce((n, [, x]) => n + x.go, 0)) || '0 GB'}</span><select id="sctri" aria-label="Sort" style="width:auto">${triNas.map(([v, t]) => `<option value="${v}"${v === tri ? ' selected' : ''}>${t}</option>`).join('')}</select>${boutonGrille()}</div>${l.length ? !U.scG ? `<div class="rows">${lot(l, ticketNas, 30)}</div>` : grid(l.map(([id, x]) => ({ id, title: x.t, poster: x.p, year: x.y, sub: tri === 'taille' ? go(x.go) : [x.y, x.eps && pl(x.eps, 'episode')].filter(Boolean).join(' · ') }))) : '<p class="empty">No titles.</p>'}</div>`;
 }
 function pageDisque() {
   if (!DI) setTimeout(lireDisque, 0);
