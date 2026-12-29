@@ -87,12 +87,12 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
   // Tout ce que Radarr et Sonarr connaissent, une ligne courte par titre.
   const biblio = () => vite('biblio', 45000, async () => {
     const [films, series] = await Promise.all([service('radarr', '/api/v3/movie', { ms: 60000 }), service('sonarr', '/api/v3/series', { ms: 60000 })]), num = await numeros(series), out = [];
-    for (const x of films) if (x.tmdbId) { const q = x.movieFile?.quality?.quality?.resolution || 0; out.push({ id: 'f' + x.tmdbId, n: x.id, t: x.title, y: x.year, on: x.monitored, nas: x.hasFile ? 2 : 0, q, go: x.sizeOnDisk || x.movieFile?.size || 0, at: x.movieFile?.dateAdded || '', out: !!x.isAvailable, path: x.path }); }
+    for (const x of films) if (x.tmdbId) { const q = x.movieFile?.quality?.quality?.resolution || 0; out.push({ id: 'f' + x.tmdbId, n: x.id, min: x.runtime || 0, t: x.title, y: x.year, on: x.monitored, nas: x.hasFile ? 2 : 0, q, go: x.sizeOnDisk || x.movieFile?.size || 0, at: x.movieFile?.dateAdded || '', out: !!x.isAvailable, path: x.path }); }
     for (const x of series) {
       const id = num(x); if (!id) continue;
       const sais = (x.seasons || []).filter((s) => s.seasonNumber), st = x.statistics || {}, all = sais.every((s) => (s.statistics?.episodeFileCount || 0) >= (s.statistics?.episodeCount || 0) && (s.monitored || (s.statistics?.episodeFileCount || 0) >= (s.statistics?.totalEpisodeCount || 0)));
       const n = sais.reduce((k, s) => k + (s.statistics?.episodeFileCount || 0), 0);
-      out.push({ id: 's' + id, n: x.id, t: x.title, y: x.year, on: x.monitored, nas: n ? all ? 2 : 1 : 0, eps: n, go: st.sizeOnDisk || 0, at: x.added || '', out: x.status !== 'upcoming', path: x.path, fin: x.status === 'ended', neuf: x.monitored && x.monitorNewItems !== 'none', sais: sais.map((s) => ({ s: s.seasonNumber, on: s.monitored, a: s.statistics?.episodeFileCount || 0, de: s.statistics?.episodeCount || 0, sur: s.statistics?.totalEpisodeCount || 0, go: s.statistics?.sizeOnDisk || 0 })) });
+      out.push({ id: 's' + id, n: x.id, min: x.runtime || 0, t: x.title, y: x.year, on: x.monitored, nas: n ? all ? 2 : 1 : 0, eps: n, go: st.sizeOnDisk || 0, at: x.added || '', out: x.status !== 'upcoming', path: x.path, fin: x.status === 'ended', neuf: x.monitored && x.monitorNewItems !== 'none', sais: sais.map((s) => ({ s: s.seasonNumber, on: s.monitored, a: s.statistics?.episodeFileCount || 0, de: s.statistics?.episodeCount || 0, sur: s.statistics?.totalEpisodeCount || 0, go: s.statistics?.sizeOnDisk || 0 })) });
     }
     return out;
   });
@@ -219,30 +219,44 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
   // Choisir la version : Radarr ou Sonarr interroge les sites reliés, ce qui peut prendre plus d'une minute. L'appli redemande donc la liste jusqu'à ce qu'elle soit prête.
   // Les adresses de téléchargement restent ici : le navigateur ne reçoit qu'un numéro.
   const LANGUES = { french: 'French', english: 'English', spanish: 'Spanish', german: 'German', italian: 'Italian', japanese: 'Japanese', korean: 'Korean' };
+  // Note sur 10 : la qualité d'image attendue (définition, source, débit selon le format) moins ce que le fichier prend par heure. Au-delà d'un bon débit, la place en plus ne se voit plus.
+  const noter = (x, min) => {
+    const t = x.title || '', r = x.quality?.quality?.resolution || 0, src = x.quality?.quality?.source || ''; if (!x.size || !min) return null;
+    const [base, bon] = r >= 2160 ? [10, 28] : r >= 1080 ? [8.5, 8] : r >= 720 ? [6.5, 4] : [4, 1.8], format = /\bAV1\b/i.test(t) ? 2.2 : /\b(x|h)\.?265\b|\bHEVC\b/i.test(t) ? 1.7 : 1;
+    const heure = x.size / 1073741824 / (min / 60), debit = x.size * 8 / (min * 60) / 1e6 * format / bon, source = /\b(CAM|HDCAM|TS|HDTS|TELESYNC|TC|SCREENER)\b/i.test(t) || /^(cam|telesync|telecine|workprint)$/i.test(src) ? 0.3 : /webrip/i.test(src) ? 0.95 : /^(tv|television|dvd)/i.test(src) ? 0.85 : 1;
+    return Math.round(Math.min(10, Math.max(1, base * Math.min(1, Math.sqrt(debit)) * source - Math.log2(1 + heure) - Math.max(0, 1.2 * Math.log2(debit / 1.5)) + 1.5 * source)) * 10) / 10;
+  };
   const langue = (x) => {
-    const t = x.title || '', l = (x.languages || []).map((y) => y.name).filter((n) => n && n !== 'Unknown'), fr = l.includes('French');
-    if (/\bVOSTFR\b|\bSUBFRENCH\b/i.test(t) && !/\bMULTI/i.test(t)) return ['VOSTFR', false]; if (/\bMULTI/i.test(t)) return ['Multi', fr || /\b(VF[FQI2]?|TRUEFRENCH|FRENCH)\b/i.test(t)];
-    if (/\b(TRUEFRENCH|FRENCH|VF[FQI2]?)\b/i.test(t)) return ['French', true]; return [l.map((n) => LANGUES[n.toLowerCase()] || n).slice(0, 3).join(', ') || 'Unknown language', fr];
+    const t = x.title || '', l = (x.languages || []).map((y) => y.name).filter((n) => n && n !== 'Unknown'), fr = LANGUE.startsWith('fr') ? l.includes('French') : l.includes('English');
+    if (/\bVOSTFR\b|\bSUBFRENCH\b/i.test(t) && !/\bMULTI/i.test(t)) return ['VOSTFR', false]; if (/\bMULTI/i.test(t)) return ['Multi', fr || LANGUE.startsWith('fr') && /\b(VF[FQI2]?|TRUEFRENCH|FRENCH)\b/i.test(t)];
+    if (/\b(TRUEFRENCH|FRENCH|VF[FQI2]?)\b/i.test(t)) return ['French', LANGUE.startsWith('fr')]; return [l.map((n) => LANGUES[n.toLowerCase()] || n).slice(0, 3).join(', ') || 'Unknown language', fr];
   };
   const RAISONS = [[/blocklist|blacklist/i, 'Already ruled out'], [/queue/i, 'Already downloading'], [/existing|upgrade|cutoff|already/i, 'No better than your file'], [/language/i, 'Wrong language'], [/quality|profile|custom format/i, 'Outside the chosen quality'], [/size|larger|smaller/i, 'Unusual size'], [/seeder/i, 'Not enough sources']];
   const raison = (l) => { const t = l.map((y) => typeof y === 'string' ? y : y?.reason || '').join(' | '); return RAISONS.find(([re]) => re.test(t))?.[1] || 'Usually skipped'; };
   // Le film, la saison ou l'épisode visé, et s'il a déjà un fichier ou un téléchargement en cours.
   async function vise(id, s, e) {
     const x = await trouver(id); if (!x) say('This title hasn’t been requested yet.'); const film = id[0] === 'f', q = (await files())[id[0]].filter((y) => y.n === x.n);
-    if (film) return { nom: 'radarr', q: 'movieId=' + x.n, la: x.nas === 2, dl: q.length > 0 }; if (!s) say('Choose a season.');
-    if (!e) return { nom: 'sonarr', q: `seriesId=${x.n}&seasonNumber=${s}`, la: !!x.sais.find((y) => y.s === s)?.a, dl: q.some((y) => y.s === s) };
+    if (film) return { min: x.min, nom: 'radarr', q: 'movieId=' + x.n, la: x.nas === 2, dl: q.length > 0 }; if (!s) say('Choose a season.');
+    if (!e) return { min: x.min, eps: x.sais.find((y) => y.s === s)?.sur, nom: 'sonarr', q: `seriesId=${x.n}&seasonNumber=${s}`, la: !!x.sais.find((y) => y.s === s)?.a, dl: q.some((y) => y.s === s) };
     const ep = (await episodes(x.n)).find((y) => y.seasonNumber === s && y.episodeNumber === e); if (!ep) say('Sonarr doesn’t know this episode yet.');
-    return { nom: 'sonarr', q: 'episodeId=' + ep.id, la: !!ep.hasFile, dl: q.some((y) => y.s === s && y.e === e) };
+    return { min: ep.runtime || x.min, eps: x.sais.find((y) => y.s === s)?.sur, nom: 'sonarr', q: 'episodeId=' + ep.id, la: !!ep.hasFile, dl: q.some((y) => y.s === s && y.e === e) };
   }
   async function lesVersions(id, s, e, encore) {
     const k = `${id}.${s}.${e}`; let c = versions.get(k); if (c && (Date.now() - c.at > 15e5 || encore && (c.l || c.err))) c = null; // Radarr et Sonarr oublient leur liste au bout d'une demi-heure
     if (!c) {
       const v = await vise(id, s, e); if (v.dl) say('A download is already in progress. Cancel it first.'); if (versions.size > 20) versions.delete(versions.keys().next().value);
-      c = { at: Date.now(), l: null, err: '', la: v.la, nom: v.nom }; versions.set(k, c); const ici = c;
+      c = { at: Date.now(), l: null, err: '', la: v.la, nom: v.nom, min: v.min, eps: v.eps }; versions.set(k, c); const ici = c;
       service(v.nom, '/api/v3/release?' + v.q, { ms: 180000 }).then((l) => { ici.at = Date.now(); ici.l = (l || []).filter((x) => x.guid && x.downloadAllowed !== false).slice(0, 200); }, (x) => { ici.err = x instanceof RangeError ? x.message : 'The search failed.'; });
     }
     if (c.err) { versions.delete(k); say(c.err); } if (!c.l) return { attend: true };
-    return { la: c.la, l: c.l.map((x, i) => { const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0; return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', src: x.quality?.quality?.source || '', lg, fr, go: x.size || 0, ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []) }) }; }) };
+    const l = c.l.map((x, i) => {
+      const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0, note = noter(x, c.min * (x.fullSeason ? c.eps || 0 : Math.max(1, x.mappedEpisodeNumbers?.length || x.episodeNumbers?.length || 1)));
+      return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', lg, fr, go: x.size || 0, ...(note && { note }), ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []) }) };
+    });
+    // La version conseillée : la mieux notée dans la langue de l'appli, avec assez de sources ; pour une saison, une saison entière. Une version hors de la qualité choisie ne l'est que s'il n'y a rien d'autre.
+    const bons = l.filter((x) => x.note >= 5 && (x.sd === undefined || x.sd >= 3) && (!x.non || x.non === 'Outside the chosen quality')), choix = [(x) => !x.non && x.fr, (x) => x.fr, (x) => !x.non, () => true].map((f) => bons.filter((x) => f(x) && (e || !s || x.tout))).find((y) => y.length) || [];
+    const top = choix.sort((a, b) => b.note - a.note || (b.sd || 0) - (a.sd || 0))[0]; if (top) top.top = true;
+    return { la: c.la, l };
   }
   async function prendre(id, s, e, i, chef) {
     const k = `${id}.${s}.${e}`, c = versions.get(k), x = c?.l?.[i]; if (!x || Date.now() - c.at > 15e5) say('This list is too old. Search again.');
