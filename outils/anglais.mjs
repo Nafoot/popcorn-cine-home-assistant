@@ -73,7 +73,7 @@ const RAW = {
   'phone.js': [["iso_3166_1 === 'FR'", "iso_3166_1 === 'US'", 1], ["ListFormat('fr')", "ListFormat('en')", 1]],
   'images.js': [["'trop lourde'", "'too large'", 0]],
   'seance-app.js.txt': [
-    ["x.j > 0 ? x.j + ' j' : 'aujourd’hui'", "x.j > 0 ? x.j + 'd' : 'today'", 1], ["'En français', o.fr", "'In English', o.fr", 1], ["Note ${x.note} sur 10", "Score ${x.note} out of 10", 1],
+    ["x.j > 0 ? x.j + ' j' : 'aujourd’hui'", "x.j > 0 ? x.j + 'd' : 'today'", 1], ["'En VO' : 'En français', o.fr", "'Original' : 'In English', o.fr", 1], ["Note ${noteV(x)} sur 10", "Score ${noteV(x)} out of 10", 1],
     ["'encore ' + encore(x.time)", "encore(x.time) + ' left'", 2], ["${go(d.libre)} libres", "${go(d.libre)} free", 1], ["pl(l.length, 'titre')", "pl(l.length, 'title')", 1], ["localeCompare(b.t, 'fr')", "localeCompare(b.t, 'en')", 1], [">Demander<", ">Request<", 0], ["Demander${film", "Request${film", 1], ["<h2>Demander ${", "<h2>Request ${", 1], ["<small>Relancer", "<small>Retry", 1], ["? 'Terminer'", "? 'Finish'", 1], ["'sccours', 'En cours']", "'sccours', 'In progress']", 1],
     ["Cocher ${code(n.s, n.e)} de ${", "Check off ${code(n.s, n.e)} of ${", 1], ["pl(r.sais.length, 'saison')", "pl(r.sais.length, 'season')", 1],
   ],
