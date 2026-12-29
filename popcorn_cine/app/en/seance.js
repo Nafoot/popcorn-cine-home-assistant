@@ -198,7 +198,7 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
   async function lecteurs() {
     const c = await reglages(), v = video(c), [reg, st] = await Promise.all([ws((ask) => ask({ type: 'config/entity_registry/list' })), core('states')]).catch(() => say('Home Assistant is not responding'));
     const sait = { ...(v === 'plex' && { androidtv: 'Android TV', plex: 'Plex' }), ...(v === 'jellyfin' && { jellyfin: 'Jellyfin' }) };
-    return reg.filter((x) => x.entity_id.startsWith('media_player.') && sait[x.platform] && !x.disabled_by).map((x) => { const s = st.find((y) => y.entity_id === x.entity_id); return s && { id: x.entity_id, n: s.attributes.friendly_name || x.entity_id, via: x.platform, par: sait[x.platform], la: s.state !== 'unavailable' }; }).filter(Boolean).sort((a, b) => b.la - a.la || (a.n < b.n ? -1 : 1));
+    return reg.filter((x) => x.entity_id.startsWith('media_player.') && sait[x.platform] && !x.disabled_by).map((x) => { const s = st.find((y) => y.entity_id === x.entity_id); return s && { id: x.entity_id, n: s.attributes.friendly_name || x.entity_id, via: x.platform, par: sait[x.platform], la: s.state !== 'unavailable' }; }).filter(Boolean).sort((a, b) => (b.via === 'androidtv') - (a.via === 'androidtv') || b.la - a.la || (a.n < b.n ? -1 : 1));
   }
   // Le titre dans le serveur vidéo, retrouvé par son numéro TMDB.
   async function dansPlex(id) {
@@ -218,9 +218,10 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     const c = await reglages(), nom = video(c), tv = c.tv; if (!tv || !nom) say('No TV is set up.');
     const k = await cible(nom, id, s, e); if (!k) say(`${NOMS[nom]} doesn’t have this title yet. It can take a few minutes to show up.`);
     const ha = (srv, data) => core('services/' + srv, { entity_id: tv.id, ...data }).catch((x) => { console.error('séance', x.message); return say('The TV isn’t responding.'); });
-    if (tv.via !== 'androidtv') { await ha('media_player/play_media', { media_content_type: id[0] === 'f' ? 'movie' : 'episode', media_content_id: tv.via === 'plex' ? `plex://${c.services.plex.id}/${k}` : String(k) }); return; }
-    // Android TV : Plex ne suit le lien qu'à son ouverture, il est donc relancé ; puis OK appuie sur « Regarder ».
+    // Home Assistant accepte sans rien dire un ordre vers un lecteur absent : l'état est donc regardé avant.
     const st = await core('states/' + tv.id).catch(() => null);
+    if (tv.via !== 'androidtv') { if (!st || st.state === 'unavailable') say(`${NOMS[nom]} is closed on the TV. Open it, or choose an Android TV player in the Séance settings.`); await ha('media_player/play_media', { media_content_type: id[0] === 'f' ? 'movie' : 'episode', media_content_id: tv.via === 'plex' ? `plex://${c.services.plex.id}/${k}` : String(k) }); return; }
+    // Android TV : Plex ne suit le lien qu'à son ouverture, il est donc relancé ; puis OK appuie sur « Regarder ».
     (async () => {
       if (['off', 'standby', 'unavailable'].includes(st?.state)) { await ha('media_player/turn_on', {}); await wait(5000); }
       await ha('androidtv/adb_command', { command: `am force-stop com.plexapp.android; sleep 1; am start -a android.intent.action.VIEW -n com.plexapp.android/.MainActivityShadowDark -d 'plex://libraries/${c.services.plex.id}/unmatched/%2Flibrary%2Fmetadata%2F${+k}'` });
