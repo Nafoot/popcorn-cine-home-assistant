@@ -220,9 +220,10 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
   // Les adresses de téléchargement restent ici : le navigateur ne reçoit qu'un numéro.
   const LANGUES = { french: 'Français', english: 'Anglais', spanish: 'Espagnol', german: 'Allemand', italian: 'Italien', japanese: 'Japonais', korean: 'Coréen' };
   // Note sur 10 : la qualité d'image attendue (définition, source, débit selon le format) moins ce que le fichier prend par heure. Au-delà d'un bon débit, la place en plus ne se voit plus.
+  const code = (t) => /\bAV1\b/i.test(t) ? 'AV1' : /\b(x|h)\.?265\b|\bHEVC\b/i.test(t) ? 'H265' : /\b(x|h)\.?264\b|\bAVC\b/i.test(t) ? 'H264' : '';
   const noter = (x, min) => {
     const t = x.title || '', r = x.quality?.quality?.resolution || 0, src = x.quality?.quality?.source || ''; if (!x.size || !min) return null;
-    const [base, bon] = r >= 2160 ? [10, 28] : r >= 1080 ? [8.5, 8] : r >= 720 ? [6.5, 4] : [4, 1.8], format = /\bAV1\b/i.test(t) ? 2.2 : /\b(x|h)\.?265\b|\bHEVC\b/i.test(t) ? 1.7 : 1;
+    const [base, bon] = r >= 2160 ? [10, 28] : r >= 1080 ? [8.5, 8] : r >= 720 ? [6.5, 4] : [4, 1.8], format = { AV1: 2, H265: 1.7 }[code(t)] || 1;
     const heure = x.size / 1073741824 / (min / 60), debit = x.size * 8 / (min * 60) / 1e6 * format / bon, source = /\b(CAM|HDCAM|TS|HDTS|TELESYNC|TC|SCREENER)\b/i.test(t) || /^(cam|telesync|telecine|workprint)$/i.test(src) ? 0.3 : /webrip/i.test(src) ? 0.95 : /^(tv|television|dvd)/i.test(src) ? 0.85 : 1;
     return Math.round(Math.min(10, Math.max(1, base * Math.min(1, Math.sqrt(debit)) * source - Math.log2(1 + heure) - Math.max(0, 1.2 * Math.log2(debit / 1.5)) + 1.5 * source)) * 10) / 10;
   };
@@ -250,11 +251,11 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     }
     if (c.err) { versions.delete(k); say(c.err); } if (!c.l) return { attend: true };
     const l = c.l.map((x, i) => {
-      const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0, note = noter(x, c.min * (x.fullSeason ? c.eps || 0 : Math.max(1, x.mappedEpisodeNumbers?.length || x.episodeNumbers?.length || 1)));
-      return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', lg, fr, go: x.size || 0, ...(note && { note }), ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []) }) };
+      const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0, multi = id[0] === 's' && !x.fullSeason && !/E\d{1,3}/i.test(x.title || ''), note = multi ? null : noter(x, c.min * (x.fullSeason ? c.eps || 0 : Math.max(1, x.mappedEpisodeNumbers?.length || x.episodeNumbers?.length || 1)));
+      return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', lg, fr, go: x.size || 0, ...(note && { note }), ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, ...(multi && { multi }), f: code(x.title || ''), j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []) }) };
     });
-    // La version conseillée : la mieux notée dans la langue de l'appli, avec assez de sources ; pour une saison, une saison entière. Une version hors de la qualité choisie ne l'est que s'il n'y a rien d'autre.
-    const bons = l.filter((x) => x.note >= 5 && (x.sd === undefined || x.sd >= 3) && (!x.non || x.non === 'Hors de la qualité choisie')), choix = [(x) => !x.non && x.fr, (x) => x.fr, (x) => !x.non, () => true].map((f) => bons.filter((x) => f(x) && (e || !s || x.tout))).find((y) => y.length) || [];
+    // La version conseillée : la mieux notée dans la langue de l'appli, avec assez de sources ; pour une saison, une saison entière. L'AV1 est mis de côté : beaucoup de boîtiers et de télés ne savent pas le lire. Une version hors de la qualité choisie ne l'est que s'il n'y a rien d'autre.
+    const bons = l.filter((x) => x.note >= 5 && (x.sd === undefined || x.sd >= 3) && (!x.non || x.non === 'Hors de la qualité choisie')), choix = [(x) => !x.non && x.fr, (x) => x.fr, (x) => !x.non, () => true].flatMap((g) => [(x) => g(x) && x.f !== 'AV1', g]).map((f) => bons.filter((x) => f(x) && (e || !s || x.tout))).find((y) => y.length) || [];
     const top = choix.sort((a, b) => b.note - a.note || (b.sd || 0) - (a.sd || 0))[0]; if (top) top.top = true;
     return { la: c.la, l };
   }

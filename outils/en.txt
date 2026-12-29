@@ -1303,3 +1303,5 @@ Plus petite taille => Smallest size
 Plus de sources => Most sources
 Note : la qualité de l’image pour la place prise. => Score: picture quality for the space it takes.
 Conseillée => Recommended
+Plusieurs épisodes => Several episodes
+AV1 : ta télé ne sait peut-être pas le lire => AV1: your TV may not be able to play it
