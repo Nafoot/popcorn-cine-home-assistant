@@ -25,7 +25,7 @@ Séance is off by default. An administrator of Home Assistant turns it on in Pro
 
 Use addresses that Home Assistant can reach, such as `http://192.168.1.20:7878`, not `localhost`.
 
-The Séance ticket at the top, or in the side menu, opens its own pages: In progress, Requests, NAS (everything Radarr and Sonarr have), Storage and Settings. The yellow Ciné ticket brings you back. On any list, swipe right to mark as watched, and left to remove. Removing always asks first. Deleting files, cancelling a download and withdrawing a request are for administrators.
+Séance, at the right end of the bottom bar or in the side menu, opens its own pages: In progress, Requests, NAS (everything Radarr and Sonarr have), Storage and Settings. Ciné, at the same place, brings you back. On phones, your profile is then at the top right. On any list, swipe right to mark as watched, and left to remove. Removing always asks first. Deleting files, cancelling a download and withdrawing a request are for administrators.
 
 “Choose the version”, on a requested movie, season or episode, lists what Radarr or Sonarr finds and lets you pick one. The score out of 10 weighs picture quality against size and your preferred language; it is an estimate based on the name and size of the file. If nothing shows up, check that Radarr and Sonarr have indexers, added by hand or with Prowlarr. The app itself does not need Prowlarr.
 
@@ -107,7 +107,7 @@ Séance est éteinte au départ. Un administrateur de Home Assistant l’active 
 
 Utilise des adresses que Home Assistant peut joindre, comme `http://192.168.1.20:7878`, pas `localhost`.
 
-Le ticket Séance, en haut ou dans le menu de côté, ouvre ses propres pages : En cours, Demandes, NAS (tout ce que Radarr et Sonarr possèdent), Espace et Réglages. Le ticket jaune Ciné te ramène. Dans les listes, glisse à droite pour marquer comme vu, et à gauche pour enlever. Une confirmation est toujours demandée. Supprimer des fichiers, annuler un téléchargement et retirer une demande sont réservés aux administrateurs.
+Séance, à droite de la barre du bas ou dans le menu de côté, ouvre ses propres pages : En cours, Demandes, NAS (tout ce que Radarr et Sonarr possèdent), Espace et Réglages. Ciné, au même endroit, te ramène. Sur téléphone, ton profil est alors en haut à droite. Dans les listes, glisse à droite pour marquer comme vu, et à gauche pour enlever. Une confirmation est toujours demandée. Supprimer des fichiers, annuler un téléchargement et retirer une demande sont réservés aux administrateurs.
 
 « Choisir la version », sur un film, une saison ou un épisode déjà demandé, liste ce que Radarr ou Sonarr trouve et te laisse choisir. La note sur 10 compare la qualité de l’image à la taille et à ta langue préférée ; c’est une estimation d’après le nom et la taille du fichier. Si rien ne s’affiche, vérifie que Radarr et Sonarr ont des sites de recherche, ajoutés à la main ou avec Prowlarr. L’appli elle-même n’a pas besoin de Prowlarr.
 

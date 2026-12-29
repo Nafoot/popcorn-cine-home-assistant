@@ -28,11 +28,11 @@ async function seance(body, done) {
   try { const v = await api('api/seance', body); SC = v; pref.set('seance', v); menuSeance(); if (done) dire(done); if (actif()) lireTitres(!!body); render(); return true; }
   catch (e) { if (body) throw e; return false; }
 }
-// l'entrée du menu n'existe que lorsque la partie est activée
+// l'entrée du menu n'existe que lorsque la partie est activée ; sur téléphone, elle prend la place du profil, qui monte dans la barre du haut
 function menuSeance() {
   const i = NAV.findIndex((x) => x[0] === 'seance');
-  if (actif() && i < 0) { NAV.splice(NAV.findIndex((x) => x[0] === 'explorer'), 0, ['seance', 'tele', 'Séance']); HAUT.unshift(['seance', 'Séance']); }
-  if (!actif() && i >= 0) { NAV.splice(i, 1); HAUT.splice(HAUT.findIndex((x) => x[0] === 'seance'), 1); }
+  if (actif() && i < 0) { NAV.splice(NAV.findIndex((x) => x[0] === 'explorer'), 0, ['seance', 'tele', 'Séance']); HAUT.push(['profil', 'Profil']); }
+  if (!actif() && i >= 0) { NAV.splice(i, 1); HAUT.splice(HAUT.findIndex((x) => x[0] === 'profil'), 1); }
 }
 async function lireTitres(force) {
   if (!actif() || tiAsk || !force && Date.now() - tiAt < 30000) return; tiAsk = true; tiAt = Date.now();
@@ -53,8 +53,9 @@ async function faire(body, done, el) {
 const eti = (t, c, i = '') => `<span class="sc-e ${c}">${i ? ico(i) : ''}${t}</span>`;
 nas = {
   menu: (p, a, retour) => {
-    if (!actif() || p !== 'seance' && p !== 'branchement') return ''; cine = retour; const k = p + '/' + (p === 'seance' && a || ''), l = onglets(), ici = l.some((x) => x[0] === k) ? k : 'seance/';
-    return '<span class="logo sc-l" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + l.map(([r, d, t], i) => `<a href="#/${r.replace(/\/$/, '')}" style="--h:${teinte((i + .5) / (l.length + 1))}"${r === ici ? ' aria-current="page"' : ''}>${dessin(d)}<span>${t}</span></a>`).join('') + `<a class="sc-cine" href="#/${retour}" aria-label="Revenir à Popcorn Ciné"><i class="pot" aria-hidden="true"></i><span>Ciné</span></a>`;
+    if (!HAUT.some((x) => x[0] === retour)) cine = retour; // un onglet du bas, pas une page ouverte par le haut
+    if (!actif() || p !== 'seance' && p !== 'branchement') return ''; const k = p + '/' + (p === 'seance' && a || ''), l = onglets(), ici = l.some((x) => x[0] === k) ? k : 'seance/';
+    return '<span class="logo sc-l" aria-hidden="true" data-a="tombe" style="cursor:pointer"></span>' + l.map(([r, d, t], i) => `<a href="#/${r.replace(/\/$/, '')}" style="--h:${teinte((i + .5) / (l.length + 1))}"${r === ici ? ' aria-current="page"' : ''}>${dessin(d)}<span>${t}</span></a>`).join('') + `<a class="sc-cine" href="#/${cine}" aria-label="Revenir à Popcorn Ciné"><i class="pot" aria-hidden="true"></i><span>Ciné</span></a>`;
   },
   cote: (ici, avant) => { const i = rang(ici), j = rang(avant); return !actif() || i < 0 || j < 0 ? 0 : Math.sign(i - j); },
   affiche: (id) => { const x = actif() && ti(id); return !x?.st || x.st === 'refuse' ? '' : `<span class="sc-a ${ETATS[x.st][1]}" aria-label="${ETATS[x.st][0]}">${x.st === 'dl' ? x.pct + ' %' : x.st === 'nas' ? ico('ok') + (x.q || 'NAS') : x.st === 'partiel' ? ico('ok') + 'En partie' : ico('bas') + (x.st === 'attend' ? 'À venir' : 'Demandé')}</span>`; },
@@ -98,7 +99,7 @@ const vus = (id) => id[0] === 'f' ? !!seen(id) : S.tracks[id] && meta(id) ? !pro
 pages.seance = () => {
   if (!actif()) return `<div class="setup">${nas.reglage()}</div>`;
   const a = route()[1], tab = { demandes: pageDemandes, nas: pageNas, disque: pageDisque }[a] || pageCours;
-  const head = `<header class="entete"><span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance" data-a="tombe" style="cursor:pointer"></span>${sizer()}<a class="raccourci sc-cine" href="#/${cine}" aria-label="Revenir à Popcorn Ciné"><i aria-hidden="true"></i><small>Ciné</small></a></header>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Réessayer</button>' : 'Chargement…'}</p>` : tab();
+  const head = `<header class="entete"><span class="grow"><img class="sc-logo" src="seance.webp" alt="Popcorn Séance" data-a="tombe" style="cursor:pointer"></span>${sizer()}<a class="raccourci" href="#/profil" aria-label="Profil">${visage()}</a></header>`, corps = !TI ? `<p class="empty">${tiErr ? esc(tiErr) + ' <button class="btn link" data-a="scre">Réessayer</button>' : 'Chargement…'}</p>` : tab();
   return `<div class="seance sc-page">${head}${corps}</div>`;
 };
 // en lignes ou en grille, comme les autres listes ; le choix vaut pour « En cours » et « Sur le NAS »

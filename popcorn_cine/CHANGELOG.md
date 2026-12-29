@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.1.1
+
+- On phones, with Séance turned on: Séance is now at the right end of the bottom bar, where Ciné is when you are in Séance. Your profile moves to the top right, in both parts.
+- If Séance is off, nothing changes.
+- Sur téléphone, avec Séance activée : Séance est maintenant à droite de la barre du bas, là où se trouve Ciné quand tu es dans Séance. Ton profil passe en haut à droite, dans les deux parties.
+- Si Séance est éteinte, rien ne change.
+
 ## 2.1.0
 
 - New in Séance: “Choose the version”, for a movie, a season or an episode you have requested. The app lists what Radarr or Sonarr finds, with quality, size, language and sources, and you pick the one to download.
