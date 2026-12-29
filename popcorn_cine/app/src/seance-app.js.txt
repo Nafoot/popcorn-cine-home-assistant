@@ -28,11 +28,11 @@ async function seance(body, done) {
   try { const v = await api('api/seance', body); SC = v; pref.set('seance', v); menuSeance(); if (done) dire(done); if (actif()) lireTitres(!!body); render(); return true; }
   catch (e) { if (body) throw e; return false; }
 }
-// l'entrée du menu n'existe que lorsque la partie est activée
+// l'entrée du menu n'existe que lorsque la partie est activée ; sur téléphone, elle prend la place du profil, qui monte dans la barre du haut
 function menuSeance() {
   const i = NAV.findIndex((x) => x[0] === 'seance');
-  if (actif() && i < 0) { NAV.splice(NAV.findIndex((x) => x[0] === 'explorer'), 0, ['seance', 'tele', 'Séance']); HAUT.unshift(['seance', 'Séance']); }
-  if (!actif() && i >= 0) { NAV.splice(i, 1); HAUT.splice(HAUT.findIndex((x) => x[0] === 'seance'), 1); }
+  if (actif() && i < 0) { NAV.splice(NAV.findIndex((x) => x[0] === 'explorer'), 0, ['seance', 'tele', 'Séance']); HAUT.push(['profil', 'Profil']); }
+  if (!actif() && i >= 0) { NAV.splice(i, 1); HAUT.splice(HAUT.findIndex((x) => x[0] === 'profil'), 1); }
 }
 async function lireTitres(force) {
   if (!actif() || tiAsk || !force && Date.now() - tiAt < 30000) return; tiAsk = true; tiAt = Date.now();
