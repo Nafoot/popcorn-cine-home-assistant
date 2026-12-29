@@ -215,6 +215,42 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     await oublierSeerr(id);
   }
 
+  // Choisir la version : Radarr ou Sonarr interroge les sites reliés, ce qui peut prendre plus d'une minute. L'appli redemande donc la liste jusqu'à ce qu'elle soit prête.
+  // Les adresses de téléchargement restent ici : le navigateur ne reçoit qu'un numéro.
+  const versions = new Map(), LANGUES = { french: 'Français', english: 'Anglais', spanish: 'Espagnol', german: 'Allemand', italian: 'Italien', japanese: 'Japonais', korean: 'Coréen' };
+  const langue = (x) => {
+    const t = x.title || '', l = (x.languages || []).map((y) => y.name).filter((n) => n && n !== 'Unknown'), fr = l.includes('French');
+    if (/\bVOSTFR\b|\bSUBFRENCH\b/i.test(t) && !/\bMULTI/i.test(t)) return ['VOSTFR', false]; if (/\bMULTI/i.test(t)) return ['Multi', fr || /\b(VF[FQI2]?|TRUEFRENCH|FRENCH)\b/i.test(t)];
+    if (/\b(TRUEFRENCH|FRENCH|VF[FQI2]?)\b/i.test(t)) return ['Français', true]; return [l.map((n) => LANGUES[n.toLowerCase()] || n).slice(0, 3).join(', ') || 'Langue inconnue', fr];
+  };
+  const RAISONS = [[/blocklist|blacklist/i, 'Déjà écartée'], [/queue/i, 'Déjà en téléchargement'], [/existing|upgrade|cutoff|already/i, 'Pas mieux que ton fichier'], [/language/i, 'Mauvaise langue'], [/quality|profile|custom format/i, 'Hors de la qualité choisie'], [/size|larger|smaller/i, 'Taille inhabituelle'], [/seeder/i, 'Pas assez de sources']];
+  const raison = (l) => { const t = l.map((y) => typeof y === 'string' ? y : y?.reason || '').join(' | '); return RAISONS.find(([re]) => re.test(t))?.[1] || 'Écartée d’habitude'; };
+  // Le film, la saison ou l'épisode visé, et s'il a déjà un fichier ou un téléchargement en cours.
+  async function vise(id, s, e) {
+    const x = await trouver(id); if (!x) say('Ce titre n’est pas encore demandé.'); const film = id[0] === 'f', q = (await files())[id[0]].filter((y) => y.n === x.n);
+    if (film) return { nom: 'radarr', q: 'movieId=' + x.n, la: x.nas === 2, dl: q.length > 0 }; if (!s) say('Choisis une saison.');
+    if (!e) return { nom: 'sonarr', q: `seriesId=${x.n}&seasonNumber=${s}`, la: !!x.sais.find((y) => y.s === s)?.a, dl: q.some((y) => y.s === s) };
+    const ep = (await episodes(x.n)).find((y) => y.seasonNumber === s && y.episodeNumber === e); if (!ep) say('Sonarr ne connaît pas encore cet épisode.');
+    return { nom: 'sonarr', q: 'episodeId=' + ep.id, la: !!ep.hasFile, dl: q.some((y) => y.s === s && y.e === e) };
+  }
+  async function lesVersions(id, s, e, encore) {
+    const k = `${id}.${s}.${e}`; let c = versions.get(k); if (c && (Date.now() - c.at > 15e5 || encore && (c.l || c.err))) c = null; // Radarr et Sonarr oublient leur liste au bout d'une demi-heure
+    if (!c) {
+      const v = await vise(id, s, e); if (v.dl) say('Un téléchargement est déjà en cours. Annule-le d’abord.'); if (versions.size > 20) versions.delete(versions.keys().next().value);
+      c = { at: Date.now(), l: null, err: '', la: v.la, nom: v.nom }; versions.set(k, c); const ici = c;
+      service(v.nom, '/api/v3/release?' + v.q, { ms: 180000 }).then((l) => { ici.at = Date.now(); ici.l = (l || []).filter((x) => x.guid && x.downloadAllowed !== false).slice(0, 200); }, (x) => { ici.err = x instanceof RangeError ? x.message : 'La recherche n’a pas abouti.'; });
+    }
+    if (c.err) { versions.delete(k); say(c.err); } if (!c.l) return { attend: true };
+    return { la: c.la, l: c.l.map((x, i) => { const [lg, fr] = langue(x), r = x.quality?.quality?.resolution || 0; return { i, t: x.title, q: r >= 2160 ? '4K' : r ? r + 'p' : x.quality?.quality?.name || '', src: x.quality?.quality?.source || '', lg, fr, go: x.size || 0, ...(x.protocol === 'torrent' && { sd: x.seeders ?? 0 }), site: x.indexer || '', tout: !!x.fullSeason, j: Math.floor((x.ageHours ?? (x.age || 0) * 24) / 24), ...(x.rejected && { non: raison(x.rejections || []) }) }; }) };
+  }
+  async function prendre(id, s, e, i, chef) {
+    const k = `${id}.${s}.${e}`, c = versions.get(k), x = c?.l?.[i]; if (!x || Date.now() - c.at > 15e5) say('Cette liste a trop attendu. Relance la recherche.');
+    cache.delete('files'); cache.delete('biblio'); const v = await vise(id, s, e); if (v.dl) say('Un téléchargement est déjà en cours. Annule-le d’abord.'); if (v.la) chef();
+    try { await service(c.nom, '/api/v3/release', { method: 'POST', body: { guid: x.guid, indexerId: x.indexerId }, ms: 60000 }); }
+    catch (er) { if (er.status === 404) { versions.delete(k); say('Cette liste a trop attendu. Relance la recherche.'); } if (er.status) say('Cette version n’a pas pu être téléchargée. Essaies-en une autre.'); throw er; }
+    versions.delete(k);
+  }
+
   // Télé : les lecteurs que Home Assistant connaît et que l'appli sait lancer.
   const video = (c) => VIDEO.find((n) => c.services[n]);
   async function lecteurs() {
@@ -264,6 +300,7 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     if (path === '/profils') { if (!await admin(user)) say('Réservé aux administrateurs de Home Assistant.'); return { f: await profils('f'), s: await profils('s') }; }
     if (!c.on) say('Séance n’est pas activée.');
     if (path === '/titres') return titres(); if (path === '/fiche') return fiche(isId(q.get('id'))); if (path === '/prets') return prets((q.get('l') || '').split(',')); if (path === '/disque') return disque();
+    if (path === '/versions') { if (c.qui !== 'tous' && !await admin(user)) say('Réservé aux administrateurs de Home Assistant.'); return lesVersions(isId(q.get('id')), entier(+(q.get('s') || 0)), entier(+(q.get('e') || 0)), q.get('encore') === '1'); }
     return null;
   }
   async function post(user, b) {
@@ -284,7 +321,7 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
     if (!c.on) say('Séance n’est pas activée.'); if (c.qui !== 'tous') chef();
     const s = b.s === undefined ? 0 : entier(b.s), e = b.e === undefined ? 0 : entier(b.e); isId(b.id);
     if (b.do === 'lancer') { await lancer(b.id, s, e); return { ok: true }; }
-    if (b.do === 'demander') await demander(b.id, b.sais, b.profil); else if (b.do === 'chercher') await chercher(b.id, s, e); else if (b.do === 'neuf') await neuf(b.id, !!b.on); else if (b.do === 'supprimer') { chef(); await supprimer(b.id, s, e); } else if (b.do === 'retirer') { chef(); await retirer(b.id); } else if (b.do === 'annuler') { chef(); await annuler(b.id); } else say('Opération refusée');
+    if (b.do === 'demander') await demander(b.id, b.sais, b.profil); else if (b.do === 'chercher') await chercher(b.id, s, e); else if (b.do === 'version') await prendre(b.id, s, e, entier(b.i), chef); else if (b.do === 'neuf') await neuf(b.id, !!b.on); else if (b.do === 'supprimer') { chef(); await supprimer(b.id, s, e); } else if (b.do === 'retirer') { chef(); await retirer(b.id); } else if (b.do === 'annuler') { chef(); await annuler(b.id); } else say('Opération refusée');
     const f = cache.get('fiches' + LANGUE), t = cache.get('tvdb'), cp = cache.get('comptes'); cache.clear(); for (const [k, v] of [['fiches' + LANGUE, f], ['tvdb', t], ['comptes', cp]]) if (v) cache.set(k, v);
     return { ok: true };
   }
