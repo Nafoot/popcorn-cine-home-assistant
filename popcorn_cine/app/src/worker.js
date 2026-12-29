@@ -15,8 +15,7 @@ import { hook, syncApi } from './sync.js';
 import { relay, picture, setPicture } from './images.js';
 import { offersApi, offersTick } from './offers.js';
 import { copiesTick, copiesList, copyOf } from './copies.js';
-import { duosOf, duoOf, duoApi } from './duo.js';
-import { self, peopleApi, accountOf } from './people.js';
+import { me, farApi } from './far.js';
 import { phoneApi } from './phone.js';
 
 // le pot de popcorn, coins arrondis transparents
@@ -94,16 +93,13 @@ function statement(DB, user, op) {
 }
 
 const tools = (env, user) => toolbox({ env, user, statement, tmdb, apiKey });
-// Le cercle, avec les soirées à deux en cours.
-const circle = async (DB, user, v) => v.people ? { ...v, duos: await duosOf(DB, user) } : v;
-
 
 async function api(request, env, url, user) {
   const { pathname: path } = url, DB = env.DB, owner = true; // chaque compte de la maison est chez lui
   if (request.method === 'GET' && path === '/api/state') {
     const q = (sql, ...v) => DB.prepare(sql).bind(user, ...v);
     const [mark, key] = (await DB.batch([q("SELECT value FROM settings WHERE user=?1 AND key='rev'"), DB.prepare("SELECT 1 AS ok FROM settings WHERE user='*' AND key='tmdb'")])).map((x) => x.results);
-    const rev = mark[0]?.value || '', hasKey = !!key.length, who = { ...await self(DB, user), guest: !owner };
+    const rev = mark[0]?.value || '', hasKey = !!key.length, who = { ...await me(DB, user), guest: !owner };
     if (rev && rev === url.searchParams.get('rev')) return json({ same: true, hasKey, ...who });
     // SQLite écrit lui-même le JSON : avec des milliers d'épisodes, le relire ici dépasserait le temps de calcul gratuit.
     const [t, w, r, l, n, pics, sk, stars, read] = (await DB.batch([
@@ -124,9 +120,8 @@ async function api(request, env, url, user) {
   if (request.method === 'GET' && path === '/api/pair') return json(await env.pair.status(user));
   if (request.method === 'GET' && path === '/api/carte') return json(await env.cards.status(user));
   if (request.method === 'GET' && path === '/api/phone') { try { return json(await env.phone.status(user)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-  if (request.method === 'GET' && path.startsWith('/api/people/pic/')) { const of = await accountOf(DB, path.slice(16)); return (of && await picture(DB, of, 'avatar', SECURITY)) || json({ error: 'Aucune image' }, 404); }
-  if (request.method === 'GET' && /^\/api\/people(\/|$)/.test(path)) { const v = await peopleApi(DB, user, false, path.slice(12)); return v ? json(await circle(DB, user, v)) : json({ error: 'Cette personne n’est plus dans le cercle' }, 404); }
-  if (request.method === 'GET' && /^\/api\/duo\/[0-9a-f]{16}$/.test(path)) { const v = await duoOf(DB, user, path.slice(9), Number(url.searchParams.get('n'))); return v ? json(v) : json({ error: 'Cette soirée est terminée' }, 404); }
+  const cercle = (body) => farApi({ DB, user, pair: env.pair, headers: SECURITY, tell: (to, m) => env.phone.tell(to, m) }, path.slice(5), Number(url.searchParams.get('n')), body);
+  if (request.method === 'GET' && /^\/api\/(people|duo)(\/|$)/.test(path)) { const v = await cercle(); return v instanceof Response ? v : v ? json(v) : json({ error: path.startsWith('/api/duo') ? 'Cette soirée est terminée' : 'Cette personne n’est plus dans le cercle' }, 404); }
   if (request.method === 'GET' && path === '/api/image') {
     if (!['same-origin', null].includes(request.headers.get('sec-fetch-site'))) return json({ error: 'Origine refusée' }, 403);
     try { return await relay(url.searchParams.get('u') || '', url.hostname, SECURITY, env.fetchPublic); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; }
@@ -149,8 +144,7 @@ async function api(request, env, url, user) {
     if (path === '/api/pair') { try { return json(await env.pair.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/carte') { try { return json(await env.cards.change(user, body || {})); } catch (e) { console.error('carte', e.message); return json({ error: 'Home Assistant ne répond pas' }, 400); } }
     if (path === '/api/phone') { try { return json(await env.phone.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-    if (path === '/api/people') { try { return json(await circle(DB, user, await peopleApi(DB, user, false, '', body || {}, (to, m) => env.phone.tell(to, m)))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-    if (path === '/api/duo') { try { return json(await duoApi(DB, user, body || {}, (to, m) => env.phone.tell(to, m))); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (['/api/people', '/api/duo'].includes(path)) { try { return json(await cercle(body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/offers') { try { return json(await offersApi(DB, user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (!owner && ['/api/key', '/api/assistant'].includes(path)) return json({ error: 'Réservé au propriétaire de l’appli' }, 400);
@@ -172,7 +166,7 @@ async function api(request, env, url, user) {
     if (path === '/api/ops') {
       if (!Array.isArray(body) || !body.length || body.length > 100) return json({ error: 'Lot refusé' }, 400);
       // Un navigateur partagé : les modifications en attente d'un compte ne doivent pas partir dans un autre.
-      const from = url.searchParams.get('u'); if (from && from !== (await self(DB, user)).me) return json({ error: 'Autre compte' }, 409);
+      const from = url.searchParams.get('u'); if (from && from !== (await me(DB, user)).me) return json({ error: 'Autre compte' }, 409);
       let list;
       try { list = body.map((op) => statement(DB, user, op)); } catch (e) { return json({ error: 'Opération refusée' }, 400); }
       const rev = crypto.randomUUID(), done = await DB.batch([DB.prepare("SELECT value FROM settings WHERE user=?1 AND key='rev'").bind(user), ...list, DB.prepare("INSERT OR REPLACE INTO settings (user,key,value) VALUES (?1,'rev',?2)").bind(user, rev)]);

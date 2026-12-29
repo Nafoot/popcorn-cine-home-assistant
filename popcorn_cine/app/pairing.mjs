@@ -6,7 +6,7 @@ const say = (m) => { throw new RangeError(m); };
 const WHY = { 404: 'Cette adresse n’existe plus. Crée-en une nouvelle dans l’appli en ligne.', 503: 'La limite gratuite de l’appli en ligne est atteinte. La synchro reprendra toute seule.' };
 
 export function pairing(DB) {
-  const running = new Map(), failed = new Map(), wait = new Map();
+  const running = new Map(), quiet = new Map(), failed = new Map(), wait = new Map();
   const load = async (user) => { const v = await DB.prepare("SELECT value FROM settings WHERE user=?1 AND key='link'").bind(user).first('value'); return v ? JSON.parse(v) : null; };
   // N'écrit que si l'adresse n'a pas été changée ou retirée entre-temps.
   const keep = (user, s) => DB.prepare("UPDATE settings SET value=?2 WHERE user=?1 AND key='link' AND value->>'url'=?3").bind(user, JSON.stringify(s), s.url);
@@ -46,19 +46,35 @@ export function pairing(DB) {
     if (!running.has(user)) running.set(user, exchange(user).then(() => { failed.delete(user); }, (e) => { if (!(e instanceof RangeError)) console.error('synchro', e.message); failed.set(user, { text: e instanceof RangeError ? e.message : 'La synchro a échoué. Nouvel essai dans une minute.', until: Date.now() + (e.status ? 9e5 : 0) }); }).finally(() => running.delete(user)));
     return running.get(user);
   }
+  // Le cercle de l'appli en ligne, lu ou modifié à la demande. Ce qui vient d'être coché ici part d'abord : on ne réagit qu'à un épisode vu.
+  async function circle(user, m) {
+    const s = await load(user), late = 'L’appli en ligne ne répond pas. Réessaie dans un instant.'; if (!s) say(WHY[404]);
+    if (!m.body && quiet.get(user) > Date.now()) say(late); // en panne : la Communauté n'attend pas à chaque fois
+    if (m.body?.do === 'react' || m.path.startsWith('people/reacts/')) { await running.get(user); const now = await load(user); if (now && !now.first && await top(DB, user).first('n') > now.l) await run(user); }
+    let r, v;
+    try { r = await fetch(s.url + '/cercle', { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(12000), headers: { 'content-type': 'application/json' }, body: JSON.stringify(m) }); v = r.headers.get('content-type') === 'image/jpeg' ? await r.arrayBuffer() : await r.json().catch(() => null); } catch { quiet.set(user, Date.now() + 45000); say(late); }
+    quiet.delete(user);
+    if (r.status === 400 && typeof v?.error === 'string') say(v.error);
+    if (r.status !== 200 || !v) say(r.status === 503 ? 'La limite gratuite de l’appli en ligne est atteinte. Réessaie plus tard.' : WHY[r.status] || late);
+    return v instanceof ArrayBuffer ? { v: new Response(v, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } }) } : v;
+  }
   const linked = async () => (await DB.prepare("SELECT user FROM settings WHERE key='link'").all()).results.map((r) => r.user);
   const all = async () => { for (const user of await linked()) if (!(failed.get(user)?.until > Date.now())) run(user); };
   const status = async (user) => { const s = await load(user); return s ? { host: new URL(s.url).hostname, at: s.at || '', err: failed.get(user)?.text || '' } : {}; };
 
+  // Une autre adresse, ou plus d'adresse : ce que l'on savait du cercle en ligne ne vaut plus.
+  const forget = (user) => { quiet.delete(user); return DB.prepare("DELETE FROM settings WHERE user=?1 AND key='cercle'").bind(user).run(); };
+
   return {
-    status,
+    status, circle,
+    async linked(user) { const s = await load(user); return s ? new URL(s.url).hostname : ''; },
     async change(user, body) {
       if (body.do === 'link') {
         const url = String(body.url || '').trim(); if (!ADDRESS.test(url)) say('Cette adresse n’est pas une adresse de synchronisation.');
-        await running.get(user); failed.delete(user);
+        await running.get(user); failed.delete(user); await forget(user);
         await DB.prepare("INSERT OR REPLACE INTO settings (user,key,value) VALUES (?1,'link',?2)").bind(user, JSON.stringify({ url, l: 0, r: 0, first: true })).run(); await run(user);
       } else if (body.do === 'now') { failed.delete(user); await run(user); }
-      else if (body.do === 'off') { await DB.prepare("DELETE FROM settings WHERE user=?1 AND key='link'").bind(user).run(); failed.delete(user); }
+      else if (body.do === 'off') { await DB.prepare("DELETE FROM settings WHERE user=?1 AND key='link'").bind(user).run(); failed.delete(user); await forget(user); }
       else say('Demande refusée.');
       return status(user);
     },

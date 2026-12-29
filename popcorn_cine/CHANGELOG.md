@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0
+
+- If your account is synced with your online app, your online friends now appear in Community, next to the other accounts of your home: what they watch, their statistics, recommendations, reactions, requests and movie nights for two. Only your account sees them, and nothing about them is stored in Home Assistant.
+- What you show your circle is now one setting for both apps.
+- Si ton compte est synchronisé avec ton appli en ligne, tes amis en ligne apparaissent maintenant dans la Communauté, avec les autres comptes de la maison : ce qu'ils regardent, leurs statistiques, leurs conseils, leurs réactions, leurs demandes et les soirées à deux. Seul ton compte les voit, et rien d'eux n'est enregistré dans Home Assistant.
+- Ce que tu montres à ton cercle est maintenant un seul réglage pour les deux applis.
+
 ## 0.26.3
 
 - Seasons are now slim tickets. The ticket of a season watched in full is torn, with the count on its stub.

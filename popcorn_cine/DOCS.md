@@ -48,7 +48,7 @@ In Profile, Settings, “Connect an AI”, create your address. It works on your
 
 ## Syncing with an online version
 
-If you also host Popcorn Ciné online, create an address there (Profile, Settings, Sync), then paste it in the same place here. Both then share the same tracking. First name and circle are not synced.
+If you also host Popcorn Ciné online, create an address there (Profile, Settings, Sync), then paste it in the same place here. Both then share the same tracking. Your online friends also appear in Community, for your account only: they are read from the online app each time and not stored here. First name is not synced.
 
 ## Network and security
 
@@ -113,7 +113,7 @@ Dans Profil, Réglages, « Connecter une IA », crée ton adresse. Elle fonction
 
 ### Synchroniser avec une version en ligne
 
-Si tu utilises aussi Popcorn Ciné en ligne, crée une adresse dans cette version (Profil, Réglages, Synchroniser), puis colle-la au même endroit ici. Les deux gardent alors le même suivi. Le prénom et le cercle ne sont pas synchronisés.
+Si tu utilises aussi Popcorn Ciné en ligne, crée une adresse dans cette version (Profil, Réglages, Synchroniser), puis colle-la au même endroit ici. Les deux gardent alors le même suivi. Tes amis en ligne apparaissent aussi dans la Communauté, pour ton compte seulement : ils sont lus à chaque fois dans l’appli en ligne et ne sont pas enregistrés ici. Le prénom n’est pas synchronisé.
 
 ### Réseau et sécurité
 

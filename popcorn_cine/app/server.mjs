@@ -133,7 +133,7 @@ const pair = pairing(DB), common = { DB, AI, fetchPublic, publicPort, pair, core
 
 // Langue : celle choisie dans Réglages, sinon celle du navigateur. La version anglaise vise les États-Unis.
 const MESSAGES = JSON.parse(readFileSync(here('./en/messages.json'), 'utf8')), said = (t) => { for (const [a, b] of Object.entries(MESSAGES)) if (t.startsWith(a)) return b + t.slice(a.length); return t; };
-const ENV = { fr: env, en: { ...env, phone: PHONE.en, pair: { ...pair, status: async (u) => { const v = await pair.status(u); return v.err ? { ...v, err: said(v.err) } : v; }, change: async (u, b) => { try { const v = await pair.change(u, b); return v?.err ? { ...v, err: said(v.err) } : v; } catch (e) { e.message = said(e.message); throw e; } } } } };
+const ENV = { fr: env, en: { ...env, phone: PHONE.en, pair: { ...pair, circle: async (u, m) => { try { return await pair.circle(u, m); } catch (e) { e.message = said(e.message); throw e; } }, status: async (u) => { const v = await pair.status(u); return v.err ? { ...v, err: said(v.err) } : v; }, change: async (u, b) => { try { const v = await pair.change(u, b); return v?.err ? { ...v, err: said(v.err) } : v; } catch (e) { e.message = said(e.message); throw e; } } } } };
 const chosen = (user) => { const l = user && prepared("SELECT key,value FROM settings WHERE user=? AND key IN ('lang','browser')").all(user) || []; return (l.find((x) => x.key === 'lang') || l[0])?.value; };
 const page = (request, q) => {
   const user = q.headers['x-remote-user-id'], wants = /^\s*(\w\w)/.exec(q.headers['accept-language'] || '')?.[1].toLowerCase(), auto = wants && (wants === 'fr' ? 'fr' : 'en');
