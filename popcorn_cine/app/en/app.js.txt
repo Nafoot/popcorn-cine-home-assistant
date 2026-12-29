@@ -1055,6 +1055,7 @@ function draw() {
   } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
   place = Infinity; enchainer(60); $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
+  if (!('saisons' in rails)) { const r = $('.saisons'), b = r?.querySelector('[aria-pressed=true]'); if (b) r.scrollLeft = b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; } // la saison ouverte est visible d'emblée
   if (key) { const same2 = [...main.querySelectorAll(`[data-a="${key.dataset.a}"]`)].find((b) => ['id', 's', 'e', 'v', 'k', 'l'].every((x) => b.dataset[x] === key.dataset[x])); same2?.focus({ preventScroll: true }); }
   if (!same) { scrollTo(0, p === 'explorer' ? xpY : TOPS[here] || 0); if (p === 'decouvrir') xpY = 0; }
   if (vide && !charge()) passe = { x: 0, y: 12 }; // la page attendait ses données

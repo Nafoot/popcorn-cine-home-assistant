@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.26.2
+
+- Seasons on a show's page are now real buttons, with the open season in yellow and always in view.
+- Les saisons sur la fiche d'une série sont maintenant de vrais boutons, avec la saison ouverte en jaune et toujours visible.
+
 ## 0.26.1
 
 - The long press menu can also recommend the title to a friend.
