@@ -7,6 +7,7 @@ const say = (m) => { throw new RangeError(m); };
 const isId = (id) => typeof id === 'string' && /^[sf]\d{1,9}$/.test(id) ? id : say('Unknown title');
 const entier = (v) => Number.isInteger(v) && v >= 0 && v < 1e5 ? v : say('Operation rejected');
 const each = (list, n, fn) => { let i = 0; return Promise.all(Array.from({ length: n }, async () => { while (i < list.length) await fn(list[i++]); })); };
+const versions = new Map(); // les listes de versions en attente d'un choix, gardées d'un appel à l'autre
 const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 
 // Adresse saisie : « http:// » est ajouté s'il manque, et ce qui suit l'adresse du service est enlevé.
@@ -217,7 +218,7 @@ export function seanceApi({ DB, cache, core, ws, catalogue }) {
 
   // Choisir la version : Radarr ou Sonarr interroge les sites reliés, ce qui peut prendre plus d'une minute. L'appli redemande donc la liste jusqu'à ce qu'elle soit prête.
   // Les adresses de téléchargement restent ici : le navigateur ne reçoit qu'un numéro.
-  const versions = new Map(), LANGUES = { french: 'French', english: 'English', spanish: 'Spanish', german: 'German', italian: 'Italian', japanese: 'Japanese', korean: 'Korean' };
+  const LANGUES = { french: 'French', english: 'English', spanish: 'Spanish', german: 'German', italian: 'Italian', japanese: 'Japanese', korean: 'Korean' };
   const langue = (x) => {
     const t = x.title || '', l = (x.languages || []).map((y) => y.name).filter((n) => n && n !== 'Unknown'), fr = l.includes('French');
     if (/\bVOSTFR\b|\bSUBFRENCH\b/i.test(t) && !/\bMULTI/i.test(t)) return ['VOSTFR', false]; if (/\bMULTI/i.test(t)) return ['Multi', fr || /\b(VF[FQI2]?|TRUEFRENCH|FRENCH)\b/i.test(t)];
