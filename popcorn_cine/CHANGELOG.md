@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.1.2
+
+- The app is no longer marked as experimental. Nothing else changes.
+- L'appli n'est plus marquée comme expérimentale. Rien d'autre ne change.
+
 ## 2.2.1
 
 - Watched titles waiting for “delete or keep” are now in Séance, at the top of “On the NAS”, with the space to free up. They no longer appear in Community or Notifications.
