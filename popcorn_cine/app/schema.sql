@@ -51,3 +51,12 @@ CREATE INDEX IF NOT EXISTS duos_b ON duos (b, at);
 -- réactions aux épisodes : un emoji, un mot, ou les deux ; people.js ne les montre qu'à ceux qui ont vu l'épisode
 CREATE TABLE IF NOT EXISTS reacts (user TEXT NOT NULL, title TEXT NOT NULL, s INTEGER NOT NULL, e INTEGER NOT NULL, emoji TEXT NOT NULL, text TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (user, title, s, e)) WITHOUT ROWID;
 CREATE INDEX IF NOT EXISTS reacts_at ON reacts (user, at);
+-- Entre proches (ensemble.js) : réponses aux conseils, listes partagées, demandes pour le NAS de quelqu'un
+CREATE TABLE IF NOT EXISTS replies (user TEXT NOT NULL, who TEXT NOT NULL, id TEXT NOT NULL, v TEXT NOT NULL, title TEXT NOT NULL, poster TEXT NOT NULL, at TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, who, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS commons (id TEXT PRIMARY KEY, name TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS commons_who (list TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (list, user)) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS commons_who_user ON commons_who (user);
+CREATE TABLE IF NOT EXISTS commons_titles (list TEXT NOT NULL, id TEXT NOT NULL, title TEXT NOT NULL, poster TEXT NOT NULL, user TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (list, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS wishes (id TEXT PRIMARY KEY, user TEXT NOT NULL, who TEXT NOT NULL, t TEXT NOT NULL, title TEXT NOT NULL, poster TEXT NOT NULL, sais TEXT NOT NULL, note TEXT NOT NULL, at TEXT NOT NULL, st INTEGER NOT NULL DEFAULT 0, seen INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS wishes_who ON wishes (who, st);
+CREATE INDEX IF NOT EXISTS wishes_user ON wishes (user, at);

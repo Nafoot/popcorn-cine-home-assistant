@@ -353,3 +353,6 @@ body:has(.sc-page){background:#0c0a1c radial-gradient(120% 420px at 50% 0,#4350b
 /* Sur téléphone, Séance ferme la barre de Ciné, à la place du profil, qui monte en haut à droite */
 @media (max-width:760px){#nav a.sc-va:not(.sc *){order:9;background:none;color:#2b2200}#nav a.sc-va .dessin{width:30px;height:30px;margin:-3px 0 -1px;padding:4px;border-radius:50%;background:linear-gradient(100deg,#f5c675,#f39d6c 34%,#f2836f 62%,#d56f90);box-shadow:0 0 0 1.5px #2b2260}}
 .raccourci .mini{width:28px;height:28px;border-radius:50%;background:var(--fond) center/cover;box-shadow:0 0 0 2px var(--accent);display:grid;place-items:center;font-size:13px;font-style:normal;font-weight:700;color:#fff}.raccourci[href="#/profil"]{margin-left:3px;text-decoration:none}.raccourci[href="#/profil"][aria-current]{background:none}.raccourci[aria-current] .mini{box-shadow:0 0 0 2px var(--strong),0 0 0 4px var(--accent)}.sc-page .raccourci[href="#/profil"]{margin-left:12px}
+/* entre proches */
+.en-listes{display:grid;gap:10px;margin:10px 0}.en-nas{margin:10px 0}.en-h{margin:8px 0 0;font-size:16px}.dialog .ecrit{flex:none;width:100%;padding:10px 12px;border:0;border-radius:12px;background:#0d0820;color:inherit;font:inherit;font-size:16px;line-height:1.4;resize:none}.reco .bar .btn{padding:0 10px}
+.en-tete{margin:18px 0 12px}

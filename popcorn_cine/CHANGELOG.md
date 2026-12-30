@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.2.0
+
+- New: reply to a recommendation (“Seen it, loved it”, “Not my thing”…). The person who recommended the title sees your answer.
+- New: shared lists. Fill in a “Watch together” list with several people, from Community or from any title.
+- New, with Séance: let your circle ask you for titles. You accept or decline, and Séance does the rest. They get no access to your NAS, and are told when it's ready. Off by default: Community, Manage.
+- New notifications: every movie or episode arriving on the NAS, with episodes of the same show grouped together, and “Ready to watch” when you asked for it. A better version of a file you already have is not announced.
+- After you finish a movie or an episode that is on the NAS, the app asks an administrator whether to delete it. Nothing is ever deleted without an answer. You can turn this off in the Séance settings.
+- Nouveau : réponds à un conseil (« Vu, j'ai adoré », « Pas pour moi »…). La personne qui te l'a conseillé voit ta réponse.
+- Nouveau : les listes partagées. Remplissez à plusieurs une liste « À voir ensemble », depuis Communauté ou depuis n'importe quel titre.
+- Nouveau, avec Séance : tes proches peuvent te demander des titres. Tu acceptes ou tu refuses, et Séance s'occupe du reste. Ils n'ont aucun accès à ton NAS et sont prévenus quand c'est prêt. Éteint au départ : Communauté, Gérer.
+- Nouvelles notifications : chaque film ou épisode qui arrive sur le NAS, les épisodes d'une même série étant regroupés, et « Prêt à regarder » quand c'est toi qui l'as demandé. Une meilleure version d'un fichier déjà présent n'est pas annoncée.
+- Quand tu as fini un film ou un épisode présent sur le NAS, l'appli demande à un administrateur s'il faut l'effacer. Rien n'est jamais effacé sans réponse. Tu peux couper cette question dans les réglages de Séance.
+
 ## 2.1.1
 
 - On phones, with Séance turned on: Séance is now at the right end of the bottom bar, where Ciné is when you are in Séance. Your profile moves to the top right, in both parts.

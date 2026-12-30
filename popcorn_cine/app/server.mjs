@@ -169,7 +169,18 @@ const servers = [listen(page, APP_PORT, 16e6, INGRESS), listen(open, OPEN_PORT, 
 pair.start();
 const wanting = () => prepared("SELECT user FROM settings WHERE key='push' AND value->>'on'").all().map((x) => x.user);
 const pressed = async (action) => { try { for (const { user } of prepared("SELECT user FROM settings WHERE key='push'").all()) if (await PHONE[chosen(user) || 'fr'].act(user, action)) return; } catch (e) { console.error('téléphone', e.message); } };
-const everyMinute = async () => { await APPS.fr.seance(env).tick().catch((e) => console.error('séance', e.message)); for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } if (process.env.SUPERVISOR_TOKEN) await CARDS.tick(); };
+// Arrivées sur le NAS : les téléphones de la maison, puis les proches qui les attendaient, ici et dans l'appli en ligne. Sans réponse de celle-ci, on réessaie pendant une journée.
+let tard = [];
+const arrivals = async () => {
+  const l = await APPS.fr.seance(env).nouveautes(), users = (key) => prepared('SELECT user FROM settings WHERE key=?').all(key).map((x) => x.user), tell = (to, m) => PHONE[chosen(to) || 'fr'].tell(to, m);
+  if (l.length) {
+    for (const user of wanting()) await PHONE[chosen(user) || 'fr'].arrive(user, l).catch((e) => console.error('téléphone', e.message));
+    const body = { do: 'arrive', l: l.map((x) => [x.id, [...new Set(x.eps.map((y) => y[0]))]]) }; for (const user of users('chez')) await APPS[chosen(user) || 'fr'].arrive(env, user, body.l, tell); for (const user of users('link')) tard.push({ user, body, at: Date.now() });
+  }
+  const encore = tard; tard = []; for (const x of encore) try { await pair.circle(x.user, { path: 'ensemble', body: x.body }); } catch { if (Date.now() - x.at < 864e5) tard.push(x); }
+};
+let busy = false;
+const everyMinute = async () => { if (!busy) { busy = true; await arrivals().catch((e) => console.error('arrivées', e.message)); busy = false; } for (const user of wanting()) await PHONE[chosen(user) || 'fr'].vus(user).catch((e) => console.error('ménage', e.message)); await APPS.fr.seance(env).tick().catch((e) => console.error('séance', e.message)); for (const [l, a] of Object.entries(APPS)) await a.dispo(ENV[l]).catch((e) => console.error('plateformes', e.message)); try { const l = wanting(); if (l.length) listenButtons(pressed); for (const user of l) await PHONE[chosen(user) || 'fr'].tick(user); } catch (e) { console.error('téléphone', e.message); } if (process.env.SUPERVISOR_TOKEN) await CARDS.tick(); };
 everyMinute(); setInterval(everyMinute, Number(process.env.POPCORN_TICK || 60000)).unref();
 // Copies automatiques du suivi : chaque heure, celles qui sont dues.
 const copies = async () => { try { for (let i = 0; i < 20 && await copiesTick(DB); i++); } catch (e) { console.error('copies', e.message); } };

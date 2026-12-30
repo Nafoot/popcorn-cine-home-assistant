@@ -1,7 +1,7 @@
 // Le cercle : personnes invitées, ce que chacune montre, qui suit qui.
 // Les statistiques et les listes d'une personne sont calculées sur son propre appareil, qui en dépose un résumé (`card`) : lire un proche coûte une ligne, pas ses milliers de visionnages.
 const MAX_PEOPLE = 50; // places de l'offre gratuite de Cloudflare Access
-const TITLE = /^[sf]\d{1,9}$/, POSTER = /^\/[\w-]{1,80}\.(jpg|png|webp|svg)$/, MAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
+export const TITLE = /^[sf]\d{1,9}$/, POSTER = /^\/[\w-]{1,80}\.(jpg|png|webp|svg)$/, MAIL = /^[^\s@<>"',;:]{1,64}@[a-z0-9-]+(\.[a-z0-9-]+)+$/;
 const refuse = (m) => { throw new RangeError(m); };
 const whole = (v, max = 1e8) => Number.isInteger(v) && v >= 0 && v <= max ? v : 0;
 const ASK_DAYS = 30; // délai avant de pouvoir redemander à la même personne
@@ -38,7 +38,7 @@ export function clean(c, show) {
   return out;
 }
 
-const NAME = "(SELECT value FROM settings WHERE user=p.user AND key='name')", PIC = "(SELECT value FROM settings WHERE user=p.user AND key='picv:avatar')";
+export const NAME = "(SELECT value FROM settings WHERE user=p.user AND key='name')", PIC = "(SELECT value FROM settings WHERE user=p.user AND key='picv:avatar')";
 const face = (r) => ({ id: r.id, name: r.name, pic: r.pic || '', follow: !!r.follow, back: !!r.back });
 const LINKS = 'EXISTS (SELECT 1 FROM follows WHERE user=?1 AND who=p.id) AS follow, EXISTS (SELECT 1 FROM follows WHERE user=p.user AND who=(SELECT id FROM people WHERE user=?1)) AS back, (SELECT at FROM asks WHERE user=?1 AND who=p.id) AS asked';
 // Une demande reste affichée « envoyée » même refusée : celui qui demande n'apprend pas le refus.
@@ -115,9 +115,9 @@ export async function peopleApi(DB, user, owner, path, body, tell) { // `tell(co
     if (await q('SELECT count(*) AS n FROM recos WHERE user=?1 AND at>?2', new Date(Date.now() - 864e5).toISOString()).first('n') + to.length > MAX_RECOS) refuse('Tu as déjà conseillé beaucoup de titres aujourd’hui. Réessaie demain.');
     const sent = (await q('INSERT INTO recos (user,who,id,title,poster,note,at) SELECT ?1, p.id, ?3, ?4, ?5, ?6, ?7 FROM people p JOIN json_each(?2) j ON j.value=p.id WHERE p.user<>?1 AND p.seen IS NOT NULL ON CONFLICT (user,who,id) DO UPDATE SET title=excluded.title, poster=excluded.poster, note=excluded.note, at=excluded.at, done=0 WHERE recos.at<=?8 RETURNING (SELECT user FROM people WHERE id=who) AS to_user', JSON.stringify(to), id, label.trim().slice(0, 200), POSTER.test(poster) ? poster : '', note, now, recoSince()).all()).results;
     for (const r of sent) tell?.(r.to_user, { kind: 'recos', title: `${from} te conseille ${label.trim().slice(0, 200)}`, body: note || (id[0] === 'f' ? 'Un film à découvrir' : 'Une série à découvrir'), url: '/#/notifications', image: poster, tag: 'conseil-' + id });
-  } else if (body.do === 'recodone') { // ajouté ou écarté : celui qui conseille ne voit pas la réponse
+  } else if (body.do === 'recodone') { // ajouté (2 : on lui demandera son avis une fois vu) ou écarté sans rien dire (1) ; pour répondre, voir ensemble.js
     if (!TITLE.test(body.title)) refuse('Demande refusée.');
-    await q('UPDATE recos SET done=1 WHERE user=(SELECT user FROM people WHERE id=?2) AND who=(SELECT id FROM people WHERE user=?1) AND id=?3', String(body.id), body.title).run();
+    await q('UPDATE recos SET done=?4 WHERE user=(SELECT user FROM people WHERE id=?2) AND who=(SELECT id FROM people WHERE user=?1) AND id=?3', String(body.id), body.title, body.add ? 2 : 1).run();
   } else if (body.do === 'react') { // réagir à un épisode que l'on a vu ; sans emoji ni mot, la réaction est retirée
     const { id, s, e, emoji = '' } = body, text = String(body.text ?? '').replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]+/g, ' ').replace(/ {2,}/g, ' ').trim();
     if (!/^s\d{1,9}$/.test(id) || ![s, e].every((n) => Number.isInteger(n) && n >= 0 && n < 1e5) || emoji && !EMOJIS.includes(emoji)) refuse('Demande refusée.');
@@ -137,7 +137,7 @@ export async function peopleApi(DB, user, owner, path, body, tell) { // `tell(co
   } else if (owner && body.do === 'remove') {
     const who = await q('SELECT user FROM people WHERE id=?2 AND user<>?1', String(body.id)).first('user');
     // L'accès s'arrête tout de suite, adresses secrètes comprises. Le suivi reste en base, pour une nouvelle invitation.
-    if (who) await DB.batch([DB.prepare('DELETE FROM follows WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare('DELETE FROM asks WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare('DELETE FROM recos WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare("DELETE FROM settings WHERE user=?1 AND key IN ('hook','pair','mcp')").bind(who), DB.prepare('DELETE FROM people WHERE user=?1').bind(who)]);
+    if (who) await DB.batch([DB.prepare('DELETE FROM follows WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare('DELETE FROM asks WHERE user=?1 OR who=?2').bind(who, String(body.id)), DB.prepare('DELETE FROM recos WHERE user=?1 OR who=?2').bind(who, String(body.id)), ...['replies WHERE user=?1 OR who=?2', 'wishes WHERE user=?1 OR who=?1', 'commons_who WHERE user=?1'].map((x) => { const p = DB.prepare('DELETE FROM ' + x); return x.includes('?2') ? p.bind(who, String(body.id)) : p.bind(who); }), DB.prepare("DELETE FROM settings WHERE user=?1 AND key IN ('hook','pair','mcp','chez','nashook')").bind(who), DB.prepare('DELETE FROM people WHERE user=?1').bind(who)]);
   } else refuse('Demande refusée.');
   return overview(DB, user, owner);
 }

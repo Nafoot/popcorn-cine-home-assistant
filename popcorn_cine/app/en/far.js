@@ -32,9 +32,10 @@ export async function farApi(ctx, path, known, body) {
     // Quelqu'un de la maison peut aussi être un ami en ligne : une seule ligne, celle que l'on suit.
     const twins = (await DB.prepare("SELECT p.id, s.value->>'me' AS far FROM settings s JOIN people p ON p.user=s.user WHERE s.key='cercle' AND s.user<>?1").bind(user).all()).results, drop = new Set();
     for (const t of twins) { const x = a.people.find((p) => p.id === t.id), y = b.v.people.find((p) => p.id === t.far); if (x && y) drop.add(x.follow && !y.follow ? y.id : x.id); }
-    return { ...a, show, asks: [...a.asks, ...b.v.asks], recos: latest(a.recos, b.v.recos, 50), reacts: latest(a.reacts, b.v.reacts, 20), duos: latest(a.duos, b.v.duos, 60), people: [...a.people, ...b.v.people].filter((p) => !drop.has(p.id)), far: { host, err } };
+    return { ...a, show, asks: [...a.asks, ...b.v.asks], recos: latest(a.recos, b.v.recos, 50), reacts: latest(a.reacts, b.v.reacts, 20), duos: latest(a.duos, b.v.duos, 60), people: [...a.people, ...b.v.people].filter((p) => !drop.has(p.id)), far: { host, err },
+      ...Object.fromEntries(['replies', 'avis', 'lists', 'wishes', 'sent', 'chez'].map((k) => [k, [...a[k], ...(b.v[k] || [])]])), nas: a.nas || !!b.v.nas };
   }
-  const online = async (b) => ({ ...await pair.circle(user, { path: 'people', body: b }) });
+  const online = async (b, p = 'people') => ({ ...await pair.circle(user, { path: p, body: b }) });
 
   if (!body) {
     if (path === 'people') return circle();
@@ -44,6 +45,14 @@ export async function farApi(ctx, path, known, body) {
   }
   if (path === 'duo') return body.do === 'new' ? side('people', body.who) : side('duos', body.id);
   const id = String(body.id);
+  // Entre proches (ensemble.js) : une liste ou une demande vit d'un seul côté, celui des personnes concernées.
+  if (path === 'ensemble') {
+    const send = async (home) => home ? (await near(), circle()) : circle(await online(body, path));
+    if (body.do === 'nas') { await near(); return send(false); }
+    if (body.do === 'arrive') { await near(); return send(false); }
+    if (body.do === 'liste') { const l = []; for (const x of Array.isArray(body.who) ? body.who : []) l.push(await here('people', x)); if (new Set(l).size > 1) throw new RangeError('A list can’t mix people at home and your online friends. Make two.'); return send(!!l[0]); }
+    return send(await here(['repondre', 'read', 'demande'].includes(body.do) ? 'people' : ['reponse', 'vue'].includes(body.do) ? 'wishes' : 'commons', id));
+  }
   if (body.do === 'show') { const done = await online(body); await near(); return circle(done); }
   if (body.do === 'card') { await near(); return far(); }
   if (body.do === 'react') { const b = await far(), a = await soft(near); return reacts(a || await near('people/reacts/' + id, null), b); }

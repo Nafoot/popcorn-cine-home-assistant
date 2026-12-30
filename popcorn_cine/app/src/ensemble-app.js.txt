@@ -1,0 +1,138 @@
+'use strict';
+// Entre proches : réponses aux conseils, listes partagées, demandes pour le NAS d'un proche, et ménage du NAS après visionnage (voir ensemble.js).
+// Chargé en dernier. Fichier identique dans l'appli en ligne et dans la version Home Assistant.
+const enSeance = (p, b) => typeof sc === 'function' ? sc(p, b) : api(p, b); // en ligne, Séance répond dans le navigateur
+let enBusy = false;
+async function ensemble(body) { // rend un message d'erreur, ou rien si tout va bien
+  if (enBusy) return 'Patiente un instant'; enBusy = true; let err = '';
+  try { while (peAsk) await new Promise((ok) => setTimeout(ok, 80)); PE = await api('api/ensemble', body); peAt = Date.now(); } catch (e) { err = e.message; }
+  enBusy = false; render(); return err;
+}
+const enDo = async (body, done) => { const err = await ensemble(body); if (err) snack(err); else if (done) snack(done); return !err; };
+const enMsg = (t) => { const e = $('#enmsg'); if (e) e.textContent = t; else snack(t); };
+const enTitre = (id) => { const m = mine(id); return { t: id, title: m.title, poster: m.poster || '' }; };
+const enCarte = (x, id, label, dit, note, boutons) => `<div class="box demande reco"><div class="bar">${who(x)}<span class="grow"><b>${esc(x.name)}</b><br><span class="small">${dit}</span></span></div>
+    <a class="go" href="${link(id)}"><span class="thumb"${bg(x.poster, 185)}></span><span class="info"><b>${esc(label)}</b>${note}</span></a><div class="bar">${boutons}</div></div>`;
+
+// --- réponses aux conseils
+const AVIS = { love: 'a adoré ton conseil', bien: 'a bien aimé ton conseil', bof: 'n’a pas accroché', non: 'passe son tour cette fois' };
+const avisBtn = (v, t, r, y) => `<button class="btn${y ? ' y' : ''}" data-a="enavis" data-v="${v}" data-id="${esc(r.id)}" data-t="${esc(r.title)}">${t}</button>`;
+const fini = (id) => id[0] === 'f' ? !!seen(id) : !!meta(id) && progress(id).done > 0 && !progress(id).left.length;
+const replyCard = (r) => enCarte(r, r.title, r.label, AVIS[r.v] || '', '', `<button class="btn y grow" data-a="enlu" data-id="${esc(r.id)}" data-t="${esc(r.title)}">D’accord</button>`);
+const avisCard = (r) => enCarte(r, r.title, r.label, 'te l’avait conseillé. Tu l’as vu, alors ?', '', `<button class="btn y grow" data-a="enrep" data-id="${esc(r.id)}" data-t="${esc(r.title)}">Répondre</button><button class="btn grow" data-a="redone" data-id="${esc(r.id)}" data-t="${esc(r.title)}">Ne pas répondre</button>`);
+
+// --- demandes pour le NAS d'un proche
+const chez = () => (PE?.people || []).filter((p) => PE.chez?.includes(p.id)), jaiSeance = () => typeof actif === 'function' && actif() && SC.peut;
+const saisons = (l) => !l.length ? '' : l.length === 1 ? 'Saison ' + l[0] : `Saisons ${names(l.map(String))}`;
+const SUITE = [['', ''], ['a accepté ta demande', 'On te préviendra dès que c’est prêt.'], ['ne peut pas l’ajouter', ''], ['C’est prêt chez cette personne', '']];
+const wishCard = (w) => enCarte(w, w.t, w.title, `aimerait le voir, ${esc(ago(w.at))}`, `${w.sais.length ? `<span class="small">${saisons(w.sais)}</span>` : ''}${w.note ? `<span class="mot">${esc(w.note)}</span>` : ''}${jaiSeance() ? '' : '<span class="muted small">Pour accepter, ouvre l’appli là où Séance est activée.</span>'}`,
+  `${jaiSeance() ? `<button class="btn y grow" data-a="enoui" data-id="${w.wish}">Accepter</button>` : ''}<button class="btn grow" data-a="ennon" data-id="${w.wish}">Refuser</button>`);
+const sentCard = (w) => enCarte(w, w.t, w.title, SUITE[w.st][0], w.st === 1 ? `<span class="muted small">${SUITE[1][1]}</span>` : '', `<button class="btn y grow" data-a="envue" data-id="${w.wish}">D’accord</button>`);
+const enCours = (id) => (PE?.sent || []).filter((w) => w.t === id && w.st < 2);
+const demandeBloc = (id) => {
+  const l = chez(); if (!l.length || jaiSeance()) return ''; const w = enCours(id);
+  return `<div class="box en-nas"><div class="bar"><span class="grow"><b>${w.length ? `Demandé à ${esc(names(w.map((x) => x.name)))}` : l.length === 1 ? `Demander à ${esc(l[0].name)}` : 'Demander à un proche'}</b><br><span class="muted small">${w.length ? w.some((x) => x.st === 1) ? 'Accepté. On te préviendra dès que c’est prêt.' : 'En attente de sa réponse' : 'Pour l’ajouter à son NAS'}</span></span>${w.length && id[0] === 'f' ? '' : `<button class="btn y" data-a="endem" data-id="${id}">Demander</button>`}</div></div>`;
+};
+const ficheAvant = nas.fiche; nas.fiche = (id) => ficheAvant(id) + demandeBloc(id);
+let ED = null; // demande en préparation
+const dessineED = () => {
+  const m = mine(ED.id), l = chez(), s = ED.id[0] === 's' ? (meta(ED.id)?.seasons || []).map((x) => x[0]).filter(Boolean) : [], note = $('#ennote')?.value || '';
+  modal(`<h2>Demander ${esc(m.title)}</h2>${l.length > 1 ? `<p class="small"><b>À qui ?</b></p><div class="destins">${l.map((p) => `<button class="destin" data-a="enqui" data-v="${esc(p.id)}" aria-pressed="${p.id === ED.who}">${who(p)}<span class="grow">${esc(p.name)}</span><i aria-hidden="true">${ico('ok')}</i></button>`).join('')}</div>` : ''}
+    ${s.length ? `<p class="small"><b>Quelles saisons ?</b></p><div class="pills">${s.map((n) => pill('ensais', n, 'Saison ' + n, ED.s.has(n))).join('')}</div>` : ''}
+    <label class="small" for="ennote"><b>Un petit mot</b> <span class="muted">(facultatif)</span></label><textarea id="ennote" class="ecrit" rows="2" maxlength="280">${esc(note)}</textarea><p id="enmsg" class="small err" role="alert"></p><p class="muted small">Ton proche accepte ou refuse. Tu n’as pas accès à son NAS.</p><button class="btn y" data-a="endemok"${s.length && !ED.s.size ? ' disabled' : ''}>Envoyer</button>`);
+};
+// Le proche a accepté : Séance demande ce qui manque, puis il en est prévenu.
+async function accepter(w) {
+  const v = await enSeance('api/seance/fiche?id=' + w.t), film = w.t[0] === 'f', la = ti(w.t)?.st === 'nas', manque = film ? [] : w.sais.filter((n) => !v.sais?.some((y) => y.s === n && (y.on || y.a >= y.sur && y.a)));
+  if (film ? !v.la : manque.length) { const p = pref.get('scprof', {})[w.t[0]] ?? v.choix ?? 0; await enSeance('api/seance', { do: 'demander', id: w.t, sais: manque, profil: (v.profils || []).some((x) => x.id === p) ? p : 0 }); }
+  const pret = film ? la : w.sais.length > 0 && w.sais.every((n) => v.sais?.some((y) => y.s === n && y.a && y.a >= y.sur)); return ensemble({ do: 'reponse', id: w.wish, st: pret ? 3 : 1 });
+}
+const nasBox = () => jaiSeance() || PE?.nas ? `<div class="box"><button class="opt" role="switch" data-a="ennas" aria-checked="${!!PE?.nas}"><span class="grow"><b>Recevoir des demandes pour mon NAS</b><small class="muted">Tes proches te demandent un titre. Tu acceptes ou tu refuses, et Séance s’occupe du reste. Ils n’ont aucun accès à ton NAS.</small></span><i aria-hidden="true"></i></button></div>` : '';
+const cercleAvant = pages.cercle; pages.cercle = (a) => { const h = cercleAvant(a); return PE ? h.replace(showBox(), (x) => x + nasBox()) : h; };
+
+// --- listes partagées
+const dansListe = (l, id) => l.titles.some((x) => x[0] === id), gens = (l) => l.who.length ? `Avec ${esc(names(l.who.map((p) => p.name)))}` : 'Toi seulement pour le moment';
+const listesBox = () => !PE?.people.length && !PE?.lists?.length ? '' : `<div class="bar en-tete"><h2 class="grow">À voir ensemble</h2><button class="btn" data-a="ennew">${ico('plus')}Nouvelle liste</button></div>${PE.lists?.length ? `<div class="en-listes">${PE.lists.map((l) => `<a class="liste" href="#/commune/${l.id}"><span class="pileaff">${l.titles.slice(0, 4).map((x) => `<span class="thumb"${bg(x[2], 185)}></span>`).join('') || '<span class="thumb"></span>'}</span><span class="info"><b>${esc(l.name)}</b><span class="muted small">${pl(l.titles.length, 'titre')}</span><span class="muted small">${gens(l)}</span></span></a>`).join('')}</div>` : '<p class="muted small">Une liste que vous remplissez à plusieurs, pour choisir quoi regarder.</p>'}`;
+const soireeAvant = soiree; soiree = (p) => soireeAvant(p) + (p ? '' : listesBox());
+pages.commune = (id) => {
+  if (!peAsk && !peErr && Date.now() - peAt > 2e4) setTimeout(people, 0);
+  if (!PE) return `<div>${peWait(peErr, 'peretry')}</div>`; const l = PE.lists?.find((x) => x.id === id); if (!l) return '<div><p class="empty">Cette liste n’existe plus.</p><a class="btn lien" href="#/communaute">Communauté</a></div>';
+  return `<div style="padding-top:12px"><a href="#/communaute">Communauté</a><h1>${esc(l.name)}</h1><p class="muted small">${gens(l)}</p><div class="bar en-tete"><button class="btn y grow" data-a="entitre" data-v="${l.id}">${ico('plus')}Ajouter un titre</button><button class="btn" data-a="eninv" data-v="${l.id}">Inviter</button></div>
+    ${l.titles.length ? `<div class="rows">${l.titles.map(([t, n, p, by]) => `<div class="row billet${fini(t) ? ' vu' : ''}"><a class="go" href="${link(t)}"><span class="thumb"${bg(p, 185)}></span><span class="info"><b>${esc(n)}</b><span class="code">${t[0] === 'f' ? 'Film' : 'Série'}${fini(t) ? ' · Déjà vu' : ''}</span><span class="muted small">${by ? `Ajouté par ${esc(by)}` : 'Ajouté par toi'}</span></span></a><button class="souche" data-a="enoter" data-v="${l.id}" data-t="${t}" aria-label="Retirer ${esc(n)}">${ico('poub')}</button></div>`).join('')}</div>` : '<p class="empty">Rien pour le moment. Ajoute un premier titre.</p>'}
+    <button class="btn link" data-a="enfin" data-v="${l.id}">${l.own ? 'Supprimer la liste' : 'Quitter la liste'}</button></div>`;
+};
+const choisir = (l, on) => `<div class="destins" role="group">${l.map((p) => `<button class="destin" data-a="reto" data-v="${esc(p.id)}" aria-pressed="${on}">${who(p)}<span class="grow">${esc(p.name)}</span><i aria-hidden="true">${ico('ok')}</i></button>`).join('')}</div>`, choisis = () => [...document.querySelectorAll('.dialog [data-a=reto][aria-pressed=true]')].map((b) => b.dataset.v);
+const addtoAvant = A.addto; A.addto = (d, el) => {
+  addtoAvant(d, el); if (!PE?.people.length && !PE?.lists?.length) return;
+  $('.dialog > [data-a=close]')?.insertAdjacentHTML('beforebegin', `<h2 class="en-h">Listes partagées</h2>${(PE.lists || []).map((l) => `<button class="btn${dansListe(l, d.id) ? ' suivi' : ''}" data-a="${dansListe(l, d.id) ? 'enoter' : 'enmet'}" data-v="${l.id}" data-t="${d.id}">${dansListe(l, d.id) ? FETE : ''}${esc(l.name)}</button>`).join('')}<button class="btn" data-a="ennew" data-t="${d.id}">Nouvelle liste partagée</button>`);
+};
+
+// --- après le visionnage : proposer d'effacer les fichiers du NAS. Rien ne part sans une réponse.
+let FI = [], fiAsk = false, fiAt = 0, fiCle = ''; const attente2 = new Map();
+const menage = () => typeof actif === 'function' && actif() && SC.admin && SC.fini !== false, gardes = () => pref.get('nasgarde', {});
+function recents() { // vus ces sept derniers jours
+  const since = new Date(Date.now() - 7 * 864e5).toISOString(), non = gardes(), out = new Set();
+  for (let i = S.watches.length - 1; i >= 0 && S.watches[i][4] > since && out.size < 60; i--) { const [, id, s, e] = S.watches[i], x = ti(id); if (x && (id[0] === 'f' ? x.st === 'nas' : x.eps) && !non[`${id}.${s}.${e}`]) out.add(`${id}.${s}.${e}`); }
+  return [...out];
+}
+async function lireFinis(force) { // parmi eux, ceux qui ont encore un fichier, avec sa taille
+  if (!menage() || !TI || fiAsk) return; const l = recents(), k = l.join(); if (!l.length) { if (FI.length) { FI = []; render(); } fiCle = ''; return; } if (!force && k === fiCle && Date.now() - fiAt < 12e4) return;
+  fiAsk = true; fiCle = k; fiAt = Date.now(); try { const v = await enSeance('api/seance/finis?l=' + k); if (JSON.stringify(v) !== JSON.stringify(FI)) { FI = v; render(); } } catch {} fiAsk = false;
+}
+const nomDe = (id, s, e) => (ti(id)?.t || meta(id)?.title || '') + (+e ? ' ' + code(+s, +e) : '');
+const restants = () => { const non = gardes(); return FI.filter(([k]) => { const [id, s, e] = k.split('.'); return !non[k] && seen(id, +s, +e); }); };
+const finiCard = ([k, o]) => { const [id, s, e] = k.split('.'); return `<div class="box demande reco"><a class="go" href="${link(id)}"><span class="thumb"${bg(ti(id)?.p || meta(id)?.poster, 185)}></span><span class="info"><b>${esc(nomDe(id, s, e))}</b><span class="small">Tu l’as vu. Effacer le fichier du NAS ?</span><span class="muted small">${go(o)}</span></span></a><div class="bar"><button class="btn sc-x grow" data-a="enefface" data-v="${k}">Effacer</button><button class="btn grow" data-a="engarde" data-v="${k}">Garder</button></div></div>`; };
+// Une saison ou une série entièrement vue peut partir d'un coup.
+const saisonVue = (id, s) => { const l = meta(id)?.seasons?.find((x) => x[0] === s)?.[1] || []; return l.length > 1 && l.every((x) => seen(id, s, x[0])); };
+function proposer() {
+  const l = [...attente2.keys()].map((k) => FI.find((x) => x[0] === k)).filter(Boolean); attente2.clear(); if (!l.length || $('#modal').innerHTML) return;
+  const cles = l.map((x) => x[0]).join(), taille = l.reduce((n, x) => n + x[1], 0), [id, s, e] = l[0][0].split('.'), une = l.every((x) => x[0].startsWith(id + '.')), v = FS.get(id)?.v, z = v?.sais?.find((y) => y.s === +s), serie = id[0] === 's' && une;
+  boite(`<h2>${l.length > 1 ? 'Effacer ces fichiers du NAS ?' : 'Effacer du NAS ?'}</h2><p><b>${esc(l.length > 1 ? names(l.slice(0, 4).map((x) => nomDe(...x[0].split('.')))) + (l.length > 4 ? '…' : '') : nomDe(id, s, e))}</b></p><p class="muted">${l.length > 1 ? 'Tu viens de voir ces titres.' : id[0] === 'f' ? 'Tu viens de voir ce film.' : 'Tu viens de voir cet épisode.'} ${taille ? `À libérer : ${go(taille)}. ` : ''}${l.length > 1 ? 'Les autres personnes de la maison ne pourront plus les regarder.' : 'Les autres personnes de la maison ne pourront plus le regarder.'} Ton suivi ne change pas.</p>
+    <button class="btn sc-x plein" data-a="enefface" data-v="${cles}">${l.length > 1 ? 'Effacer ces fichiers' : id[0] === 'f' ? 'Effacer le film' : 'Effacer cet épisode'}</button>
+    ${serie && saisonVue(id, +s) ? `<button class="btn sc-x" data-a="enefface" data-v="${cles}" data-id="${id}" data-s="${+s}">Effacer toute la saison ${+s}${z?.go ? ' · ' + go(z.go) : ''}</button>` : ''}${serie && fini(id) && (v?.sais || []).filter((y) => y.a).length > 1 ? `<button class="btn sc-x" data-a="enefface" data-v="${cles}" data-id="${id}">Effacer toute la série${ti(id)?.go ? ' · ' + go(ti(id).go) : ''}</button>` : ''}
+    <button class="btn y" data-a="engarde" data-v="${cles}">Garder</button>`);
+}
+let propose = 0;
+const tickAvant = A.tick; A.tick = (d, el) => {
+  const k = `${d.id}.${+d.s}.${+d.e}`, avant = !!seen(d.id, +d.s, +d.e), r = tickAvant(d, el); if (avant || !menage()) return r;
+  attente2.set(k, 1); clearInterval(propose); let n = 0; if (d.id[0] === 's' && ti(d.id)?.eps) fs(d.id);
+  propose = setInterval(async () => { if (++n < 5) return; if ($('#snack').innerHTML && n < 24 || $('#modal').innerHTML && n < 60) return; clearInterval(propose); for (const x of attente2.keys()) { const [id, s, e] = x.split('.'); if (!seen(id, +s, +e)) attente2.delete(x); } if (!attente2.size) return; await lireFinis(true); proposer(); }, 500); // d'abord le message « vu », avec son bouton Annuler
+  return r;
+};
+
+const demAvant = demandes;
+demandes = () => [...(PE?.wishes || []).map(wishCard), ...(PE?.sent || []).filter((w) => w.st && !w.seen).map(sentCard), ...(PE?.replies || []).map(replyCard), ...(PE?.avis || []).filter((r) => fini(r.title)).slice(0, 3).map(avisCard), ...demAvant(), ...(menage() ? restants().slice(0, 6).map(finiCard) : [])];
+
+Object.assign(A, {
+  enrep: (d) => { const r = { id: d.id, title: d.t }; modal(`<h2>Répondre</h2><p class="small">Ton proche verra ta réponse.</p>${avisBtn('love', 'Vu, j’ai adoré', r, true)}${avisBtn('bien', 'Vu, j’ai bien aimé', r)}${avisBtn('bof', 'Vu, je n’ai pas accroché', r)}${fini(d.t) ? '' : avisBtn('non', 'Pas pour moi', r)}`); },
+  enavis: async (d) => { close(); await enDo({ do: 'repondre', id: d.id, t: d.t, v: d.v }, 'Réponse envoyée'); },
+  enlu: (d) => enDo({ do: 'read', id: d.id, t: d.t }),
+  endem: (d) => withMeta(d.id, () => { if (!S.name.trim()) return modal('<h2>Indique ton prénom</h2><p class="small">Sans prénom, ton proche ne saurait pas qui demande ce titre.</p><a class="btn y lien" href="#/reglages" data-a="close">Ouvrir les réglages</a>'); const l = chez(); if (!l.length) return; const s = (meta(d.id)?.seasons || []).map((x) => x[0]).filter(Boolean); ED = { id: d.id, who: l[0].id, s: new Set(s.length === 1 ? s : []) }; $('#modal').innerHTML = ''; dessineED(); }),
+  enqui: (d) => { ED.who = d.v; dessineED(); }, ensais: (d) => { ED.s.has(+d.v) ? ED.s.delete(+d.v) : ED.s.add(+d.v); dessineED(); },
+  endemok: async (d, el) => { el.disabled = true; const err = await ensemble({ do: 'demande', id: ED.who, ...enTitre(ED.id), sais: [...ED.s], note: $('#ennote').value }); if (err) { enMsg(err); el.disabled = false; return; } close(); snack('Demande envoyée'); },
+  enoui: async (d, el) => { const w = PE.wishes.find((x) => x.wish === d.id); if (!w) return; el.disabled = true; try { const err = await accepter(w); if (err) throw new Error(err); snack('Accepté. Ton proche est prévenu.'); lireTitres(true); } catch (e) { el.disabled = false; snack(e.message); } },
+  ennon: (d) => enDo({ do: 'reponse', id: d.id, st: 2 }, 'Demande refusée'), envue: (d) => enDo({ do: 'vue', id: d.id }), ennas: () => enDo({ do: 'nas', on: !PE?.nas }, PE?.nas ? 'Tes proches ne peuvent plus rien te demander' : 'Tes proches peuvent te demander des titres'),
+  ennew: async (d) => { if (!await reCircle()) return; modal(`<h2>Nouvelle liste partagée</h2><input id="enname" type="text" maxlength="60" autocomplete="off" aria-label="Nom de la liste" placeholder="Nom de la liste"><p class="small"><b>Avec qui ?</b></p>${choisir(PE.people, PE.people.length === 1)}<p id="enmsg" class="small err" role="alert"></p><button class="btn y" data-a="ennewok" data-t="${d.t || ''}">Créer</button>`); },
+  ennewok: async (d, el) => { el.disabled = true; const avant = new Set((PE.lists || []).map((l) => l.id)), err = await ensemble({ do: 'liste', name: $('#enname').value, who: choisis(), ...(d.t && enTitre(d.t)) }); if (err) { enMsg(err); el.disabled = false; return; } close(); const l = PE.lists.find((x) => !avant.has(x.id)); snack('Liste créée'); if (l && !d.t) location.hash = '#/commune/' + l.id; },
+  eninv: (d) => { const l = PE.lists.find((x) => x.id === d.v), p = PE.people.filter((x) => !l.who.some((y) => y.id === x.id)); modal(p.length ? `<h2>Inviter dans la liste</h2><div class="destins">${p.map((x) => `<button class="destin" data-a="eninvok" data-v="${l.id}" data-id="${esc(x.id)}">${who(x)}<span class="grow">${esc(x.name)}</span></button>`).join('')}</div><p id="enmsg" class="small err" role="alert"></p>` : '<h2>Inviter dans la liste</h2><p>Tout ton cercle y est déjà.</p>'); },
+  eninvok: async (d) => { const err = await ensemble({ do: 'inviter', id: d.v, who: d.id }); if (err) return enMsg(err); close(); snack('Invitation envoyée'); },
+  entitre: async (d) => { reAct = 'enmet'; reList = d.v; await A.repick(); reAct = 'reopen'; },
+  enmet: (d) => withMeta(d.t || d.id, async () => { const id = d.t || d.id; close(); await enDo({ do: 'ajouter', id: d.v || reList, ...enTitre(id) }, 'Ajouté à la liste partagée'); }),
+  enoter: async (d) => { close(); await enDo({ do: 'enlever', id: d.v, t: d.t }, 'Retiré de la liste partagée'); },
+  enfin: (d) => { const l = PE.lists.find((x) => x.id === d.v); modal(`<h2>${l.own ? 'Supprimer cette liste ?' : 'Quitter cette liste ?'}</h2><p><b>${esc(l.name)}</b></p><p class="muted">${l.own ? 'Elle disparaît pour tout le monde.' : 'Les autres la gardent.'}</p><button class="btn y" data-a="enfinok" data-v="${l.id}">${l.own ? 'Supprimer la liste' : 'Quitter la liste'}</button>`); },
+  enfinok: async (d) => { close(); if (await enDo({ do: 'quitter', id: d.v }, 'C’est fait')) location.hash = '#/communaute'; },
+  engarde: (d) => { const old = Date.now() - 10 * 864e5, g = Object.fromEntries(Object.entries(gardes()).filter(([, t]) => t > old)); for (const k of d.v.split(',')) g[k] = Date.now(); pref.set('nasgarde', g); if ($('#modal').innerHTML) close(); render(); },
+  enefface: async (d, el) => {
+    el.disabled = true; let n = 0, err = '';
+    if (d.id) try { await enSeance('api/seance', { do: 'supprimer', id: d.id, ...(d.s && { s: +d.s }) }); n = 1; } catch (e) { err = e.message; }
+    else for (const k of d.v.split(',')) { const [id, s, e] = k.split('.'); try { await enSeance('api/seance', { do: 'supprimer', id, ...(+e && { s: +s, e: +e }) }); n++; FI = FI.filter((x) => x[0] !== k); } catch (x) { err = x.message; } }
+    if ($('#modal').innerHTML) close(); snack(err || (n > 1 ? 'Fichiers effacés du NAS' : 'Effacé du NAS')); if (n) { DI = null; await lireTitres(true); } lireFinis(true); render();
+  },
+});
+// Prévient ceux dont la demande vient d'arriver, quand personne d'autre ne le fait (sans Home Assistant).
+let enAnnonce = 0;
+setInterval(() => {
+  if (document.hidden || typeof actif !== 'function' || !actif()) return; if (!TI) { lireTitres(); return; } lireFinis();
+  if (typeof sc !== 'function' || !PE?.nas || enBusy || Date.now() - enAnnonce < 3e5) return; enAnnonce = Date.now(); const l = Object.entries(TI.titres).filter(([, x]) => x.st === 'nas').sort((a, b) => a[1].at < b[1].at ? 1 : -1).slice(0, 100).map(([id]) => [id, []]); if (l.length) api('api/ensemble', { do: 'arrive', l }).then((v) => { if (v?.people) PE = v; }).catch(() => {});
+}, 4000);
+render();

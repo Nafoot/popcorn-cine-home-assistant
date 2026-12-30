@@ -127,7 +127,7 @@ const src = new URL('src/', APP), to = new URL('en/', APP); rmSync(to, { recursi
 for (const f of readdirSync(src)) { if (f === 'app.css.txt') { copyFileSync(new URL(f, src), new URL(f, to)); continue; } writeFileSync(new URL(f, to), english(f, readFileSync(new URL(f, src), 'utf8'), f.endsWith('.html.txt'))); }
 const pairing = {}; for (const { text } of segments(readFileSync(new URL('pairing.mjs', APP), 'utf8'))) if (dict.has(text)) { used.add(text); pairing[text] = dict.get(text); } else if (FRENCH.test(text) && !/^>|FROM /.test(text)) suspects.push('pairing.mjs : ' + text);
 // refus que l'appli en ligne, toujours en français, peut envoyer
-for (const f of ['people.js', 'duo.js']) for (const { text } of segments(readFileSync(new URL(f, src), 'utf8'))) if (dict.has(text) && text.length > 15 && /^[A-Z]/.test(text)) pairing[text] = dict.get(text);
+for (const f of ['people.js', 'duo.js', 'ensemble.js']) for (const { text } of segments(readFileSync(new URL(f, src), 'utf8'))) if (dict.has(text) && text.length > 15 && /^[A-Z]/.test(text)) pairing[text] = dict.get(text);
 writeFileSync(new URL('messages.json', to), JSON.stringify(pairing, null, 1) + '\n');
 const idle = [...dict.keys()].filter((k) => !used.has(k)); if (idle.length) console.log('Plus utilisés dans en.txt :\n' + idle.join('\n'));
 if (suspects.length) { console.error('À traduire dans en.txt :\n' + [...new Set(suspects)].join('\n')); process.exitCode = 1; } else console.log('version anglaise : ok');

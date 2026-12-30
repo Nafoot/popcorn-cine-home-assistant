@@ -8,6 +8,7 @@ import phoneApp from './phone-app.js.txt';
 import carteApp from './carte-app.js.txt';
 import bilanApp from './bilan-app.js.txt';
 import duoApp from './duo-app.js.txt';
+import ensembleApp from './ensemble-app.js.txt';
 import calendrierApp from './calendrier-app.js.txt';
 import triApp from './tri-app.js.txt';
 import seanceApp from './seance-app.js.txt';
@@ -18,6 +19,7 @@ import { offersApi, offersTick } from './offers.js';
 import { copiesTick, copiesList, copyOf } from './copies.js';
 import { me, farApi } from './far.js';
 import { phoneApi } from './phone.js';
+import { ensembleApi } from './ensemble.js';
 import { seanceApi } from './seance.js';
 
 // le pot de popcorn, coins arrondis transparents
@@ -31,7 +33,7 @@ const ICON = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><ima
 const MANIFEST = JSON.stringify({ name: 'Popcorn Ciné', short_name: 'Popcorn Ciné', lang: 'fr', start_url: '/', scope: '/', display: 'standalone', background_color: '#08080a', theme_color: '#08080a', icons: [{ src: '/icon.png?v=2', sizes: '512x512', type: 'image/png', purpose: 'any' }, { src: '/icon-plein.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }, { src: '/icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' }] });
 const STATIC = {
   '/': [html, 'text/html; charset=utf-8'], '/app.css': [css, 'text/css; charset=utf-8'], '/app.js': [app, 'text/javascript; charset=utf-8'], '/ia-app.js': [iaApp, 'text/javascript; charset=utf-8'], '/images-app.js': [imagesApp, 'text/javascript; charset=utf-8'],
-  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/carte-app.js': [carteApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'], '/tri-app.js': [triApp, 'text/javascript; charset=utf-8'], '/seance-app.js': [seanceApp, 'text/javascript; charset=utf-8'], '/duo-app.js': [duoApp, 'text/javascript; charset=utf-8'],
+  '/people-app.js': [peopleApp, 'text/javascript; charset=utf-8'], '/phone-app.js': [phoneApp, 'text/javascript; charset=utf-8'], '/carte-app.js': [carteApp, 'text/javascript; charset=utf-8'], '/bilan-app.js': [bilanApp, 'text/javascript; charset=utf-8'], '/calendrier-app.js': [calendrierApp, 'text/javascript; charset=utf-8'], '/tri-app.js': [triApp, 'text/javascript; charset=utf-8'], '/seance-app.js': [seanceApp, 'text/javascript; charset=utf-8'], '/duo-app.js': [duoApp, 'text/javascript; charset=utf-8'], '/ensemble-app.js': [ensembleApp, 'text/javascript; charset=utf-8'],
   '/icon.svg': [ICON, 'image/svg+xml'], '/icon.png': [ICON_PNG, 'image/png'], '/icon-plein.png': [ICON_FULL, 'image/png'], '/logo.png': [LOGO, 'image/png'], '/manifest.webmanifest': [MANIFEST, 'application/manifest+json'],
 };
 const SECURITY = {
@@ -148,7 +150,7 @@ async function api(request, env, url, user) {
     if (path === '/api/seance') { try { return json(await seance(env).post(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/carte') { try { return json(await env.cards.change(user, body || {})); } catch (e) { console.error('carte', e.message); return json({ error: 'Home Assistant ne répond pas' }, 400); } }
     if (path === '/api/phone') { try { return json(await env.phone.change(user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
-    if (['/api/people', '/api/duo'].includes(path)) { try { return json(await cercle(body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
+    if (['/api/people', '/api/duo', '/api/ensemble'].includes(path)) { try { return json(await cercle(body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/offers') { try { return json(await offersApi(DB, user, body || {})); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (path === '/api/pic') { try { return json(await setPicture(DB, user, body)); } catch (e) { if (e instanceof RangeError) return json({ error: e.message }, 400); throw e; } }
     if (!owner && ['/api/key', '/api/assistant'].includes(path)) return json({ error: 'Réservé au propriétaire de l’appli' }, 400);
@@ -181,8 +183,10 @@ async function api(request, env, url, user) {
 }
 
 // Notifications sur le téléphone, dans la langue de cette version.
-export const phone = (env) => phoneApi(env, () => catalogue(env));
+export const phone = (env) => phoneApi(env, () => catalogue(env), () => seance(env));
 
+// Un titre vient d'arriver sur le NAS de `user` : ceux à qui il l'a promis sont prévenus.
+export const arrive = (env, user, l, tell) => ensembleApi(env.DB, user, { do: 'arrive', l }, tell);
 // Partie facultative : demandes, téléchargements et télé (seance.js).
 export const seance = (env) => seanceApi({ DB: env.DB, cache: env.seanceCache, core: env.core, ws: env.ws, catalogue: () => catalogue(env) });
 
