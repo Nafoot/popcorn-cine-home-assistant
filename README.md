@@ -51,7 +51,7 @@ You need Home Assistant OS on an amd64 or aarch64 device, and a free [TMDB](http
 3. Open it and follow the steps.
 4. To add Séance, go to Profile, Settings, “Turn on Séance”.
 
-The [documentation](popcorn_cine/DOCS.md) explains media players, Séance, the AI assistant and backups. The app is still experimental: please report problems in [Issues](https://github.com/Nafoot/popcorn-cine-home-assistant/issues).
+The [documentation](popcorn_cine/DOCS.md) explains media players, Séance, the AI assistant and backups. Please report problems in [Issues](https://github.com/Nafoot/popcorn-cine-home-assistant/issues).
 
 ## Support
 

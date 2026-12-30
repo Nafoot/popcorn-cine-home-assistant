@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.1.2
+## 2.2.2
 
 - The app is no longer marked as experimental. Nothing else changes.
 - L'appli n'est plus marquée comme expérimentale. Rien d'autre ne change.
