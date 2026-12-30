@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.3
+
+- Fixed: when you swiped a ticket to mark it as watched, the torn stub dropped below the ticket instead of flying off to the side.
+- Corrigé : en glissant un ticket pour le marquer comme vu, le bout déchiré tombait sous le ticket au lieu de partir sur le côté.
+
 ## 2.2.2
 
 - The app is no longer marked as experimental. Nothing else changes.

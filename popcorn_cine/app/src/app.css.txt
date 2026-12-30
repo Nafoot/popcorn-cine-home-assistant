@@ -217,7 +217,7 @@ svg.i{width:18px;height:18px}
 /* souche qui se déchire sous le doigt */
 .arrache{z-index:2}.arrache .souche{transform-origin:0 100%}.billet.arrache:not(.carte)>:first-child::after,.billet.arrache:not(.carte) .souche::after{-webkit-mask:linear-gradient(#000 0 0) 0 0/100% var(--r,0%) no-repeat;mask:linear-gradient(#000 0 0) 0 0/100% var(--r,0%) no-repeat}.arrache .souche::before{display:block;top:max(9px,var(--r,0%))}
 .arrache:not(.lache) .case{background:none;border-color:var(--muted);color:inherit}.arrache:not(.lache) .case .i{opacity:0}
-@media (prefers-reduced-motion:no-preference){.suite.tire .souche{animation-name:suite}}@keyframes suite{from{transform:var(--t,none);transform-origin:0 100%}35%,70%{transform:translate(12px,5px) rotate(22deg) scale(1.08)}}
+@media (prefers-reduced-motion:no-preference){.reprise.tire .souche{animation-name:suite}}@keyframes suite{from{transform:var(--t,none);transform-origin:0 100%}35%,70%{transform:translate(12px,5px) rotate(22deg) scale(1.08)}}
 /* ticket plié en accordéon */
 [data-oter]{touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}.plie{position:relative;overflow:visible;z-index:3}.plie>*{visibility:hidden}.plie>.accordeon{visibility:visible;position:absolute;inset:0}
 .accordeon>div{position:absolute;top:0;bottom:0;left:0;width:10%;overflow:hidden;transform-origin:0 0}.accordeon>div>:first-child{position:absolute;top:0;width:1000%;height:100%;margin:0}.accordeon>div>i{position:absolute;inset:0;background:#05020c;opacity:0}.accordeon>div:nth-child(even)>i{background:#d9ccff}
