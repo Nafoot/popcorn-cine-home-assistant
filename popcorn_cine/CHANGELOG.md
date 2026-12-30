@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.2.1
+
+- Watched titles waiting for “delete or keep” are now in Séance, at the top of “On the NAS”, with the space to free up. They no longer appear in Community or Notifications.
+- Les titres vus qui attendent « effacer ou garder » sont maintenant dans Séance, en haut de « Sur le NAS », avec la place à libérer. Ils n'apparaissent plus dans Communauté ni dans Notifications.
+
 ## 2.2.0
 
 - New: reply to a recommendation (“Seen it, loved it”, “Not my thing”…). The person who recommended the title sees your answer.

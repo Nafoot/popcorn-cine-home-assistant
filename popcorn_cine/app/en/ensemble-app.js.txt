@@ -81,7 +81,12 @@ async function lireFinis(force) { // parmi eux, ceux qui ont encore un fichier, 
 }
 const nomDe = (id, s, e) => (ti(id)?.t || meta(id)?.title || '') + (+e ? ' ' + code(+s, +e) : '');
 const restants = () => { const non = gardes(); return FI.filter(([k]) => { const [id, s, e] = k.split('.'); return !non[k] && seen(id, +s, +e); }); };
-const finiCard = ([k, o]) => { const [id, s, e] = k.split('.'); return `<div class="box demande reco"><a class="go" href="${link(id)}"><span class="thumb"${bg(ti(id)?.p || meta(id)?.poster, 185)}></span><span class="info"><b>${esc(nomDe(id, s, e))}</b><span class="small">You’ve seen it. Delete the file from the NAS?</span><span class="muted small">${go(o)}</span></span></a><div class="bar"><button class="btn sc-x grow" data-a="enefface" data-v="${k}">Clear</button><button class="btn grow" data-a="engarde" data-v="${k}">Keep</button></div></div>`; };
+const finiCard = ([k, o]) => { const [id, s, e] = k.split('.'); return `<div class="box demande reco"><a class="go" href="${link(id)}"><span class="thumb"${bg(ti(id)?.p || meta(id)?.poster, 185)}></span><span class="info"><b>${esc(nomDe(id, s, e))}</b><span class="muted small">${go(o)}</span></span></a><div class="bar"><button class="btn sc-x grow" data-a="enefface" data-v="${k}">Clear</button><button class="btn grow" data-a="engarde" data-v="${k}">Keep</button></div></div>`; };
+// Ces questions attendent dans Séance, en haut de « Sur le NAS » : elles ne regardent pas les proches.
+if (typeof pageNas === 'function') { const nasAvant = pageNas; pageNas = () => {
+  const h = nasAvant(), l = menage() && !U.scQ ? restants() : []; if (!l.length) return h;
+  return h.replace('<div class="zone">', (x) => x + section('finis', 'Already seen, delete?', `<p class="muted small sc-n">${pl(l.length, 'file')} · ${go(l.reduce((n, y) => n + y[1], 0))} to free up. Nothing is deleted without your answer.</p>${lot(l, finiCard, 10)}`, l.length));
+}; }
 // Une saison ou une série entièrement vue peut partir d'un coup.
 const saisonVue = (id, s) => { const l = meta(id)?.seasons?.find((x) => x[0] === s)?.[1] || []; return l.length > 1 && l.every((x) => seen(id, s, x[0])); };
 function proposer() {
@@ -101,7 +106,7 @@ const tickAvant = A.tick; A.tick = (d, el) => {
 };
 
 const demAvant = demandes;
-demandes = () => [...(PE?.wishes || []).map(wishCard), ...(PE?.sent || []).filter((w) => w.st && !w.seen).map(sentCard), ...(PE?.replies || []).map(replyCard), ...(PE?.avis || []).filter((r) => fini(r.title)).slice(0, 3).map(avisCard), ...demAvant(), ...(menage() ? restants().slice(0, 6).map(finiCard) : [])];
+demandes = () => [...(PE?.wishes || []).map(wishCard), ...(PE?.sent || []).filter((w) => w.st && !w.seen).map(sentCard), ...(PE?.replies || []).map(replyCard), ...(PE?.avis || []).filter((r) => fini(r.title)).slice(0, 3).map(avisCard), ...demAvant()];
 
 Object.assign(A, {
   enrep: (d) => { const r = { id: d.id, title: d.t }; modal(`<h2>Reply</h2><p class="small">They will see your reply.</p>${avisBtn('love', 'Seen it, loved it', r, true)}${avisBtn('bien', 'Seen it, liked it', r)}${avisBtn('bof', 'Seen it, not for me', r)}${fini(d.t) ? '' : avisBtn('non', 'Not my thing', r)}`); },
