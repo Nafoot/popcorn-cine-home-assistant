@@ -1,5 +1,49 @@
 # Changelog
 
+## 2.2.3
+
+- Fixed: when you swiped a ticket to mark it as watched, the torn stub dropped below the ticket instead of flying off to the side.
+- Corrigé : en glissant un ticket pour le marquer comme vu, le bout déchiré tombait sous le ticket au lieu de partir sur le côté.
+
+## 2.2.2
+
+- The app is no longer marked as experimental. Nothing else changes.
+- L'appli n'est plus marquée comme expérimentale. Rien d'autre ne change.
+
+## 2.2.1
+
+- Watched titles waiting for “delete or keep” are now in Séance, at the top of “On the NAS”, with the space to free up. They no longer appear in Community or Notifications.
+- Les titres vus qui attendent « effacer ou garder » sont maintenant dans Séance, en haut de « Sur le NAS », avec la place à libérer. Ils n'apparaissent plus dans Communauté ni dans Notifications.
+
+## 2.2.0
+
+- New: reply to a recommendation (“Seen it, loved it”, “Not my thing”…). The person who recommended the title sees your answer.
+- New: shared lists. Fill in a “Watch together” list with several people, from Community or from any title.
+- New, with Séance: let your circle ask you for titles. You accept or decline, and Séance does the rest. They get no access to your NAS, and are told when it's ready. Off by default: Community, Manage.
+- New notifications: every movie or episode arriving on the NAS, with episodes of the same show grouped together, and “Ready to watch” when you asked for it. A better version of a file you already have is not announced.
+- After you finish a movie or an episode that is on the NAS, the app asks an administrator whether to delete it. Nothing is ever deleted without an answer. You can turn this off in the Séance settings.
+- Nouveau : réponds à un conseil (« Vu, j'ai adoré », « Pas pour moi »…). La personne qui te l'a conseillé voit ta réponse.
+- Nouveau : les listes partagées. Remplissez à plusieurs une liste « À voir ensemble », depuis Communauté ou depuis n'importe quel titre.
+- Nouveau, avec Séance : tes proches peuvent te demander des titres. Tu acceptes ou tu refuses, et Séance s'occupe du reste. Ils n'ont aucun accès à ton NAS et sont prévenus quand c'est prêt. Éteint au départ : Communauté, Gérer.
+- Nouvelles notifications : chaque film ou épisode qui arrive sur le NAS, les épisodes d'une même série étant regroupés, et « Prêt à regarder » quand c'est toi qui l'as demandé. Une meilleure version d'un fichier déjà présent n'est pas annoncée.
+- Quand tu as fini un film ou un épisode présent sur le NAS, l'appli demande à un administrateur s'il faut l'effacer. Rien n'est jamais effacé sans réponse. Tu peux couper cette question dans les réglages de Séance.
+
+## 2.1.1
+
+- On phones, with Séance turned on: Séance is now at the right end of the bottom bar, where Ciné is when you are in Séance. Your profile moves to the top right, in both parts.
+- If Séance is off, nothing changes.
+- Sur téléphone, avec Séance activée : Séance est maintenant à droite de la barre du bas, là où se trouve Ciné quand tu es dans Séance. Ton profil passe en haut à droite, dans les deux parties.
+- Si Séance est éteinte, rien ne change.
+
+## 2.1.0
+
+- New in Séance: “Choose the version”, for a movie, a season or an episode you have requested. The app lists what Radarr or Sonarr finds, with quality, size, language and sources, and you pick the one to download.
+- Each version has a score out of 10: picture quality for the space it takes, and your language. Two suggestions come first: “Recommended”, the best balance, and “Best quality”, whatever the size.
+- Choose your preferred language in that list: dubbed, original with subtitles, or any. Your phone remembers it.
+- Nouveau dans Séance : « Choisir la version », pour un film, une saison ou un épisode déjà demandé. L'appli liste ce que Radarr ou Sonarr trouve, avec la qualité, la taille, la langue et les sources, et tu choisis ce que tu télécharges.
+- Chaque version a une note sur 10 : la qualité de l'image pour la place prise, et ta langue. Deux conseils arrivent en premier : « Conseillée », le meilleur équilibre, et « Qualité max », quelle que soit la taille.
+- Choisis ta langue préférée dans cette liste : version française, VO sous-titrée ou toutes. Ton téléphone s'en souvient.
+
 ## 2.0.0
 
 - New: Séance, an optional part of the app, off by default. Connected to your own Seerr, Radarr and Sonarr, it shows what is in your library, lets you request a movie or seasons, follows downloads and arrivals, and helps you make room. With Plex, it can also start a title on your TV. An administrator turns it on in Profile, Settings.

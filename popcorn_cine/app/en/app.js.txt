@@ -666,7 +666,7 @@ const recoller = (el) => { el.classList.remove('vu', 'arrache', 'lache'); el.sty
 function cocher(el) {
   const so = el.querySelector(':scope>.souche'), d = { ...so.dataset }, t = so.style.transform;
   if (still() || seen(d.id, +d.s, +d.e)) { recoller(el); el.style.transform = ''; endSwipe(); if (!seen(d.id, +d.s, +d.e)) A.tick(d, so); return; }
-  recoller(el); el.classList.add('vu', 'suite'); so.style.setProperty('--t', t); A.tick(d, so); // la déchirure continue d'où le doigt l'a laissée
+  recoller(el); el.classList.add('vu', 'reprise'); so.style.setProperty('--t', t); A.tick(d, so); // la déchirure continue d'où le doigt l'a laissée
 }
 document.addEventListener('pointerdown', (ev) => { if (!ev.isPrimary) return; const el = ev.target.closest?.('[data-oter]'); prise = null; if (el && !ev.button && !swiping) prise = { el, x: ev.clientX, y: ev.clientY, t: ev.timeStamp, id: ev.pointerId, p: 0 }; });
 document.addEventListener('pointermove', (ev) => {
@@ -1069,7 +1069,7 @@ function draw() {
     if (!same || !$('#dyn')) main.innerHTML = `<div>${haut(`<label class="search grow">${ico('find')}<input id="q" type="search" enterkeyhint="search" aria-label="Search" placeholder="Search" value="${esc(U.q)}"></label><a class="btn y vers" href="#/explorer">${ico('sliders')}Browse</a>`)}<div class="prem dec"><div id="onglets"></div>${sizer()}</div><div id="dyn" class="zone"></div></div>`;
     $('#onglets').innerHTML = seg('disc', [['s', 'Shows'], ['f', 'Movies'], ['g', 'Community'], ['p', 'Cast']], U.disc); const bell = $('.raccourci b'), ring = $('.raccourci[href="#/notifications"]'); if (!bell !== !news) news ? ring.insertAdjacentHTML('beforeend', '<b></b>') : bell.remove();
     $('#dyn').innerHTML = warn + pages.decouvrir(); $('#q').placeholder = innerWidth < 761 ? 'Search' : U.disc === 'p' ? 'Search for an actor or director' : U.disc === 'g' ? 'Search for a person' : 'Search for a show or movie';
-  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri', 'branchement'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
+  } else main.innerHTML = warn + (['explorer', 'assistant', 'notifications', 'liste', 'personne', 'reglages', 'proche', 'proches', 'communaute', 'soiree', 'cercle', 'commune', 'lecteurs', 'synchro', 'connexion', 'effets', 'telephone', 'carte', 'bilan', 'calendrier', 'tri', 'branchement'].includes(p) ? haut('<span class="grow"></span>', ' tel') : '') + (p === 'setup' ? setup() : pages[p](a));
   place = Infinity; enchainer(60); $('#swipe')?.addEventListener('touchmove', tient, { passive: false }); pages[p]?.after?.(a); fresh = ''; const dech = unfold && $('#swipe'); unfold = false; if (dech) toss(dech, 0, 0, -1); const r = revient && main.querySelector(`[data-oter="${revient}"]`); if (r) { revient = ''; deplier(r); }
   main.querySelectorAll('[data-rail]').forEach((r) => { if (rails[r.dataset.rail]) r.scrollLeft = rails[r.dataset.rail]; });
   if (!('saisons' in rails)) { const r = $('.saisons'), b = r?.querySelector('[aria-pressed=true]'); if (b) r.scrollLeft = b.offsetLeft - r.offsetLeft - (r.clientWidth - b.offsetWidth) / 2; } // la saison ouverte est visible d'emblée

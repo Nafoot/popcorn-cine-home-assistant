@@ -2,12 +2,14 @@
 // et la version Home Assistant de la même personne, par son adresse de synchronisation. Là-bas, rien du cercle n'est enregistré.
 import { picture } from './images.js';
 import { duosOf, duoOf, duoApi } from './duo.js';
+import { ensembleOf, ensembleApi } from './ensemble.js';
 import { self, peopleApi, accountOf } from './people.js';
 
-// `path` : people, people/<personne>, people/pic/<personne>, people/reacts/<série>, duo ou duo/<soirée>. Rend un objet, une image, ou null si cela n'existe plus.
+// `path` : people, people/<personne>, people/pic/<personne>, people/reacts/<série>, duo, duo/<soirée> ou ensemble. Rend un objet, une image, ou null si cela n'existe plus.
 export async function circleApi({ DB, user, owner = false, headers = {}, tell }, path, known, body) {
   if (body) {
     if (path === 'duo') return duoApi(DB, user, body, tell);
+    if (path === 'ensemble') { await ensembleApi(DB, user, body, tell); path = 'people'; body = undefined; }
     if (path !== 'people') return null;
   } else {
     if (path.startsWith('people/pic/')) { const of = await accountOf(DB, path.slice(11)); return of && picture(DB, of, 'avatar', headers); }
@@ -15,7 +17,7 @@ export async function circleApi({ DB, user, owner = false, headers = {}, tell },
     if (!/^people(\/|$)/.test(path)) return null;
   }
   const v = await peopleApi(DB, user, owner, body ? '' : path.slice(7), body, tell);
-  return v?.people ? { ...v, duos: await duosOf(DB, user) } : v;
+  return v?.people ? { ...v, duos: await duosOf(DB, user), ...await ensembleOf(DB, user) } : v;
 }
 
 // Demande de la version Home Assistant : { path, n, body }. Jamais en propriétaire : ni invitations, ni adresses e-mail.

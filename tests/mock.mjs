@@ -53,7 +53,7 @@ async function services(u, o = {}) {
   const nom = /^(seerr|radarr|sonarr|plex)\.test$/.exec(u.hostname)?.[1]; if (!nom) return null;
   const key = o.headers['x-api-key'] || o.headers['x-plex-token'], p = u.pathname, m = o.method || 'GET', b = o.body && JSON.parse(o.body), J = (v, status = 200) => Response.json(v, { status }); if (key !== nom + '-cle-1234') return J({ message: 'non' }, 401);
   if (m !== 'GET') console.log('maison', nom, m, p + u.search, o.body || '');
-  if (p.endsWith('/system/status')) return J({ appName: nom === 'radarr' ? 'Radarr' : 'Sonarr' }); if (p.endsWith('/qualityprofile')) return J(prof);
+  if (p.endsWith('/system/status')) return J({ appName: nom === 'radarr' ? 'Radarr' : 'Sonarr' }); if (p.endsWith('/qualityprofile')) return J(prof); if (p.endsWith('/history/since')) return J([]);
   if (p.endsWith('/diskspace')) return J([{ path: '/', freeSpace: 20 * GO, totalSpace: 60 * GO }, { path: '/data', freeSpace: 1240 * GO, totalSpace: 7400 * GO }]); if (p.endsWith('/rootfolder')) return J([{ path: '/data/' + (nom === 'radarr' ? 'films' : 'series'), freeSpace: 1240 * GO }]);
   if (p.endsWith('/command')) return J({ id: 1 }, 201);
   if (p === '/api/v3/release') {
